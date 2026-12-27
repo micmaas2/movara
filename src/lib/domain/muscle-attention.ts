@@ -32,6 +32,21 @@ export type Attention = {
   /** Kracht: sets. Cardio: seconden. Samen: punten, met een vaste schaal voor `level`. Van meeste naar minste aandacht; `level` is de verhouding tot de meeste, van 0 tot 1. */
   muscles: { id: MuscleId; value: number; level: number }[];
 };
+/** Eén sport uit de cardio: hoe vaak, hoe lang en wanneer voor het laatst. `muscles` staat op volgorde van aandeel en is leeg als de sport niet toe te wijzen is. */
+export type CardioSource = { id: string; name: string; icon: string; category: ActivityRow["category"]; count: number; seconds: number; last: string; muscles: MuscleId[] };
+/** Cardio kent geen sets. Welke spier hoeveel meedoet is een schatting per sport, dus daar horen woorden bij en geen minuten. */
+export const cardioWord = (level: number) => (level >= 0.75 ? "Vooral" : level >= 0.35 ? "Ook" : level > 0 ? "Een beetje" : "–");
+/** Uit welke activiteiten het cardiofiguur bestaat, van meeste naar minste tijd. */
+export function cardioSources(activities: ActivityRow[], today: string, days = ATTENTION_DAYS): CardioSource[] {
+  const by = new Map<string, CardioSource>();
+  for (const a of activities) {
+    if (a.category === "strength" || a.date <= addDays(today, -days) || a.date > today) continue;
+    const share = BY_CATEGORY[a.category] ?? BY_ICON[a.icon] ?? {};
+    const s = by.get(a.typeId) ?? { id: a.typeId, name: a.typeName, icon: a.icon, category: a.category, count: 0, seconds: 0, last: a.date, muscles: MUSCLE_IDS.filter((m) => share[m]).sort((x, y) => share[y]! - share[x]!) };
+    by.set(a.typeId, { ...s, count: s.count + 1, seconds: s.seconds + a.durationS, last: a.date > s.last ? a.date : s.last });
+  }
+  return [...by.values()].sort((a, b) => b.seconds - a.seconds);
+}
 function rank(counted: number, skipped: number, value: Record<MuscleId, number>): Attention {
   const max = Math.max(...MUSCLE_IDS.map((m) => value[m]));
   return { counted, skipped, muscles: MUSCLE_IDS.map((id) => ({ id, value: value[id], level: max ? value[id] / max : 0 })).sort((a, b) => b.value - a.value) };

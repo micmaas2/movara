@@ -141,12 +141,12 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       // Op Home staan de cijfers alleen in beeld zolang je een spier ingedrukt houdt.
       await go("/"); const figure = page.getByRole("img", { name: /^Aandacht per spiergroep/ }), tip = page.getByRole("tooltip"); await expect(figure).toBeVisible(); await expect(tip).toHaveCount(0);
       await figure.evaluate((e) => e.scrollIntoView({ block: "center" })); const thigh = (await figure.locator('[data-muscle="quads"]').first().boundingBox())!, at = { clientX: thigh.x + thigh.width / 2, clientY: thigh.y + thigh.height / 2, pointerType: "touch", pointerId: 1, isPrimary: true, bubbles: true };
-      await figure.dispatchEvent("pointerdown", at); await expect(tip).toContainText("Quadriceps"); await expect(tip).toContainText("2:00 u"); await figure.dispatchEvent("pointerup", at); await expect(tip).toHaveCount(0);
+      await figure.dispatchEvent("pointerdown", at); await expect(tip).toContainText("Quadriceps"); await expect(tip).toContainText("Vooral"); await figure.dispatchEvent("pointerup", at); await expect(tip).toHaveCount(0);
       const only = page.getByRole("button", { name: "Cardio", exact: true }); await expect(only).toHaveAttribute("aria-pressed", "false"); await expect(figure).toHaveAccessibleName(/cardio en kracht samen/);
       await only.click(); await expect(figure).toHaveAccessibleName(/dagen, cardio$/); await only.click(); await expect(figure).toHaveAccessibleName(/cardio en kracht samen/);
       await go("/analyse"); await expect(page.getByRole("img", { name: /^Aandacht per spiergroep/ })).toBeVisible(); await expect(page.getByRole("navigation", { name: "Onderdelen" })).toHaveCount(0);
-      // 30 minuten hardlopen vandaag en 90 minuten fietsen gisteren: 30 × 1 + 90 × 1 voor de quadriceps.
-      await expect(page.getByRole("listitem").filter({ hasText: "Quadriceps" })).toContainText("2:00 u");
+      // 30 minuten hardlopen vandaag en 90 minuten fietsen gisteren.
+      await expect(page.getByRole("listitem").filter({ hasText: "laatst op" }).first()).toContainText("1:30 u"); await expect(page.getByRole("listitem").filter({ hasText: "Quadriceps" })).toContainText(/Vooral.*fietsen/i); await expect(page.getByText(/Niet of nauwelijks: borst/)).toBeVisible();
       await page.getByRole("radio", { name: "Kracht" }).click(); await expect(page.getByText("2 krachttrainingen zonder sets tellen niet mee.")).toBeVisible();
     });
 
