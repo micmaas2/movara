@@ -50,6 +50,11 @@ export const saveSettings = action(z.object({
 
 /* ------------------------------------------------------------------- Doelen */
 
+const times = z.number().int().min(0).max(7);
+export const saveWeekGoal = action(z.object({ strength: times, cardio: times }).refine((g) => g.strength + g.cardio > 0, "Kies minstens één keer kracht of cardio."), async (g, ctx) => {
+  await db.update(s.userSettings).set({ weekStrength: g.strength, weekCardio: g.cardio }).where(eq(s.userSettings.profileId, ctx.profileId));
+});
+
 export const addRecurringGoal = action(z.object({ category: z.enum(CATEGORIES).nullable(), metric: z.enum(["count", "distance_km", "hours"]), period: z.enum(["week", "month", "year"]), target: z.number("Vul een doel in.").gt(0, "Vul een doel in.").max(100_000) }), async (i, ctx) => {
   if (i.metric === "distance_km" && i.category === "strength") throw new UserError("Afstand past niet bij krachttraining.");
   await db.insert(s.activityGoals).values({ ...i, profileId: ctx.profileId });

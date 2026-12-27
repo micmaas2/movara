@@ -1,5 +1,5 @@
 import { addDays } from "./dates";
-import { muscleStats } from "./strength";
+import { ENOUGH_SETS, muscleStats } from "./strength";
 import { MUSCLE_IDS, type ActivityRow, type LiftSession, type MuscleId } from "./types";
 
 type Share = Partial<Record<MuscleId, number>>;
@@ -21,21 +21,19 @@ const BY_ICON: Record<string, Share> = {
 };
 export const ATTENTION_DAYS = 28, WEEK_DAYS = 7;
 
-/** Eén punt is genoeg om een spier "aan bod gekomen" te noemen: 4 sets, 20 minuten zwaar meedoen bij cardio, of een mengsel. Een vuistregel. */
-const SETS = 4, SECONDS = 20 * 60;
-/** Vanaf zoveel punten is het gecombineerde figuur vol gekleurd, dus 10 sets of 50 minuten. Zo drukt een lange rit de rest niet weg. */
-const FULL = 2.5;
+/** Genoeg per week: 4 sets, 20 minuten zwaar meedoen bij cardio, of een mengsel. Een vuistregel. */
+export const ENOUGH_MINUTES = 20;
 
 export type Attention = {
   /** Aantal activiteiten dat meetelt, en dat niet aan spieren toe te wijzen is. */
   counted: number; skipped: number;
-  /** Kracht: sets. Cardio: seconden. Samen: punten, met een vaste schaal voor `level`. Van meeste naar minste aandacht; `level` is de verhouding tot de meeste, van 0 tot 1. */
+  /** Gemiddeld per week. Kracht: sets. Cardio: seconden, gewogen naar hoe zwaar de spier meedoet. Van meeste naar minste; `level` is 1 als het genoeg is, en anders hoe ver je bent. */
   muscles: { id: MuscleId; value: number; level: number }[];
 };
+/** Overal in de app hetzelfde oordeel over een spier. */
+export const enoughWord = (level: number) => (level >= 1 ? "Genoeg" : level > 0 ? "Te weinig" : "Niets");
 /** Eén sport uit de cardio: hoe vaak, hoe lang en wanneer voor het laatst. `muscles` staat op volgorde van aandeel en is leeg als de sport niet toe te wijzen is. */
 export type CardioSource = { id: string; name: string; icon: string; category: ActivityRow["category"]; count: number; seconds: number; last: string; muscles: MuscleId[] };
-/** Cardio kent geen sets. Welke spier hoeveel meedoet is een schatting per sport, dus daar horen woorden bij en geen minuten. */
-export const cardioWord = (level: number) => (level >= 0.75 ? "Vooral" : level >= 0.35 ? "Ook" : level > 0 ? "Een beetje" : "–");
 /** Uit welke activiteiten het cardiofiguur bestaat, van meeste naar minste tijd. */
 export function cardioSources(activities: ActivityRow[], today: string, days = ATTENTION_DAYS): CardioSource[] {
   const by = new Map<string, CardioSource>();
@@ -47,9 +45,8 @@ export function cardioSources(activities: ActivityRow[], today: string, days = A
   }
   return [...by.values()].sort((a, b) => b.seconds - a.seconds);
 }
-function rank(counted: number, skipped: number, value: Record<MuscleId, number>): Attention {
-  const max = Math.max(...MUSCLE_IDS.map((m) => value[m]));
-  return { counted, skipped, muscles: MUSCLE_IDS.map((id) => ({ id, value: value[id], level: max ? value[id] / max : 0 })).sort((a, b) => b.value - a.value) };
+function rank(counted: number, skipped: number, value: (m: MuscleId) => number, enough: number): Attention {
+  return { counted, skipped, muscles: MUSCLE_IDS.map((id) => ({ id, value: value(id), level: Math.min(1, value(id) / enough) })).sort((a, b) => b.value - a.value) };
 }
 
 /** Hoeveel aandacht elke spiergroep kreeg in de laatste `days` dagen, vandaag meegerekend. */
@@ -65,7 +62,7 @@ export function muscleAttention(activities: ActivityRow[], lifts: LiftSession[],
   }
   const l = lifts.filter((x) => recent(x.date)), stats = muscleStats(l), withSets = new Set(l.map((x) => x.activityId));
   const sets = Object.fromEntries(MUSCLE_IDS.map((m) => [m, stats[m].sets])) as Record<MuscleId, number>;
-  const c = rank(counted, cardio.length - counted, seconds), k = rank(withSets.size, acts.filter((a) => a.category === "strength" && !withSets.has(a.id)).length, sets);
-  const both = MUSCLE_IDS.map((id) => ({ id, value: sets[id] / SETS + seconds[id] / SECONDS })).map((m) => ({ ...m, level: Math.min(1, m.value / FULL) })).sort((a, b) => b.value - a.value);
-  return { cardio: c, strength: k, both: { counted: c.counted + k.counted, skipped: c.skipped + k.skipped, muscles: both } };
+  const weeks = days / 7, c = rank(counted, cardio.length - counted, (m) => seconds[m] / weeks, ENOUGH_MINUTES * 60), k = rank(withSets.size, acts.filter((a) => a.category === "strength" && !withSets.has(a.id)).length, (m) => sets[m] / weeks, ENOUGH_SETS);
+  // Samen: het deel dat kracht dekt plus het deel dat cardio dekt.
+  return { cardio: c, strength: k, both: rank(c.counted + k.counted, c.skipped + k.skipped, (m) => sets[m] / weeks / ENOUGH_SETS + seconds[m] / weeks / (ENOUGH_MINUTES * 60), 1) };
 }

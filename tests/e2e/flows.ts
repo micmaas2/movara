@@ -70,7 +70,7 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       await go("/"); const total = (n: string) => expect(page.getByTestId("eiwit")).toHaveText(n), kwark = page.getByRole("button", { name: /^Kwark toevoegen/ });
       const undo = async (text: string) => { await page.locator("li").filter({ hasText: text }).getByRole("button", { name: "Ongedaan maken" }).click(); };
       for (const n of ["Yoghurt", "Kwark", "Scoop whey", "Ei"]) await expect(page.getByRole("button", { name: new RegExp(`^${n} toevoegen, \\d+ g eiwit`) })).toBeVisible();
-      await expect(page.locator("main")).not.toContainText(/tip van de coach/i); await expect(page.getByRole("navigation", { name: "Hoofdmenu" }).first()).not.toContainText("Voeding");
+      await expect(page.getByRole("navigation", { name: "Hoofdmenu" }).locator("visible=true").getByRole("link")).toHaveText(["Home", "Activiteiten", "Analyse"]);
       await expect(kwark).toContainText("25 g"); await kwark.click(); await total("90"); await undo("Kwark toegevoegd"); await total("65");
       // Een andere vaste portie, en een eigen product van het etiket als knop.
       await page.getByRole("button", { name: "Knoppen aanpassen" }).click(); await sheet().getByRole("button", { name: /^Kwark/ }).click();
@@ -141,13 +141,23 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       // Op Home staan de cijfers alleen in beeld zolang je een spier ingedrukt houdt.
       await go("/"); const figure = page.getByRole("img", { name: /^Aandacht per spiergroep/ }), tip = page.getByRole("tooltip"); await expect(figure).toBeVisible(); await expect(tip).toHaveCount(0);
       await figure.evaluate((e) => e.scrollIntoView({ block: "center" })); const thigh = (await figure.locator('[data-muscle="quads"]').first().boundingBox())!, at = { clientX: thigh.x + thigh.width / 2, clientY: thigh.y + thigh.height / 2, pointerType: "touch", pointerId: 1, isPrimary: true, bubbles: true };
-      await figure.dispatchEvent("pointerdown", at); await expect(tip).toContainText("Quadriceps"); await expect(tip).toContainText("Vooral"); await figure.dispatchEvent("pointerup", at); await expect(tip).toHaveCount(0);
+      await figure.dispatchEvent("pointerdown", at); await expect(tip).toContainText("Quadriceps"); await expect(tip).toContainText("Genoeg"); await figure.dispatchEvent("pointerup", at); await expect(tip).toHaveCount(0);
       const only = page.getByRole("button", { name: "Cardio", exact: true }); await expect(only).toHaveAttribute("aria-pressed", "false"); await expect(figure).toHaveAccessibleName(/cardio en kracht samen/);
       await only.click(); await expect(figure).toHaveAccessibleName(/dagen, cardio$/); await only.click(); await expect(figure).toHaveAccessibleName(/cardio en kracht samen/);
       await go("/analyse"); await expect(page.getByRole("img", { name: /^Aandacht per spiergroep/ })).toBeVisible(); await expect(page.getByRole("navigation", { name: "Onderdelen" })).toHaveCount(0);
       // 30 minuten hardlopen vandaag en 90 minuten fietsen gisteren.
-      await expect(page.getByRole("listitem").filter({ hasText: "laatst op" }).first()).toContainText("1:30 u"); await expect(page.getByRole("listitem").filter({ hasText: "Quadriceps" })).toContainText(/Vooral.*fietsen/i); await expect(page.getByText(/Niet of nauwelijks: borst/)).toBeVisible();
-      await page.getByRole("radio", { name: "Kracht" }).click(); await expect(page.getByText("2 krachttrainingen zonder sets tellen niet mee.")).toBeVisible();
+      await expect(page.getByRole("listitem").filter({ hasText: "laatst op" }).first()).toContainText("1:30 u"); await expect(page.getByRole("listitem").filter({ hasText: "Quadriceps" })).toContainText(/Genoeg.*fietsen/i); await expect(page.getByText(/Niets: borst/)).toBeVisible();
+      await page.getByRole("radio", { name: "Kracht" }).click(); await expect(page.getByText(/2 krachttrainingen zonder sets tellen niet mee\./)).toBeVisible();
+      await expect(page.getByTestId("conclusie")).toHaveText("Nog te weinig gegevens voor een conclusie"); await page.getByRole("radio", { name: "Gewicht" }).click(); await expect(page).toHaveURL(/deel=gewicht/); await expect(page.getByRole("button", { name: "Maten", exact: true })).toBeVisible();
+      await page.getByRole("radio", { name: /jaar/i }).first().click(); await expect(page).toHaveURL(/deel=gewicht&periode=/); await expect(page.getByRole("button", { name: "Maten", exact: true })).toBeVisible();
+    });
+
+    test("weekdoel op Home, met de tip die daarbij past", async () => {
+      // Twee krachttrainingen vandaag zijn samen één keer. De rit van gisteren en de loop van vandaag zijn twee keer cardio.
+      await go("/"); await expect(page.getByRole("button", { name: "Weekdoel aanpassen. Kracht 1 van 2, Cardio 2 van 1" })).toBeVisible(); const tip = page.getByTestId("tip"); await expect(tip).toContainText("Doe nog een krachttraining"); await expect(tip).toContainText("1 van 2");
+      await page.getByRole("button", { name: /^Weekdoel aanpassen/ }).click(); await sheet().getByRole("radiogroup", { name: "Kracht" }).getByRole("radio", { name: "1", exact: true }).click(); await sheet().getByRole("radiogroup", { name: "Cardio" }).getByRole("radio", { name: "3", exact: true }).click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet()).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /Kracht 1 van 1, Cardio 2 van 3$/ })).toBeVisible(); await expect(tip).toContainText("Doe nog een keer cardio");
+      await page.getByRole("link", { name: "Vraag de coach" }).click(); await expect(page.getByRole("heading", { name: "Coach" })).toBeVisible(); await page.getByRole("link", { name: "Vragen", exact: true }).click(); await expect(page.getByText("Welke spiergroepen blijven achter?")).toBeVisible();
     });
 
     test("doel toevoegen en verwijderen", async () => {

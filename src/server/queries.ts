@@ -179,6 +179,8 @@ export const latestInsights = cache(async (profileId: string) => {
   if (!last?.d) return [];
   return db.select().from(s.coachInsights).where(and(eq(s.coachInsights.profileId, profileId), eq(s.coachInsights.generatedOn, last.d), isNull(s.coachInsights.dismissedAt))).orderBy(desc(s.coachInsights.priority));
 });
+/** Signalen die de laatste twee weken zijn weggestemd. */
+export const hiddenInsights = cache(async (profileId: string) => new Set((await db.select({ key: s.coachInsights.key }).from(s.coachInsights).where(and(eq(s.coachInsights.profileId, profileId), sql`${s.coachInsights.dismissedAt} > now() - interval '14 days'`))).map((r) => r.key)));
 export type InsightRow = Awaited<ReturnType<typeof latestInsights>>[number];
 
 export const recommendations = cache((profileId: string) =>

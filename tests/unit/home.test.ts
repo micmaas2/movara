@@ -41,6 +41,6 @@ describe("beste tip", () => {
     expect(topTip([i("neutral", 10, "x"), i("positive", 25, "goed")], has).title).toBe("goed");
   });
   it("geeft zonder inzichten de eerstvolgende stap", () => {
-    expect(topTip([], { weight: false }).href).toBe("/lichaam"); expect(topTip([], has).href).toBe("/");
+    expect(topTip([], { weight: false }).href).toBe("/analyse?deel=gewicht"); expect(topTip([], has).href).toBe("/");
   });
 });

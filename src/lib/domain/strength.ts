@@ -219,6 +219,8 @@ export function weeklyMuscleSets(sessions: LiftSession[], today: string, weeks =
   }])) as Record<MuscleId, { sets: number; direct: number; frequency: number; volume: number }>;
 }
 
+/** Vanaf zoveel sets per week noemt Movara een spier genoeg getraind: ongeveer het minimum waarbij groei aantoonbaar is. */
+export const ENOUGH_SETS = 4;
 /** Richtlijn voor spiergroei: ongeveer 10 tot 20 sets per spiergroep per week. */
 export const SETS_LOW = 10;
 export const SETS_HIGH = 20;

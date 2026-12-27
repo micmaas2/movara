@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cardioSources, cardioWord, muscleAttention } from "@/lib/domain/muscle-attention";
+import { cardioSources, enoughWord, muscleAttention } from "@/lib/domain/muscle-attention";
 import type { ActivityRow, LiftSession } from "@/lib/domain/types";
 
 const today = "2026-12-26";
@@ -7,15 +7,15 @@ const act = (id: string, category: ActivityRow["category"], date: string, minute
 const lift = (activityId: string, date: string, n: number) => ({ activityId, workoutId: activityId, date, primary: ["chest"], secondary: ["triceps"], bodyweight: false, sets: Array.from({ length: n }, () => ({ weightKg: 50, reps: 10, rir: null, isWarmup: false })) }) as unknown as LiftSession;
 const of = (a: { muscles: { id: string; value: number; level: number }[] }, id: string) => a.muscles.find((m) => m.id === id)!;
 
-it("verdeelt cardio naar sport en rekent vandaag mee", () => {
+it("verdeelt cardio naar sport, per week, en rekent vandaag mee", () => {
   const { cardio } = muscleAttention([act("a", "run", today, 60), act("b", "swim", "2026-12-01", 20), act("c", "other", today, 45, "group"), act("d", "run", "2026-11-28", 90)], [], today);
   expect(cardio).toMatchObject({ counted: 2, skipped: 1 });
-  expect(of(cardio, "calves")).toMatchObject({ value: 3600 }); expect(of(cardio, "back").value).toBe(1200); expect(of(cardio, "quads").value).toBe(3900);
-  expect(cardio.muscles[0]).toMatchObject({ id: "quads", level: 1 });
+  expect(of(cardio, "calves")).toMatchObject({ value: 900, level: 0.75 }); expect(of(cardio, "back").value).toBe(300); expect(of(cardio, "quads").value).toBe(975);
+  expect(cardio.muscles[0].id).toBe("quads");
 });
-it("telt cardio en kracht samen op een vaste schaal", () => {
+it("telt cardio en kracht samen tot genoeg", () => {
   const { both } = muscleAttention([act("a", "run", today, 180), act("k", "strength", today, 60)], [lift("k", today, 5)], today, 7);
-  expect(both.counted).toBe(2); expect(of(both, "quads").level).toBe(1); expect(of(both, "chest")).toMatchObject({ value: 1.25, level: 0.5 }); expect(of(both, "biceps").level).toBe(0);
+  expect(both.counted).toBe(2); expect(of(both, "quads").level).toBe(1); expect(of(both, "chest")).toMatchObject({ value: 1.25, level: 1 }); expect(of(both, "triceps").level).toBe(0.625); expect(of(both, "biceps").level).toBe(0);
 });
 it("kijkt op verzoek alleen naar de laatste 7 dagen", () => {
   const { cardio } = muscleAttention([act("a", "run", today, 60), act("b", "run", "2026-12-20", 30), act("c", "run", "2026-12-19", 90)], [], today, 7);
@@ -23,12 +23,12 @@ it("kijkt op verzoek alleen naar de laatste 7 dagen", () => {
 });
 it("telt sets, half voor helpende spieren, en meldt training zonder sets", () => {
   const { strength, cardio } = muscleAttention([act("k", "strength", today, 60), act("z", "strength", today, 30)], [lift("k", today, 4), lift("oud", "2026-10-01", 9)], today);
-  expect(strength).toMatchObject({ counted: 1, skipped: 1 }); expect(of(strength, "chest")).toMatchObject({ value: 4, level: 1 }); expect(of(strength, "triceps")).toMatchObject({ value: 2, level: 0.5 }); expect(of(strength, "quads").level).toBe(0);
+  expect(strength).toMatchObject({ counted: 1, skipped: 1 }); expect(of(strength, "chest")).toMatchObject({ value: 1, level: 0.25 }); expect(of(strength, "triceps")).toMatchObject({ value: 0.5, level: 0.125 }); expect(of(strength, "quads").level).toBe(0);
   expect(cardio.counted).toBe(0); expect(cardio.muscles.every((m) => m.level === 0)).toBe(true);
 });
 it("laat zien uit welke sporten de cardio komt", () => {
   const typed = (typeName: string, a: ActivityRow) => ({ ...a, typeId: typeName, typeName });
   const rows = cardioSources([typed("Fietsen", act("a", "ride", "2026-12-08", 9)), typed("Fietsen", act("b", "ride", "2026-12-19", 24)), typed("Groepsles", act("c", "other", today, 20, "group")), typed("Fietsen", act("d", "ride", "2026-11-28", 60)), typed("Kracht", act("k", "strength", today, 60))], today);
   expect(rows).toMatchObject([{ name: "Fietsen", count: 2, seconds: 33 * 60, last: "2026-12-19", muscles: ["quads", "glutes", "hamstrings", "calves"] }, { name: "Groepsles", muscles: [] }]);
-  expect([1, 0.75, 0.5, 0.2, 0].map(cardioWord)).toEqual(["Vooral", "Vooral", "Ook", "Een beetje", "–"]);
+  expect([1, 0.99, 0].map(enoughWord)).toEqual(["Genoeg", "Te weinig", "Niets"]);
 });

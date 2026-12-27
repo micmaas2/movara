@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Attention } from "@/lib/domain/muscle-attention";
 import { MUSCLE_LABEL, type MuscleId } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
-import { BodyMap } from "./body-map";
+import { EnoughBar, EnoughFigure, EnoughLegend } from "./enough";
 import { amount, skippedText, type Tab } from "./muscle-attention";
 
 type View = Tab | "both";
@@ -35,14 +35,15 @@ export function MuscleWeek(p: Record<View, Attention>) {
   return (
     <div>
       <div ref={box} className="relative select-none [-webkit-touch-callout:none]" onPointerDown={down} onPointerMove={(e) => { if (e.pointerType === "mouse") show(e.clientX, e.clientY); }} onPointerUp={(e) => { if (e.pointerType !== "mouse") hide(); }} onPointerCancel={hide} onPointerLeave={hide} onContextMenu={(e) => e.preventDefault()}>
-        <BodyMap className="mx-auto max-w-[17rem]" active={tip?.id} label={`Aandacht per spiergroep in de laatste 7 dagen, ${tab === "both" ? "cardio en kracht samen" : tab === "cardio" ? "cardio" : "kracht"}`} level={Object.fromEntries(d.muscles.map((m) => [m.id, m.level]))} />
+        <EnoughFigure data={d} className="mx-auto max-w-[17rem]" active={tip?.id} label={`Aandacht per spiergroep in de laatste 7 dagen, ${tab === "both" ? "cardio en kracht samen" : tab === "cardio" ? "cardio" : "kracht"}`} />
         {tip && <div role="tooltip" className="pointer-events-none absolute z-20 w-56 -translate-x-1/2 -translate-y-full rounded-xl border border-line-strong bg-card p-3 shadow-[0_8px_24px_rgb(0_0_0/0.14)]" style={{ left: tip.x, top: tip.y }}>
           <p className="mb-2 font-semibold">{MUSCLE_LABEL[tip.id]}</p>
-          <div className="space-y-1.5 text-sm">{TABS.map((t) => { const m = row(t.value, tip.id); return <div key={t.value} className="grid grid-cols-[3.25rem_1fr_3.75rem] items-center gap-2"><span className="text-fg-2">{t.label}</span><span aria-hidden className="h-2 overflow-hidden rounded-[4px] bg-track"><span className="block h-full rounded-[4px] bg-accent" style={{ width: `${m.level * 100}%` }} /></span><span className="figure text-right">{amount(t.value, m)}</span></div>; })}</div>
+          <div className="space-y-1.5 text-sm">{TABS.map((t) => { const m = row(t.value, tip.id); return <div key={t.value} className="grid grid-cols-[3.25rem_1fr_4.25rem] items-center gap-2"><span className="text-fg-2">{t.label}</span><EnoughBar level={m.level} className="h-2" /><span className="figure text-right">{amount(t.value, m)}</span></div>; })}</div>
         </div>}
       </div>
+      <EnoughLegend className="mt-3" />
       <div role="group" aria-label="Alleen tonen" className="mt-4 grid grid-cols-2 gap-2">{TABS.map((t) => <button key={t.value} type="button" aria-pressed={tab === t.value} onClick={() => setTab(tab === t.value ? "both" : t.value)} className={cn("h-10 rounded-[10px] border border-line-strong text-sm font-medium text-fg-2 transition-colors duration-150 hover:bg-raised", tab === t.value && "border-fg bg-fg text-card hover:bg-fg")}>{t.label}</button>)}</div>
-      <p className="mt-2 text-center text-2xs text-fg-3">{d.counted ? "Houd een spier ingedrukt voor de cijfers." : EMPTY[tab]}{TABS.filter((t) => (tab === "both" || tab === t.value) && p[t.value].skipped).map((t) => ` ${skippedText(t.value, p[t.value].skipped)}`)}</p>
+      <p className="mt-2 text-center text-2xs text-fg-3 empty:hidden">{d.counted ? "" : EMPTY[tab]}{TABS.filter((t) => (tab === "both" || tab === t.value) && p[t.value].skipped).map((t) => ` ${skippedText(t.value, p[t.value].skipped)}`)}</p>
       {d.counted > 0 && <ul className="sr-only">{d.muscles.map((m) => <li key={m.id}>{MUSCLE_LABEL[m.id]}: {TABS.filter((t) => (tab === "both" || tab === t.value) && row(t.value, m.id).value).map((t) => `${amount(t.value, row(t.value, m.id)).toLowerCase()} ${t.label.toLowerCase()}`).join(", ") || "niets"}</li>)}</ul>}
     </div>
   );

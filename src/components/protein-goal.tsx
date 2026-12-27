@@ -36,7 +36,7 @@ function Form({ weight, goal, perKg, manual, done }: Props & { done: () => void 
       </div>
       {manual !== null && <p className="text-sm text-fg-2">Nu staat je doel vast op {manual} g. Na opslaan volgt het je gewicht.</p>}
       <Button type="submit" variant="primary" className="w-full" disabled={a.pending || kg === null || (kg === weight && manual === null)}>Opslaan</Button>
-      <p className="text-sm text-fg-3">Je gewicht komt ook bij Lichaam te staan. <Link href="/instellingen#eiwit" className="underline underline-offset-4">Gram per kilo aanpassen</Link></p>
+      <p className="text-sm text-fg-3">Je gewicht komt ook bij Analyse te staan. <Link href="/instellingen#eiwit" className="underline underline-offset-4">Gram per kilo aanpassen</Link></p>
     </form>
   );
 }

@@ -29,6 +29,13 @@
       "when": 1798317399436,
       "tag": "0003_krachtmetingen",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798405076389,
+      "tag": "0004_weekdoel",
+      "breakpoints": true
     }
   ]
 }

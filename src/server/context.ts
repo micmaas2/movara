@@ -21,7 +21,7 @@ export async function loadContext(isDemo: boolean) {
   const goal = profile.primaryGoal as Goal;
   return {
     profile, settings, goal, profileId: profile.id, isDemo: profile.isDemo, tz: settings.timezone, today: dayInZone(new Date(), settings.timezone),
-    weight: w ?? null,
+    weight: w ?? null, weekGoal: { strength: settings.weekStrength, cardio: settings.weekCardio },
     protein: proteinGoal({ mode: settings.proteinMode, manualG: settings.proteinManualG, perKg: settings.proteinPerKg, goal, weightKg: w?.kg ?? null }),
   };
 }

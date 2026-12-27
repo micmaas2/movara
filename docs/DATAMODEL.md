@@ -72,6 +72,14 @@ Trainingsschema's zijn sinds 26 december 2026 uit de app gehaald, misschien voor
 
 Een training starten kan sinds dezelfde dag ook niet meer in de app; sets komen uit COMMIT. `finishWorkout` en de actieve stand van het sessiescherm blijven alleen om een training die nog openstond af te ronden.
 
-Analyse is sinds 26 december 2026 één pagina (spierfiguur met aandacht per spiergroep, `src/lib/domain/muscle-attention.ts`). Lichaam is een eigen pagina. Home toont hetzelfde figuur over de laatste 7 dagen, standaard met cardio en kracht samen en met de cijfers alleen bij ingedrukt houden (`src/components/muscle-week.tsx`). De coachtip op Home stelt een training voor die aanvult wat in die dagen weinig aandacht kreeg (`src/lib/domain/week-tip.ts`), behalve als de coach juist rust aanraadt. De pagina's Kracht, Spiergroepen, Hardlopen, Herstel en Weekrapport staan nog in commit f28ac08.
+Sinds 27 december 2026 beantwoordt elk scherm één vraag, met drie tabjes. Coach (`/coach`) is bereikbaar via de tip op Home, en `/lichaam` stuurt door naar Analyse, Gewicht.
+
+- **Home, wat doe ik vandaag?** Eiwit, de stand van het weekdoel, het spierfiguur over de laatste 7 dagen en één tip (`top-tip.ts`, `week-tip.ts`): eerst rust als de coach dat aanraadt, dan een open weekdoel, dan spieren die te weinig kregen.
+- **Activiteiten, ben ik regelmatig bezig?** In hoeveel van de laatste vier volledige weken het weekdoel is gehaald (`week-goal.ts`), de heatmap en de trend.
+- **Analyse, word ik beter?** Eén conclusie uit kracht, cardio en gewicht (`verdict.ts`), met daaronder per onderdeel de gegevens. Fitter heet het pas als je sneller loopt bij dezelfde hartslag.
+
+Het weekdoel staat in `user_settings.week_strength` en `week_cardio`. Een dag telt voor cardio vanaf 15 minuten, zodat kort infietsen niet meetelt.
+
+Een spier heeft overal dezelfde drie standen: genoeg, te weinig of niets. Genoeg is per week 4 sets (`ENOUGH_SETS`), 20 minuten zwaar meedoen bij cardio, of een mengsel daarvan. Dat is een vuistregel. De pagina's Kracht, Spiergroepen, Hardlopen, Herstel en Weekrapport staan nog in commit f28ac08.
 
 Activiteiten is sinds dezelfde dag één pagina: de kalender, het gemiddelde aantal sportmomenten per week van deze en vorige maand, en een trend over 6 maanden in cardio en kracht (`monthTrend` in `src/lib/domain/activity-stats.ts`). De lijst met filters, het sportdashboard, de pagina per sport, de trainingenlijst en de oefeningenbibliotheek staan nog in de geschiedenis, voor het laatst in de commit "Spierfiguur op Home: niets ingedrukt is cardio en kracht samen".

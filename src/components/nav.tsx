@@ -1,5 +1,5 @@
 "use client";
-import { Activity, ChartNoAxesColumn, House, MessageCircle, MoonStar, PersonStanding, Plus, Scale as ScaleIcon, Settings, Target, Timer, Utensils } from "lucide-react";
+import { Activity, ChartNoAxesColumn, House, MoonStar, Plus, Scale as ScaleIcon, Settings, Target, Timer, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,13 +13,13 @@ import { Button } from "./ui";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: House }, { href: "/activiteiten", label: "Activiteiten", icon: Activity },
-  { href: "/analyse", label: "Analyse", icon: ChartNoAxesColumn }, { href: "/lichaam", label: "Lichaam", icon: PersonStanding }, { href: "/coach", label: "Coach", icon: MessageCircle },
+  { href: "/analyse", label: "Analyse", icon: ChartNoAxesColumn },
 ];
 export type NavData = {
   isDemo: boolean; today: string; weight: number | null;
   active: { id: string; name: string; startedAt: string; pausedAt: string | null; pausedSeconds: number } | null;
 };
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`) || (href === "/activiteiten" && path.startsWith("/training")));
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" || path.startsWith("/coach") : path === href || path.startsWith(`${href}/`) || (href === "/activiteiten" && path.startsWith("/training")));
 
 export function elapsed(a: NonNullable<NavData["active"]>, now: number) { return ((a.pausedAt ? Date.parse(a.pausedAt) : now) - Date.parse(a.startedAt)) / 1000 - a.pausedSeconds; }
 
@@ -41,7 +41,7 @@ export function Shell({ data, children }: { data: NavData; children: React.React
           {data.active && <ActiveBar active={data.active} />}
           <div className="relative lg:hidden">
             {!data.active && <QuickActions data={data} />}
-            <nav aria-label="Hoofdmenu" className="pb-safe grid grid-cols-5 border-t bg-card">
+            <nav aria-label="Hoofdmenu" className="pb-safe grid grid-cols-3 border-t bg-card">
               {ITEMS.map(({ href, label, icon: I }) => { const on = isActive(path, href); return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cn("flex h-[60px] flex-col items-center justify-center gap-1 text-2xs font-medium text-fg-3", on && "text-fg")}><I className={cn("size-[22px]", on && "text-accent")} strokeWidth={1.75} />{label}</Link>; })}
             </nav>
           </div>

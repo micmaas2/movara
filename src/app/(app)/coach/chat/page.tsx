@@ -18,7 +18,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
   const msgs = ai ? (await db.select({ role: s.coachMessages.role, content: s.coachMessages.content }).from(s.coachMessages).where(eq(s.coachMessages.profileId, ctx.profileId)).orderBy(asc(s.coachMessages.createdAt), asc(s.coachMessages.id))).slice(-40) as { role: "user" | "assistant"; content: string }[] : [];
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Coach" /><CoachTabs />
+      <PageHeader title="Coach" back={{ href: "/", label: "Home" }} /><CoachTabs />
       {picked && a && <div className="mb-8" id="antwoord"><h2 className="display text-xl leading-snug">{picked.q}</h2><p className="mt-2 text-base">{a.text}</p>
         {a.facts.length > 0 && <Card className="mt-4"><KeyValues rows={a.facts} /></Card>}
         {a.insights.length > 0 && <div className="mt-4 space-y-3">{a.insights.map((i, n) => <InsightCard key={i.key} i={i} open={n === 0} />)}</div>}</div>}

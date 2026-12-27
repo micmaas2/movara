@@ -1,7 +1,7 @@
 import { averagePerWeek, inMonth, inWeek, totals } from "./activity-stats";
 import { movingAverage, weeklySlope, weightVerdict, type DayValue } from "./body";
 import { addDays, addMonths, daysInMonth, monthStart, weekStart } from "./dates";
-import { performance, progress, round, SETS_LOW, stagnation, weeklyMuscleSets } from "./strength";
+import { ENOUGH_SETS, performance, progress, round, stagnation, weeklyMuscleSets } from "./strength";
 import { effort, SAME, strengthTrends, type StrengthTest, type StrengthTrend } from "./strength-tests";
 import { GOAL_LABEL, MUSCLE_IDS, MUSCLE_LABEL, type ActivityRow, type Goal, type LiftSession, type MuscleId } from "./types";
 
@@ -40,7 +40,7 @@ const unit = (l: LiftSession) => (l.bodyweight ? "herh." : "kg");
 /* ------------------------------------------------------------------ Regels */
 
 /** Oefeningen met krachtmetingen volgen we daarop, en niet op hun sets. */
-const untested = (d: CoachData) => { const ids = new Set(d.tests.map((t) => t.exerciseId)); return [...liftsByExercise(d.lifts).values()].filter((h) => !ids.has(h[0].exerciseId)); };
+export const untested = (d: CoachData) => { const ids = new Set(d.tests.map((t) => t.exerciseId)); return [...liftsByExercise(d.lifts).values()].filter((h) => !ids.has(h[0].exerciseId)); };
 
 /** Eén signaal voor alle apparaten samen, met het apparaat voorop dat het langst stilstaat. */
 function testStall(d: CoachData): Insight | null {
@@ -137,13 +137,13 @@ function muscles(d: CoachData): Insight | null {
   const sessions = new Set(recent.map((l) => l.workoutId)).size;
   if (sessions < 4) return null;
   const w = weeklyMuscleSets(d.lifts, d.today, 4);
-  const behind = MUSCLE_IDS.filter((m) => w[m].sets < 6).sort((a, b) => w[a].sets - w[b].sets).slice(0, 3);
+  const behind = MUSCLE_IDS.filter((m) => w[m].sets < ENOUGH_SETS).sort((a, b) => w[a].sets - w[b].sets).slice(0, 3);
   if (!behind.length) return null;
   const names = behind.map((m) => MUSCLE_LABEL[m].toLowerCase());
   return {
     key: `muscles:${behind[0]}`, tone: "attention", priority: 62, topic: "spieren",
     title: `${names.length === 1 ? `${MUSCLE_LABEL[behind[0]]} krijgt` : `${list(names).replace(/^./, (c) => c.toUpperCase())} krijgen`} weinig sets`,
-    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list(names)} ruim onder de ${SETS_LOW} per week.`,
+    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list(names)} onder de ${ENOUGH_SETS} per week.`,
     evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} sets per week` })),
     cause: "Je trainingen bevatten er weinig directe oefeningen voor, of die oefeningen vallen vaker af.",
     confidence: sessions >= 8 ? "high" : "medium", confidenceReason: `Gebaseerd op ${sessions} trainingen in vier weken. Secundaire spiergroepen tellen voor een halve set.`,
@@ -394,7 +394,7 @@ export function answer(id: string, d: CoachData): Answer | null {
     case "achterblijvers": case "volume":
       if (!enoughLifts) return { text: none("Registreer eerst minstens vier krachttrainingen met sets binnen vier weken."), facts, insights: [] };
       facts.push(...sorted.slice(0, id === "volume" ? 10 : 4).map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} sets per week` })));
-      return { text: attention.length ? attention[0].observation : `Alle spiergroepen zitten op minstens 6 sets per week. Voor groei is ongeveer 10 tot 20 een gangbare richtlijn, dus de onderste in deze lijst hebben de meeste ruimte.`, facts, insights: attention };
+      return { text: attention.length ? attention[0].observation : `Alle spiergroepen zitten op minstens ${ENOUGH_SETS} sets per week en krijgen dus genoeg. Voor maximale spiergroei is ongeveer 10 tot 20 een gangbare richtlijn, dus de onderste in deze lijst hebben de meeste ruimte.`, facts, insights: attention };
     case "vooruit": case "stagnatie": {
       const rows: { name: string; change: number; stalled: boolean; days: number }[] = [];
       for (const t of strengthTrends(d.tests, d.today)) rows.push({ name: t.name, change: t.change ?? 0, stalled: t.stalledWeeks !== null, days: (t.stalledWeeks ?? 0) * 7 });

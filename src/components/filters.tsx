@@ -20,3 +20,8 @@ export function PeriodFilter({ value, className }: { value: Period; className?: 
   const { set, pending } = useParams();
   return <Choice label="Periode" className={cn("mb-4 transition-opacity", pending && "opacity-60", className)} value={value} onChange={(periode) => set({ periode })} options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} />;
 }
+/** Welk onderdeel van Analyse je ziet. Staat in de URL, zodat Home er direct naartoe kan. */
+export function PartChoice<T extends string>({ value, options }: { value: T; options: { value: T; label: string }[] }) {
+  const { set, pending } = useParams();
+  return <Choice label="Onderdeel" className={cn("mx-auto my-5 max-w-xl transition-opacity", pending && "opacity-60")} value={value} onChange={(deel) => set({ deel, periode: null })} options={options} />;
+}

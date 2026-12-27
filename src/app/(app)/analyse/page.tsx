@@ -1,12 +1,30 @@
-import { MuscleAttention } from "@/components/muscle-attention";
-import { PageHeader } from "@/components/ui";
+import { CircleArrowDown, CircleArrowUp, CircleMinus } from "lucide-react";
+import { PartChoice } from "@/components/filters";
+import { CardioPart, StrengthPart } from "@/components/muscle-attention";
+import { Card, PageHeader } from "@/components/ui";
 import { cardioSources, muscleAttention } from "@/lib/domain/muscle-attention";
 import { strengthTrends } from "@/lib/domain/strength-tests";
+import { cardioMinutes, verdict, type Direction, type VerdictRow } from "@/lib/domain/verdict";
 import { getContext } from "@/server/context";
-import { lifts, sportActivities, strengthTests } from "@/server/queries";
+import { coachData } from "@/server/queries";
+import { weightSection } from "./weight";
 
 export const metadata = { title: "Analyse" };
-export default async function Analyse() {
-  const ctx = await getContext(), [activities, l, tests] = await Promise.all([sportActivities(ctx.profileId), lifts(ctx.profileId), strengthTests(ctx.profileId)]);
-  return <><PageHeader title="Analyse" /><MuscleAttention {...muscleAttention(activities, l, ctx.today)} sources={cardioSources(activities, ctx.today)} trends={strengthTrends(tests, ctx.today)} /></>;
+const Arrow = ({ d }: { d: Direction }) => d === "up" ? <CircleArrowUp aria-label="Goed" className="size-5 text-good" strokeWidth={1.75} /> : d === "down" ? <CircleArrowDown aria-label="Let op" className="size-5 text-accent-text" strokeWidth={1.75} /> : <CircleMinus aria-hidden className="size-5 text-fg-3" strokeWidth={1.75} />;
+
+export default async function Analyse({ searchParams }: { searchParams: Promise<{ deel?: string; periode?: string }> }) {
+  const ctx = await getContext(), q = await searchParams, d = await coachData(ctx), { title, rows } = verdict(d);
+  const trends = strengthTrends(d.tests, ctx.today), a = muscleAttention(d.activities, d.lifts, ctx.today);
+  const part: VerdictRow["key"] = rows.find((r) => r.key === q.deel)?.key ?? (!trends.length && a.cardio.counted && !a.strength.counted ? "cardio" : "kracht");
+  return (
+    <>
+      <PageHeader title="Analyse" />
+      <Card className="mx-auto max-w-xl">
+        <h2 className="text-lg leading-snug" data-testid="conclusie">{title}</h2>
+        <ul className="mt-3 space-y-2">{rows.map((r) => <li key={r.key} className="grid grid-cols-[1.25rem_4rem_1fr] items-start gap-2.5"><Arrow d={r.direction} /><span className="text-fg-2">{r.label}</span><span>{r.text}</span></li>)}</ul>
+      </Card>
+      <PartChoice value={part} options={rows.map((r) => ({ value: r.key, label: r.label }))} />
+      {part === "kracht" ? <StrengthPart data={a.strength} trends={trends} /> : part === "cardio" ? <CardioPart data={a.cardio} sources={cardioSources(d.activities, ctx.today)} minutes={cardioMinutes(d.activities, ctx.today)} /> : await weightSection(ctx, q.periode)}
+    </>
+  );
 }

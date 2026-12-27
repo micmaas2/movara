@@ -54,6 +54,9 @@ export const userSettings = pgTable("user_settings", {
   calorieGoal: smallint("calorie_goal"),
   defaultRestSeconds: smallint("default_rest_seconds").notNull().default(120),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
+  /** Weekdoel: zo vaak kracht en cardio per week. */
+  weekStrength: smallint("week_strength").notNull().default(2),
+  weekCardio: smallint("week_cardio").notNull().default(1),
   /** Snelknoppen op Home. Leeg betekent: de beginstand uit `quick-foods.ts`. */
   quickFoods: jsonb("quick_foods").$type<QuickFood[]>(),
   updatedAt: updatedAt(),

@@ -6,6 +6,7 @@ import { Heatmap } from "@/components/heatmap";
 import { Empty, LinkButton, PageHeader, Rows, Stat, Stats } from "@/components/ui";
 import { HEAT_WEEKS, heatmap, monthTrend } from "@/lib/domain/activity-stats";
 import { addDays, isDay } from "@/lib/domain/dates";
+import { goalWeeks } from "@/lib/domain/week-goal";
 import { dateLong, dec, monthLong, monthShort } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { listedActivities } from "@/server/queries";
@@ -15,10 +16,11 @@ export default async function Activities({ searchParams }: { searchParams: Promi
   const ctx = await getContext(), { today } = ctx, q = await searchParams, day = isDay(q.dag) && q.dag <= today ? q.dag : today;
   const all = await listedActivities(ctx.profileId), dups = all.filter((a) => a.duplicateOf), own = all.filter((a) => !a.duplicateOf), picked = own.filter((r) => r.date === day);
   const heat = heatmap(own, today, day), latest = heat.to === today, href = (d: string) => (d >= today ? "/activiteiten" : `/activiteiten?dag=${d}`);
+  const weeks = goalWeeks(own.filter((a) => a.countsAsSport), today, ctx.weekGoal);
   const trend = monthTrend(own.filter((a) => a.countsAsSport), today, 6), [previous, current] = trend.slice(-2), val = (n: number | undefined) => (n === undefined ? "–" : dec(n));
   return (
     <>
-      <PageHeader title="Activiteiten" actions={<LinkButton href={`/activiteiten/nieuw?datum=${day}`} size="icon" variant="ghost" aria-label="Activiteit toevoegen"><Plus /></LinkButton>} />
+      <PageHeader title="Activiteiten" sub={weeks.total > 1 ? `Weekdoel gehaald in ${weeks.met} van de laatste ${weeks.total} weken` : undefined} actions={<LinkButton href={`/activiteiten/nieuw?datum=${day}`} size="icon" variant="ghost" aria-label="Activiteit toevoegen"><Plus /></LinkButton>} />
       {dups.length > 0 && <DuplicateReview items={dups.map((d) => ({ dup: d, original: own.find((o) => o.id === d.duplicateOf) ?? null }))} today={today} />}
       {!own.length && <div className="mb-6"><Empty title="Nog geen activiteiten" text="Voeg een activiteit met de hand toe, importeer een GPX- of TCX-bestand of koppel een bron." action={<><LinkButton href="/activiteiten/nieuw" variant="primary">Toevoegen</LinkButton><LinkButton href="/instellingen/integraties">Bron koppelen</LinkButton></>} /></div>}
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr] lg:items-start">
