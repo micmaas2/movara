@@ -2,10 +2,11 @@
 import { ChevronDown, Plus, Search, Star, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { cn } from "@/lib/cn";
 import { proteinOf, type QuickFood } from "@/lib/domain/quick-foods";
 import { dec, inputNum, int, parseNum } from "@/lib/format";
-import { addEntry, addFreeEntries, addNewFood, deleteEntry, saveMeal, toggleFavorite, updateEntry } from "@/server/actions/nutrition";
+import { addEntry, addFreeEntries, addNewFood, deleteEntries, deleteEntry, saveMeal, toggleFavorite, updateEntry } from "@/server/actions/nutrition";
 import type { Entry, Food, Meal } from "@/server/nutrition";
 import { Choice, Field, Input, NumberInput, Sheet, Switch, useAction } from "./client";
 import { QuickFoods } from "./quick-foods";
@@ -16,13 +17,14 @@ const prot = (n: number) => `${dec(n, n < 10 ? 1 : 0)} g`;
 
 /** Alles over eten op één dag: de stand (`children`), de knoppen en wat er al staat. */
 export function FoodDay(p: Props) {
-  const q = useSearchParams(), path = usePathname(), router = useRouter(), asked = path === "/" && q.get("toevoegen") === "1", [opened, setOpened] = useState(false), [edit, setEdit] = useState<Entry | null>(null), [saving, setSaving] = useState(false);
+  const q = useSearchParams(), path = usePathname(), router = useRouter(), asked = path === "/" && q.get("toevoegen") === "1", [opened, setOpened] = useState(false), [edit, setEdit] = useState<Entry | null>(null), [saving, setSaving] = useState(false), [loose, setLoose] = useState(false);
   const setOpen = (o: boolean) => { setOpened(o); if (!o && asked) { const n = new URLSearchParams(q); n.delete("toevoegen"); router.replace(n.size ? `${path}?${n}` : path, { scroll: false }); } };
   return (
     <div>
-      <Card>{p.children}<QuickFoods items={p.quick} foods={p.foods} meals={p.meals} entries={p.entries} date={p.date} other={() => setOpen(true)} />
+      <Card>{p.children}<QuickFoods items={p.quick} foods={p.foods} meals={p.meals} entries={p.entries} date={p.date} other={() => setOpen(true)} grams={() => setLoose(true)} />
         <Eaten entries={p.entries} kcal={p.kcal} edit={setEdit} save={() => setSaving(true)} /></Card>
       <Sheet open={opened || asked} onOpenChange={setOpen} title="Voeding toevoegen"><AddFood quick={p.quick} date={p.date} foods={p.foods} kcal={p.kcal} done={() => setOpen(false)} /></Sheet>
+      <Sheet open={loose} onOpenChange={setLoose} title="Gram eiwit toevoegen"><Loose date={p.date} kcal={p.kcal} done={() => setLoose(false)} /></Sheet>
       <Sheet open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.name ?? ""}>{edit && <EditEntry key={edit.id} e={edit} done={() => setEdit(null)} />}</Sheet>
       <Sheet open={saving} onOpenChange={setSaving} title="Bewaar als maaltijd" description="Voeg deze producten later in één tik samen toe."><SaveMeal entries={p.entries.filter((e) => e.foodId)} done={() => setSaving(false)} /></Sheet>
     </div>
@@ -42,7 +44,7 @@ function Eaten({ entries, kcal, edit, save }: Pick<Props, "entries" | "kcal"> & 
 }
 
 function AddFood({ date, foods, quick, kcal, done }: Pick<Props, "date" | "foods" | "quick" | "kcal"> & { done: () => void }) {
-  const [tab, setTab] = useState<"zoek" | "los">("zoek"), [q, setQ] = useState(""), [pick, setPick] = useState<Food | null>(null), [create, setCreate] = useState(false);
+  const [q, setQ] = useState(""), [pick, setPick] = useState<Food | null>(null), [create, setCreate] = useState(false);
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return foods.filter((f) => f.favorite || f.lastUsed).sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.lastUsed ?? "").localeCompare(a.lastUsed ?? "")).slice(0, 25);
@@ -53,15 +55,11 @@ function AddFood({ date, foods, quick, kcal, done }: Pick<Props, "date" | "foods
   if (create) return <NewFood name={q} date={date} kcal={kcal} back={() => setCreate(false)} done={done} />;
   return (
     <div className="min-h-[22rem]">
-      <Choice label="Manier" className="mb-4" value={tab} onChange={setTab} options={[{ value: "zoek", label: "Product" }, { value: "los", label: "Los eiwit" }]} />
-      {tab === "zoek" && <>
-        <div className="relative mb-2"><Search className="pointer-events-none absolute left-3 top-3 size-5 text-fg-3" strokeWidth={1.75} /><Input aria-label="Product zoeken" placeholder="Zoek een product" value={q} onChange={(e) => setQ(e.target.value)} className="pl-10" /></div>
-        {!q && list.length > 0 && <p className="mb-1 mt-3 text-sm font-medium text-fg-2">Favorieten en recent</p>}
-        <ul className="-mx-2">{list.map((f) => <li key={f.id} className="flex items-center rounded-lg hover:bg-raised"><button type="button" onClick={() => setPick(f)} className="min-w-0 flex-1 px-2 py-2 text-left"><span className="block truncate font-medium">{f.name}</span><span className="text-sm text-fg-2">{dec(f.protein)} g eiwit per 100 g</span></button><button type="button" aria-label={`${f.name} als favoriet`} aria-pressed={f.favorite} disabled={fav.pending} onClick={() => fav.run({ foodId: f.id, on: !f.favorite })} className="grid size-11 place-items-center text-fg-3"><Star className={cn("size-5", f.favorite && "fill-accent text-accent")} strokeWidth={1.75} /></button></li>)}</ul>
-        {!list.length && <p className="py-6 text-center text-fg-2">{q ? "Geen product gevonden." : "Zoek een product of voeg zelf een nieuw toe. Wat je gebruikt, staat hier de volgende keer bovenaan."}</p>}
-        <Button className="mt-3 w-full" onClick={() => setCreate(true)}><Plus />Nieuw product</Button>
-      </>}
-      {tab === "los" && <Loose date={date} kcal={kcal} done={done} />}
+      <div className="relative mb-2"><Search className="pointer-events-none absolute left-3 top-3 size-5 text-fg-3" strokeWidth={1.75} /><Input aria-label="Product zoeken" placeholder="Zoek een product" value={q} onChange={(e) => setQ(e.target.value)} className="pl-10" /></div>
+      {!q && list.length > 0 && <p className="mb-1 mt-3 text-sm font-medium text-fg-2">Favorieten en recent</p>}
+      <ul className="-mx-2">{list.map((f) => <li key={f.id} className="flex items-center rounded-lg hover:bg-raised"><button type="button" onClick={() => setPick(f)} className="min-w-0 flex-1 px-2 py-2 text-left"><span className="block truncate font-medium">{f.name}</span><span className="text-sm text-fg-2">{dec(f.protein)} g eiwit per 100 g</span></button><button type="button" aria-label={`${f.name} als favoriet`} aria-pressed={f.favorite} disabled={fav.pending} onClick={() => fav.run({ foodId: f.id, on: !f.favorite })} className="grid size-11 place-items-center text-fg-3"><Star className={cn("size-5", f.favorite && "fill-accent text-accent")} strokeWidth={1.75} /></button></li>)}</ul>
+      {!list.length && <p className="py-6 text-center text-fg-2">{q ? "Geen product gevonden." : "Zoek een product of voeg zelf een nieuw toe. Wat je gebruikt, staat hier de volgende keer bovenaan."}</p>}
+      <Button className="mt-3 w-full" onClick={() => setCreate(true)}><Plus />Nieuw product</Button>
     </div>
   );
 }
@@ -98,14 +96,16 @@ function NewFood({ name, date, kcal, back, done }: { name: string; date: string;
   );
 }
 
+/** Alleen een aantal gram eiwit, zonder product. */
 function Loose({ date, kcal, done }: { date: string; kcal: boolean; done: () => void }) {
-  const [name, setName] = useState(""), [p, setP] = useState(""), [k, setK] = useState(""), a = useAction(addFreeEntries, { success: "Toegevoegd", done });
+  const [name, setName] = useState(""), [p, setP] = useState(""), [k, setK] = useState(""), n = parseNum(p), undo = useAction(deleteEntries, { success: "Weer weggehaald" });
+  const a = useAction(addFreeEntries, { done: (d) => { toast.success(`${dec(n ?? 0)} g eiwit toegevoegd`, { action: { label: "Ongedaan maken", onClick: () => undo.run({ ids: d.ids }) } }); done(); } });
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const v = parseNum(p); if (v !== null) a.run({ date, items: [{ name: name.trim() || "Losse invoer", grams: null, protein: v, kcal: parseNum(k) }] }); }}>
-      <Field label="Eiwit">{(id) => <NumberInput id={id} unit="g" value={p} onChange={(e) => setP(e.target.value)} />}</Field>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (n) a.run({ date, items: [{ name: name.trim() || "Eiwit", grams: null, protein: n, kcal: parseNum(k) }] }); }}>
+      <Field label="Eiwit">{(id) => <NumberInput id={id} unit="g" autoFocus value={p} onChange={(e) => setP(e.target.value)} />}</Field>
       {kcal && <Field label="Energie, optioneel">{(id) => <NumberInput id={id} unit="kcal" value={k} onChange={(e) => setK(e.target.value)} />}</Field>}
       <Field label="Omschrijving, optioneel">{(id) => <Input id={id} maxLength={120} placeholder="Bijv. uit eten" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-      <Button type="submit" variant="primary" className="w-full" disabled={a.pending || parseNum(p) === null}>Toevoegen</Button>
+      <Button type="submit" variant="primary" className="w-full" disabled={a.pending || !n || n <= 0}>Toevoegen</Button>
     </form>
   );
 }

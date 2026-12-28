@@ -16,7 +16,7 @@ type At = number | "nieuw" | null;
 const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n.at(-1)}` : n[0]);
 
 /** Vaste porties in één tik op de gekozen dag. Bovenaan wat je vaak neemt, de rest en eigen maaltijden onder Meer. */
-export function QuickFoods({ items, foods, meals, entries, date, other }: { items: QuickFood[]; foods: Food[]; meals: Meal[]; entries: Entry[]; date: string; other: () => void }) {
+export function QuickFoods({ items, foods, meals, entries, date, other, grams }: { items: QuickFood[]; foods: Food[]; meals: Meal[]; entries: Entry[]; date: string; other: () => void; grams: () => void }) {
   const [sheet, setSheet] = useState<{ at: At } | null>(null), [menu, setMenu] = useState(false), undo = useAction(deleteEntries, { success: "Weer weggehaald" }), add = useAction(addEntries), meal = useAction(addMeal);
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]), { top, more } = layoutQuickFoods(items), daily = dailyLeft(items, entries);
   const gram = (q: QuickFood) => proteinOf(byId.get(q.foodId)!, q.grams), busy = add.pending || meal.pending;
@@ -46,7 +46,7 @@ export function QuickFoods({ items, foods, meals, entries, date, other }: { item
           {meals.map((m) => <li key={m.id}><Row name={m.name} sub={m.items.map((x) => x.name.toLowerCase()).join(", ")} n={m.protein} disabled={busy} onClick={() => meal.run({ mealId: m.id, date }, added(m.name))} /></li>)}
           {meals.length > 0 && <li className="px-3 py-2"><Link href="/instellingen/voeding" className="text-sm font-medium text-accent-text">Maaltijden beheren</Link></li>}
         </ul>)}
-      <Button className="mt-2 w-full" size="lg" onClick={other}><Plus />Iets anders</Button>
+      <div className="mt-2 grid grid-cols-2 gap-2"><Button size="lg" onClick={grams}><Plus />Gram eiwit</Button><Button size="lg" onClick={other}><Plus />Iets anders</Button></div>
       <div className="-mb-2 mt-1 flex justify-center"><Button variant="ghost" size="sm" onClick={() => setSheet({ at: null })}><SlidersHorizontal />Knoppen aanpassen</Button></div>
       <Sheet open={!!sheet} onOpenChange={(o) => !o && setSheet(null)} title={typeof sheet?.at === "number" ? items[sheet.at]?.label ?? "" : "Knoppen en porties"}>
         {sheet && <Edit items={items} foods={foods} at={sheet.at} setAt={(at) => setSheet((s) => s && { at })} close={() => setSheet(null)} once={(q) => { take([q], q.label); setSheet(null); }} />}
