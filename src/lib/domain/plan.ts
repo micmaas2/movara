@@ -14,7 +14,9 @@ export type MachineAdvice = { id: string; name: string; move: Move; now: string;
 export type GymPlan = { first: SportTip | null; machines: MachineAdvice[]; strength: SportTip[]; cardio: SportTip[] };
 
 const CARDIO = "/analyse?deel=cardio";
-const ORDER: Move[] = ["lighter", "heavier", "more_sets", "fewer_sets", "approach", "same"];
+/** De volgorde van het rondje langs de apparaten. Wat hier niet in staat, komt daarna. */
+const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
+const place = (id: string) => (ROUND.indexOf(id) + 1 || ROUND.length + 1);
 const times = (n: number) => `${n} ${n === 1 ? "set" : "sets"}`;
 /** Zakken je herhalingen binnen drie of meer sets ver weg, dan voegt de laatste set weinig toe. */
 function dropsOff(l: LiftSession | undefined) {
@@ -22,12 +24,15 @@ function dropsOff(l: LiftSession | undefined) {
   return s.length >= 3 && first.weightKg === last!.weightKg && last!.reps <= first.reps * 0.6 ? { sets: s.length, first: first.reps, last: last!.reps } : null;
 }
 
-/** Wat je in de sportschool per apparaat doet, voor elk apparaat van de laatste vier weken, met daarna wat voor de hele training geldt. */
+/** Wat je in de sportschool per apparaat doet, in de volgorde van het rondje, met daarna wat voor de hele training geldt. */
 export function gymPlan(d: CoachData, signals: Signal[] = []): GymPlan {
   const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d);
-  const machines = j.all.map((h): MachineAdvice => {
+  // Van het rondje ook wat je een paar weken oversloeg.
+  const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h));
+  const machines = [...j.all, ...skipped].map((h): MachineAdvice => {
     const t = h.at(-1)!, as = (move: Move, now: string, why: string) => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), move, now, why }), usual = `${times(t.sets)} van ${t.reps} met ${kg(t.weight)}`;
     const heavy = j.heavy.find((x) => x.slug === t.slug), light = j.light.find((x) => x.slug === t.slug), back = j.back.find((x) => x.t.slug === t.slug), stuck = j.stuck.find((x) => x.slug === t.slug), weak = j.weak.find((x) => x.slug === t.slug);
+    if (skipped.includes(h)) return as("same", usual, `Dit deed je al ${Math.floor(diffDays(d.today, t.date) / 7)} weken niet. Begin gerust iets lichter.`);
     if (heavy) return as("lighter", `${kg(heavy.next)} in plaats van ${kg(t.weight)}`, `Vorige keer haalde je ${t.reps} herhalingen, op je andere apparaten ongeveer ${heavy.goal}.`);
     // Slecht hersteld: niets zwaarder of meer.
     if (first) return as("same", usual, "Vandaag liever niet zwaarder of meer.");
@@ -38,7 +43,7 @@ export function gymPlan(d: CoachData, signals: Signal[] = []): GymPlan {
     if (drop) return as("fewer_sets", `${times(drop.sets - 1)} met ${kg(t.weight)}`, `Je zakte van ${drop.first} naar ${drop.last} herhalingen. Neem ook wat langer rust.`);
     if (stuck) return as("approach", `15 herhalingen met ${kg(fit(t.weight * 0.85, t))}`, `Je kracht staat hier ${stuck.stalledWeeks} weken stil. Doe dit een paar weken en bouw dan weer op.`);
     return as("same", usual, t.reps < t.target ? `Haal eerst ${t.target} herhalingen, dan kan het zwaarder.` : "Haal je dit nog een paar keer, dan kan het zwaarder.");
-  }).sort((a, b) => ORDER.indexOf(a.move) - ORDER.indexOf(b.move) || a.name.localeCompare(b.name));
+  }).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
   const general = tipsFor(d, "strength").filter((t) => t.key === "tempo" || (!first && (t.key.startsWith("add:") || ["push", "pull", "reps"].includes(t.key))));
   // Na de kracht, in dezelfde keer: korte blokken voor je conditie. Bij slecht herstel alleen rustig.
   const cardio: SportTip = first

@@ -14,10 +14,16 @@ describe("overzicht voor de sportschool", () => {
     lift("lat", d, 81, [6]), lift("row", d, 60, [10]), lift("ab", d, 67, [10]), lift("chest", d, 47, [10]),
     ...["2026-12-10", "2026-12-17", "2026-12-24"].map((x) => lift("curl", x, 42, [12])), lift("leg press", d, 100, [12, 10, 6]),
   ], tests = [test("chest", "2026-09-25", 85), test("chest", "2026-12-19", 79)];
-  it("geeft per apparaat één advies, met wat je moet veranderen bovenaan", () => {
+  it("geeft per apparaat één advies", () => {
     const p = gymPlan(data({ lifts, tests }));
-    expect(p.machines.map((m) => [m.name, m.move])).toEqual([["Lat", "lighter"], ["Curl", "heavier"], ["Chest", "more_sets"], ["Leg press", "fewer_sets"], ["Ab", "same"], ["Row", "same"]]);
-    expect(p.machines[0].now).toContain("in plaats van 81 kg"); expect(p.machines[2].now).toBe("2 sets van 10 met 47 kg"); expect(p.machines[3].now).toBe("2 sets met 100 kg"); expect(p.machines[4].now).toBe("1 set van 10 met 67 kg");
+    expect(p.machines.map((m) => [m.name, m.move])).toEqual([["Ab", "same"], ["Chest", "more_sets"], ["Curl", "heavier"], ["Lat", "lighter"], ["Leg press", "fewer_sets"], ["Row", "same"]]);
+    const now = (name: string) => p.machines.find((m) => m.name === name)!.now;
+    expect(now("Lat")).toContain("in plaats van 81 kg"); expect(now("Chest")).toBe("2 sets van 10 met 47 kg"); expect(now("Leg press")).toBe("2 sets met 100 kg"); expect(now("Ab")).toBe("1 set van 10 met 67 kg");
+  });
+  it("houdt de volgorde van het rondje aan, ook voor wat je een tijd oversloeg", () => {
+    const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
+    const p = gymPlan(data({ lifts: ["adductor", ...round.slice(1).reverse()].map((s) => lift(s, d, 60, [10])).concat(lift(round[0], "2026-11-20", 40, [10]), lift("biceps", "2026-11-20", 20, [10])) }));
+    expect(p.machines.map((m) => m.id)).toEqual([...round, "adductor"]); expect(p.machines[0].why).toContain("al 5 weken niet");
   });
   it("raadt niets zwaarders of extra's aan na een korte nacht", () => {
     const p = gymPlan(data({ lifts, tests, sleep: [{ date: today, minutes: 300 }] as CoachData["sleep"] }));
