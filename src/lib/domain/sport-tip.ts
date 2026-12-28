@@ -136,7 +136,7 @@ const minutes = (a: ActivityRow) => a.durationS / 60;
 const steady = (rows: ActivityRow[]) => { const v = rows.flatMap((a) => (a.distanceM ? [a.distanceM / a.durationS] : [])); return v.length >= 3 && v.length >= rows.length * 0.7 && Math.max(...v) - Math.min(...v) <= median(v) * 0.12 ? median(v) : null; };
 
 /** Ongeveer 25 minuten, dus het telt mee als cardio voor het weekdoel. */
-export const BLOCKS = "Fiets vijf minuten in. Doe dan zes keer één minuut stevig en twee minuten rustig. Fiets twee minuten uit.";
+export const BLOCKS = "Fiets vijf minuten licht in, rond 80 rpm. Zet de fiets dan zes keer één minuut 2 tot 4 standen zwaarder bij 80 tot 90 rpm, met steeds twee minuten licht ertussen. Kom je onder 70 rpm, dan staat hij te zwaar. Fiets twee minuten uit.";
 
 function cardioTips({ activities, today }: CoachData): Rule[] {
   const recent = activities.filter((a) => a.date > addDays(today, -42) && a.date <= today && minutes(a) >= 5).sort((a, b) => a.startedAt.localeCompare(b.startedAt));

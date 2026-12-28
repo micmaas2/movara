@@ -36,7 +36,7 @@ describe("sporttips over cardio", () => {
   const days = ["2026-11-25", "2026-12-02", "2026-12-08", "2026-12-19"];
   it("zegt korte blokken na de kracht bij fietsen, met genoeg minuten voor het weekdoel", () => {
     const activities = days.map((d, i) => act("ride", d, [10, 14, 9, 23][i], 21));
-    expect(find({ activities }, "ride_harder")).toMatchObject({ why: expect.stringContaining("Je laatste 4 ritten duurden gemiddeld 14 minuten."), step: expect.stringContaining("zes keer één minuut stevig") });
+    expect(find({ activities }, "ride_harder")).toMatchObject({ why: expect.stringContaining("Je laatste 4 ritten duurden gemiddeld 14 minuten."), step: expect.stringContaining("zes keer één minuut 2 tot 4 standen zwaarder") });
     expect(find({ activities }, "run_start")?.title).toBe("Ga eens hardlopen in plaats van fietsen"); expect(find({ activities: activities.slice(2) }, "ride_harder")).toBeUndefined();
   });
   it("zegt vaker, langer, rustiger en harder bij hardlopen", () => {

@@ -1,5 +1,5 @@
 "use client";
-import { Plus, Search, Star, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Search, Star, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -9,7 +9,7 @@ import { addEntry, addFreeEntries, addNewFood, deleteEntry, saveMeal, toggleFavo
 import type { Entry, Food, Meal } from "@/server/nutrition";
 import { Choice, Field, Input, NumberInput, Sheet, Switch, useAction } from "./client";
 import { QuickFoods } from "./quick-foods";
-import { Button, Card, Rows, Section } from "./ui";
+import { Button, Card } from "./ui";
 
 type Props = { date: string; entries: Entry[]; foods: Food[]; meals: Meal[]; quick: QuickFood[]; kcal: boolean; children: ReactNode };
 const prot = (n: number) => `${dec(n, n < 10 ? 1 : 0)} g`;
@@ -20,15 +20,24 @@ export function FoodDay(p: Props) {
   const setOpen = (o: boolean) => { setOpened(o); if (!o && asked) { const n = new URLSearchParams(q); n.delete("toevoegen"); router.replace(n.size ? `${path}?${n}` : path, { scroll: false }); } };
   return (
     <div>
-      <Card>{p.children}<QuickFoods items={p.quick} foods={p.foods} meals={p.meals} entries={p.entries} date={p.date} other={() => setOpen(true)} /></Card>
-      <Section title="Gegeten" className="mt-5" action={p.entries.some((e) => e.foodId) ? <Button variant="ghost" size="sm" onClick={() => setSaving(true)}>Bewaar als maaltijd</Button> : undefined}>
-        {p.entries.length ? <Rows>{p.entries.map((e) => <button key={e.id} type="button" onClick={() => setEdit(e)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised"><span className="min-w-0"><span className="block truncate font-medium">{e.name}</span><span className="text-sm text-fg-2">{[e.grams && `${dec(e.grams, 0)} g`, p.kcal && e.kcal !== null && `${int(e.kcal)} kcal`, e.origin === "photo" && "schatting"].filter(Boolean).join(", ") || "Losse invoer"}</span></span><span className="figure shrink-0">{prot(e.protein)}</span></button>)}</Rows>
-          : <p className="rounded-2xl border border-dashed border-line-strong px-5 py-6 text-center text-fg-2">Op deze dag staat nog niets.</p>}
-      </Section>
+      <Card>{p.children}<QuickFoods items={p.quick} foods={p.foods} meals={p.meals} entries={p.entries} date={p.date} other={() => setOpen(true)} />
+        <Eaten entries={p.entries} kcal={p.kcal} edit={setEdit} save={() => setSaving(true)} /></Card>
       <Sheet open={opened || asked} onOpenChange={setOpen} title="Voeding toevoegen"><AddFood quick={p.quick} date={p.date} foods={p.foods} kcal={p.kcal} done={() => setOpen(false)} /></Sheet>
       <Sheet open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.name ?? ""}>{edit && <EditEntry key={edit.id} e={edit} done={() => setEdit(null)} />}</Sheet>
       <Sheet open={saving} onOpenChange={setSaving} title="Bewaar als maaltijd" description="Voeg deze producten later in één tik samen toe."><SaveMeal entries={p.entries.filter((e) => e.foodId)} done={() => setSaving(false)} /></Sheet>
     </div>
+  );
+}
+
+/** Wat er al in staat, in één kleine regel. Een tik klapt de lijst open om iets aan te passen. */
+function Eaten({ entries, kcal, edit, save }: Pick<Props, "entries" | "kcal"> & { edit: (e: Props["entries"][number]) => void; save: () => void }) {
+  if (!entries.length) return null;
+  return (
+    <details data-testid="gegeten" className="group -mb-2 mt-3 border-t text-sm">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-fg-2 [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1 truncate">Gegeten: {[...new Set(entries.map((e) => e.name))].join(", ")}</span><ChevronDown aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-fg-3 group-open:rotate-180" /></summary>
+      <div className="pb-1">{entries.map((e) => <button key={e.id} type="button" onClick={() => edit(e)} className="-mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-[10px] px-2 text-left hover:bg-raised"><span className="min-w-0 truncate"><span className="font-medium">{e.name}</span> <span className="text-fg-2">{[e.grams && `${dec(e.grams, 0)} g`, kcal && e.kcal !== null && `${int(e.kcal)} kcal`, e.origin === "photo" && "schatting"].filter(Boolean).join(", ") || "Losse invoer"}</span></span><span className="figure shrink-0">{prot(e.protein)}</span></button>)}</div>
+      {entries.some((e) => e.foodId) && <Button variant="ghost" size="sm" className="-ml-3" onClick={save}>Bewaar als maaltijd</Button>}
+    </details>
   );
 }
 

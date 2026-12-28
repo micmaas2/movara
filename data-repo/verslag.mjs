@@ -560,7 +560,7 @@ var steady = (rows2) => {
   const v = rows2.flatMap((a) => a.distanceM ? [a.distanceM / a.durationS] : []);
   return v.length >= 3 && v.length >= rows2.length * 0.7 && Math.max(...v) - Math.min(...v) <= median2(v) * 0.12 ? median2(v) : null;
 };
-var BLOCKS = "Fiets vijf minuten in. Doe dan zes keer één minuut stevig en twee minuten rustig. Fiets twee minuten uit.";
+var BLOCKS = "Fiets vijf minuten licht in, rond 80 rpm. Zet de fiets dan zes keer één minuut 2 tot 4 standen zwaarder bij 80 tot 90 rpm, met steeds twee minuten licht ertussen. Kom je onder 70 rpm, dan staat hij te zwaar. Fiets twee minuten uit.";
 function cardioTips({ activities, today }) {
   const recent = activities.filter((a) => a.date > addDays(today, -42) && a.date <= today && minutes(a) >= 5).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const runs = recent.filter((a) => a.category === "run"), rides = recent.filter((a) => a.category === "ride"), out = [];

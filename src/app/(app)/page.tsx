@@ -35,6 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       {fresh && <div className="mb-6"><Empty title="Begin met je eerste gegevens" text="Leg een activiteit vast of bekijk eerst hoe Movara eruitziet met demo-gegevens." action={<div className="flex flex-wrap justify-center gap-2"><LinkButton href="/activiteiten/nieuw" variant="primary">Activiteit toevoegen</LinkButton>{!ctx.isDemo && <DemoButton />}</div>} /></div>}
 
       {!fresh && <nav aria-label="Ik ga trainen" className="mb-4 grid grid-cols-2 gap-2"><LinkButton href="/sportschool" size="lg" className="px-2"><Dumbbell strokeWidth={1.75} />Sportschool</LinkButton><LinkButton href="/hardlopen" size="lg" className="px-2"><Runner />Hardlopen</LinkButton></nav>}
+      {!fresh && <div className="mb-4"><SportTip key={tips[0].key} tips={tips} /></div>}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <FoodDay date={date} entries={entries} foods={foods} meals={meals} quick={quickFoods(ctx.settings.quickFoods, foods)} kcal={cals}>
@@ -52,7 +53,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <div className="mb-4"><WeekGoal done={lastWeek(acts, today)} goal={ctx.weekGoal} /></div>
           <MuscleWeek {...muscleAttention(acts, d.lifts, today, WEEK_DAYS)} />
         </Card>
-        {!fresh && <SportTip key={tips[0].key} tips={tips} />}
       </div>
     </>
   );
