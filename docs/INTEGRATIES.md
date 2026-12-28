@@ -58,7 +58,7 @@ Sinds oktober 2026 kan iedereen een persoonlijke sleutel maken voor het eigen ac
 
 1. Maak een sleutel op https://connect.garmin.com/app/settings/personalApiToken
 2. Zet hem in `GARMIN_PERSONAL_API_KEY`.
-3. Kies Instellingen, Integraties, Synchroniseren. Daarna haalt `/api/cron` elke nacht de laatste week op.
+3. Kies Instellingen, Koppelingen, Synchroniseren. Daarna haalt `/api/cron` elke nacht de laatste week op.
 
 De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten, slaap, rusthartslag en hartslagzones op, en van elke activiteit één keer het bestand van het horloge. Daaruit komt ook de tijd per hartslag (`beats`). Stelt de eigenaar bij Hardlopen een eigen grens voor rustig lopen in (`user_settings.easy_hr`), dan gaat die voor op de zones van Garmin en rekent `withEasy` elke loop precies na. De pushmelding leest dezelfde grens uit `data/movara.json`. De adressen volgen Garmins officiële Python-client. De veldnamen van activiteiten in `src/lib/domain/garmin-parse.ts` kloppen met echte antwoorden. Voor slaap gaf het echte account geen gegevens terug, dus die vertaling blijft een onderbouwde aanname. `data-repo/garmin.mjs` haalt elke keer een heel jaar op, zodat er niets mist als de app een tijd dicht was.
 

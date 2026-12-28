@@ -74,6 +74,7 @@ describe("overzicht voor de gym", () => {
     const p = gymPlan(data({ lifts, tests, sleep: [{ date: today, minutes: 300 }] as CoachData["sleep"] }));
     expect(p.first?.key).toBe("tired"); expect(new Set(p.machines.map((m) => m.move))).toEqual(new Set(["lighter", "same"])); expect(p.cardio.map((t) => t.key)).toEqual(["ride_easy"]);
   });
+  it("ziet dat je vandaag in de gym fietste, vanaf een kwartier", () => { const ride = (seconds: number) => ({ ...act("ride", today, 0), source: "commit", durationS: seconds }); expect(gymPlan(data({ activities: [ride(1200)] })).rode).toBe(1200); expect(gymPlan(data({ activities: [ride(600)] })).rode).toBe(0); });
   it("heeft zonder gegevens geen apparaten, wel iets voor cardio", () => { const p = gymPlan(data({})); expect(p.machines).toEqual([]); expect(p.cardio.map((t) => t.key)).toEqual(["ride_blocks"]); });
 });
 

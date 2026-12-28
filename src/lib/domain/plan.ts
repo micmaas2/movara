@@ -23,7 +23,7 @@ export type Phase = "round" | "after";
  * `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. Is `roundDone` waar, dan gaan de apparaten over de
  * volgende keer. `extras` is het advies voor vandaag, `own` wat je er zelf bij doet.
  */
-export type GymPlan = { first: SportTip | null; phase: Phase; roundDone: boolean; how: string; machines: MachineAdvice[]; extras: Extra[]; own: Extra[]; strength: SportTip[]; cardio: SportTip[] };
+export type GymPlan = { first: SportTip | null; phase: Phase; roundDone: boolean; how: string; machines: MachineAdvice[]; extras: Extra[]; own: Extra[]; strength: SportTip[]; cardio: SportTip[]; /** Seconden gefietst in de gym vandaag, vanaf een kwartier. */ rode: number };
 
 const CARDIO = "/analyse?deel=cardio";
 /** De volgorde van het rondje langs de apparaten. Wat hier niet in staat, komt daarna. */
@@ -107,7 +107,7 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
   const cardio: SportTip = first
     ? { key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Doe het na je kracht en laat de blokken vandaag zitten.", step: "Je moet er hele zinnen bij kunnen praten.", href: CARDIO }
     : { key: "ride_blocks", title: "Fiets na je kracht in korte blokken", why: "Dit verbetert je conditie in weinig tijd. Doe het na de apparaten, dan zijn je benen daar nog fris voor.", step: `${BLOCKS} Gaat dat goed, doe er dan de volgende keer acht.`, href: CARDIO };
-  return { first, phase, roundDone, how: later.how, machines, extras, own: extra, strength: general, cardio: [cardio] };
+  return { first, phase, roundDone, how: later.how, machines, extras, own: extra, strength: general, cardio: [cardio], rode: d.activities.filter((a) => a.date === d.today && a.source === "commit" && a.category === "ride" && a.durationS >= CARDIO_MIN_S).reduce((n, a) => n + a.durationS, 0) };
 }
 
 export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null; /** De loop van vandaag als tijdlijn. */ shape: Segment[]; /** Kort, zoals "30 tot 45 min". */ length: string; /** Gemiddelde hartslag van je laatste loop, om naast `limit` te zetten. */ lastHr: number | null };
@@ -129,7 +129,7 @@ export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const hard = hardDone(d);
   const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? `${hard === "ride" ? "Je fietste deze week al stevig in de gym. " : hard === "run" ? "Je liep deze week al een keer stevig. " : ""}Rustig lopen is de basis van een betere conditie.`, step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
   const blocks: SportTip = { key: "run_blocks", title: "Loop vandaag in korte blokken", why: "Je deed de blokken op de fiets de laatste 7 dagen niet. Zo pak je de stevige training van de week alsnog mee.", step: "Loop 10 minuten rustig in. Loop dan 6 keer 1 minuut hard, met steeds 2 minuten rustig ertussen. Hard is zo snel dat je nog maar een paar woorden kunt zeggen.", href: CARDIO };
-  const less = all.find((t) => t.key === "run_less"), today = less ?? (!near ? start : first || hard ? easy : blocks), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start", ...(today === blocks ? ["run_harder"] : [])].includes(t.key));
+  const less = all.find((t) => t.key === "run_less"), today = less ?? (!near ? start : first || hard ? easy : blocks), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start", "run_more", ...(today === blocks ? ["run_harder"] : [])].includes(t.key));
   const pace = l?.distanceM ? `${km(l.distanceM)}, ${clock(l.durationS / (l.distanceM / 1000))} per kilometer` : l ? `${Math.round(l.durationS / 60)} minuten` : "";
   const shape = today.key === "run_start" ? runWalk() : today === blocks ? blockPlan(6, 10) : steadyPlan(less ? 20 : 40), length = today.key === "run_start" ? "15 min" : today === blocks ? "30 min" : less ? "Kort" : "30 tot 45 min";
   return { first, today, later, shape, length, lastHr: l?.avgHr ?? null, last: l ? { date: l.date, text: `${pace}${l.avgHr ? `, hartslag gemiddeld ${l.avgHr}` : ""}` } : null, limit };

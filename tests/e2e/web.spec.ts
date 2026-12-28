@@ -133,7 +133,7 @@ test("COMMIT uit de repo wordt een training met sets, en alleen een vollediger v
   // Zelf een set verbeteren blijft kunnen, en een nieuwe ophaalronde laat dat staan.
   await open(); await page.getByRole("link", { name: "Sets aanpassen" }).click(); await page.getByLabel("Set 1, gewicht").first().fill("52,5"); await page.getByRole("button", { name: "Klaar" }).click(); await expect(page.locator("main")).toContainText("52,5");
   put("c4", [set(10, 42.5), set(9, 47.5), set(8, 47.5)]); await save(page); await open(); await expect(page.locator("main")).toContainText("52,5");
-  await page.goto("/#/analyse?deel=kracht"); await expect(page.getByRole("listitem").filter({ hasText: "Borst" })).toContainText("0,5 sets");
+  await page.goto("/#/analyse?deel=kracht"); await expect(page.getByRole("listitem").filter({ hasText: "Borst" })).toContainText("0,5 van 4 sets");
   // Een balk legt zichzelf uit, met een tik en met ingedrukt houden. Het menu van de browser blijft weg.
   const bar = page.getByRole("button", { name: /^Triceps/, includeHidden: true }), sheet = page.getByRole("dialog"); await bar.click(); await expect(sheet.getByTestId("bron")).toContainText("telt half"); await expect(sheet).toContainText("Chest press"); await page.getByRole("button", { name: "Sluiten" }).click(); await expect(sheet).toHaveCount(0);
   const touch = { clientX: 100, clientY: 100, pointerType: "touch", pointerId: 1, isPrimary: true, bubbles: true }; await bar.dispatchEvent("pointerdown", touch); await expect(sheet).toBeVisible(); await bar.dispatchEvent("pointerup", touch); await expect(sheet).toBeVisible();
@@ -167,7 +167,7 @@ test("back-upbestand, en eerder gemaakte foto's blijven bewaard", async ({ brows
 });
 
 test("AI-sleutel blijft op het toestel", async () => {
-  await page.goto("/#/coach/chat"); await expect(page.getByText(/Voeg bij Instellingen, Integraties/)).toBeVisible();
+  await page.goto("/#/coach/chat"); await expect(page.getByText(/Voeg bij Instellingen, Koppelingen/)).toBeVisible();
   await page.goto("/#/instellingen/integraties"); await page.getByLabel("Sleutel").fill("sk-ant-test"); await page.getByRole("button", { name: "Bewaren" }).click(); await expect(page.getByText("Ingesteld", { exact: true })).toBeVisible();
 });
 

@@ -22,7 +22,7 @@ type Sources = Record<MuscleId, MuscleSource[]>;
 /** Kracht op Analyse: eerst of elke spier genoeg sets krijgt, dan hoe sterk je bent per apparaat. */
 export function StrengthPart({ data, trends, from }: { data: Attention; from: Sources; trends: StrengthTrend[] }) {
   const used = data.muscles.filter((m) => m.value), none = data.muscles.filter((m) => !m.value).map((m) => MUSCLE_LABEL[m.id].toLowerCase()), skipped = data.skipped > 0 && skippedText("strength", data.skipped);
-  const rows = used.map((m) => ({ id: m.id, name: MUSCLE_LABEL[m.id], level: m.level, value: dec(m.value), sum: `${dec(m.value * 4)} sets in vier weken, dus ${dec(m.value)} per week. Genoeg is ${enoughSets(m.id)}.`, sources: from[m.id] }));
+  const rows = used.map((m) => ({ id: m.id, name: MUSCLE_LABEL[m.id], level: m.level, value: dec(m.value), enough: enoughSets(m.id), sum: `${dec(m.value * 4)} sets in vier weken, dus ${dec(m.value)} per week. Genoeg is ${enoughSets(m.id)}.`, sources: from[m.id] }));
   return (
     <div className="space-y-3">
       {data.counted ? <Card><h2 className="mb-1.5 text-base">Sets per spier <span className="text-sm font-normal text-fg-2">per week</span></h2><MuscleRows rows={rows} />{(none.length > 0 || skipped) && <p className="mt-2 text-sm text-fg-2">{none.length > 0 && `Niets: ${none.join(", ")}. `}{skipped}</p>}</Card>

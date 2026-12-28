@@ -5,7 +5,7 @@ import { Field, Input } from "@/components/client";
 import { Recalculate, Wipe } from "@/components/data-client";
 import { DemoButton } from "@/components/demo-button";
 import { SettingsTabs } from "@/components/tabs";
-import { Badge, Button, Card, KeyValues, PageHeader, Section } from "@/components/ui";
+import { Badge, Button, Card, KeyValues, Section } from "@/components/ui";
 import { dayInZone, timeInZone } from "@/lib/domain/dates";
 import { dateRelative } from "@/lib/format";
 import { getContext } from "@/server/context";
@@ -61,7 +61,7 @@ function Install() {
 export default async function Data() {
   const ctx = await getContext();
   return (
-    <div className="mx-auto max-w-2xl"><PageHeader title="Gegevens" /><SettingsTabs />
+    <div className="mx-auto max-w-2xl"><SettingsTabs />
       <Section title="Bewaren in GitHub"><Save today={ctx.today} tz={ctx.tz} /></Section>
       <Install />
       <Section title="Back-upbestand"><BackupFile /></Section>

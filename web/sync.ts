@@ -85,7 +85,7 @@ async function syncPhotos(gh: ReturnType<typeof github>, mine: Docs, base: Docs)
 
 type Inbox = { activities?: Obj[]; nights?: Obj[]; workouts?: Obj[]; strength?: Obj[]; zones?: Obj[]; rest?: Obj; details?: Record<string, Parameters<typeof toActivity>[1]>; error?: string; at?: string };
 const rows = (v: unknown) => (Array.isArray(v) ? (v as Obj[]).filter((x) => x && typeof x === "object") : []);
-/** Per bron: wat er in de database komt, en de regel die bij Integraties staat. */
+/** Per bron: wat er in de database komt, en de regel die bij Koppelingen staat. */
 const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<typeof loadContext>>, d: Inbox) => Promise<string>> = {
   async garmin(tx, ctx, d) {
     const easy = easyHr(rows(d.zones)), nights = rows(d.nights).map(toSleep).filter((x) => x !== null), r = await importActivities(tx, ctx, "garmin", rows(d.activities).map((a) => toActivity(a, d.details?.[String(a.activityId)], easy)).filter((x): x is IncomingActivity => x !== null));

@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { BlockTimer } from "@/components/block-timer";
 import { GymTabs } from "@/components/gym-tabs";
 import { EasyRide } from "@/components/run-plan";
@@ -10,6 +10,7 @@ import { analyse } from "@/lib/domain/insights";
 import { nextUp } from "@/lib/domain/next-up";
 import { lastSets, looseExercises } from "@/lib/domain/loose-sets";
 import { gymPlan } from "@/lib/domain/plan";
+import { duration } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { coachData, exerciseLibrary, hiddenInsights, looseSets } from "@/server/queries";
 
@@ -34,7 +35,7 @@ export default async function Gym() {
       {p.first && <div className="mb-4"><TipLine t={p.first} /></div>}
       <GymTabs
         strength={<div className="space-y-4">{p.phase === "round" ? [machines, loose, tips] : [loose, p.machines.length > 0 && later]}</div>}
-        cardio={p.cardio.map((t) => (t.key === "ride_blocks" ? <BlockTimer key={t.key} tip={t} /> : <EasyRide key={t.key} t={t} />))}
+        cardio={<>{p.rode > 0 && <p data-testid="gefietst" className="mb-3 flex items-center gap-2 font-medium text-good"><Check aria-hidden className="size-5" />Vandaag gedaan, {duration(p.rode)}</p>}{p.cardio.map((t) => (t.key === "ride_blocks" ? <BlockTimer key={t.key} tip={t} /> : <EasyRide key={t.key} t={t} />))}</>}
       />
     </div>
   );
