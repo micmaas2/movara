@@ -9,8 +9,9 @@ import { mixVar } from "./icons";
 import { Card } from "./ui";
 
 /* Alleen gegevens, geen functies: grafieken krijgen hun eenheid als naam mee. */
-export type Unit = "count" | "hours" | "km" | "kg" | "volume" | "pace" | "bpm" | "sets" | "reps" | "g" | "kcal" | "cm" | "min" | "ms" | "score" | "sleep";
+export type Unit = "count" | "hours" | "km" | "kg" | "volume" | "pace" | "bpm" | "sets" | "reps" | "g" | "kcal" | "cm" | "min" | "ms" | "score" | "sleep" | "%";
 export function fmt(v: number, u: Unit): string {
+  if (u === "%") return `${dec(v)}%`;
   switch (u) {
     case "count": return dec(v, 1); case "hours": return `${dec(v)} u`; case "km": return `${dec(v)} km`; case "kg": return `${dec(v)} kg`; case "volume": return `${dec(v, 0)} kg`;
     case "pace": return `${clock(v)} /km`; case "bpm": return `${dec(v, 0)} bpm`; case "sets": return `${dec(v)} sets`; case "reps": return `${dec(v, 0)} herh.`; case "g": return `${dec(v, 0)} g`; case "kcal": return `${dec(v, 0)} kcal`;

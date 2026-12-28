@@ -10,12 +10,12 @@ const day = z.string().refine(isDay, "Kies een geldige datum.");
 const scale = z.number().int().min(1).max(5).nullable();
 
 const kilos = z.number("Vul je gewicht in.").min(25, "Controleer je gewicht.").max(350, "Controleer je gewicht.");
-const putWeight = (tx: Pick<Tx, "insert">, profileId: string, date: string, kg: number) =>
-  tx.insert(s.bodyWeights).values({ id: stableId(`gewicht:${profileId}:${date}`), profileId, localDate: date, weightKg: kg }).onConflictDoUpdate({ target: [s.bodyWeights.profileId, s.bodyWeights.localDate], set: { weightKg: kg } });
+const putWeight = (tx: Pick<Tx, "insert">, profileId: string, date: string, kg: number, fatPct?: number | null) =>
+  tx.insert(s.bodyWeights).values({ id: stableId(`gewicht:${profileId}:${date}`), profileId, localDate: date, weightKg: kg, fatPct }).onConflictDoUpdate({ target: [s.bodyWeights.profileId, s.bodyWeights.localDate], set: { weightKg: kg, ...(fatPct && { fatPct }) } });
 
-export const saveWeight = action(z.object({ date: day, kg: kilos }), async (i, ctx) => {
+export const saveWeight = action(z.object({ date: day, kg: kilos, fatPct: z.number().min(2, "Controleer je vetpercentage.").max(75, "Controleer je vetpercentage.").nullable().default(null) }), async (i, ctx) => {
   if (i.date > ctx.today) throw new UserError("Deze datum ligt in de toekomst.");
-  await putWeight(db, ctx.profileId, i.date, i.kg);
+  await putWeight(db, ctx.profileId, i.date, i.kg, i.fatPct);
 });
 /** Legt je gewicht van vandaag vast en laat het eiwitdoel daaruit volgen. Hetzelfde gewicht is geen nieuwe meting. */
 export const saveProteinWeight = action(z.object({ kg: kilos }), async ({ kg }, ctx) => db.transaction(async (tx) => {

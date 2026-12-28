@@ -9,6 +9,7 @@ Stand van december 2026. Bronnen staan onderaan.
 | GPX en TCX | bestand kiezen | Werkt |
 | Apple Health | app of Opdracht op de iPhone stuurt naar `/api/import` | Ontvangst werkt; de verzendende app stel je zelf in |
 | Health Connect | app op Android stuurt naar `/api/import` | Zelfde |
+| Weegschaal Robi S11 (Fitdays) | eigen login, geen officiële koppeling | Nog niet gebouwd, wacht op een account met metingen. Vetpercentage invullen kan wel |
 | Strava | niet gebouwd | Garmin en bestanden dekken dit zonder een extra tussenpartij |
 
 ## COMMIT
@@ -21,6 +22,14 @@ COMMIT draait op het platform van EGYM (Netpulse). `data-repo/commit.mjs` logt e
 - EGYM geeft geen begintijd. De duur is daarom een schatting op basis van de tijden per apparaat en het aantal sets.
 - Een onbekend apparaat wordt een eigen oefening zonder spiergroepen.
 - Hield je dezelfde training zelf bij in Movara, dan telt die. Van een horloge neemt de training de hartslag over.
+
+## Weegschaal met de app Fitdays
+
+Uitgezocht op 28 december 2026 voor de Robi S11, nog niet gebouwd.
+
+- Google Fit en Fitbit vallen af als tussenstap: de Fitbit Web API is sinds 2 november 2026 uit. Een koppeling van Fitdays met Health Connect is niet gevonden.
+- https://github.com/AboveColin/fitdays leest de metingen uit de cloud van Fitdays, zoals `commit.mjs` dat bij EGYM doet. Er zijn drie clouds (Fitdays, Fitdays+ en Fitdays 2.0). Welke geldt, hangt af van het account.
+- Bij Fitdays 2.0 staat een account één sessie toe: inloggen door de repo logt de app op de telefoon uit, en andersom. De vernieuwsleutel wisselt bij elk gebruik en moet dus bewaard worden. Volgens de maker is inloggen met een Europees account nog niet getest.
 
 ## Garmin
 
@@ -48,7 +57,7 @@ Content-Type: application/json
   "activities": [
     { "id": "uniek-per-activiteit", "sport": "running", "start": "2026-12-20T09:00:00+01:00", "duration_s": 1800, "distance_m": 5000, "avg_hr": 148, "max_hr": 171, "calories": 390, "elevation_m": 20, "title": "Duurloop" }
   ],
-  "weights": [{ "date": "2026-12-20", "kg": 80.4 }],
+  "weights": [{ "date": "2026-12-20", "kg": 80.4, "fat_pct": 18.5 }],
   "sleep": [{ "date": "2026-12-20", "minutes": 445 }],
   "steps": [{ "date": "2026-12-20", "steps": 8200 }]
 }

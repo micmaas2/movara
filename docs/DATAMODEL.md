@@ -74,7 +74,7 @@ Een training starten kan sinds dezelfde dag ook niet meer in de app; sets komen 
 
 Sinds 27 december 2026 beantwoordt elk scherm één vraag, met drie tabjes. Coach (`/coach`) is bereikbaar via de tip op Home, en `/lichaam` stuurt door naar Analyse, Gewicht.
 
-- **Home, wat doe ik vandaag?** Eiwit, de stand van het weekdoel, het spierfiguur over de laatste 7 dagen en een sporttip (`sport-tip.ts`). Een sporttip gaat over hoe je traint: zwaarder, lichter, een set erbij, langer, harder, rustiger of iets anders. Hij gaat nooit over het weekdoel, voeding of gewicht. De sterkste tip staat vooraan na een nieuwe activiteit en schuift elke dag één op; met Andere tip blader je. Raadt de coach rust aan, dan gaat dat voor.
+- **Home, wat doe ik vandaag?** Eiwit, de stand van het weekdoel, het spierfiguur over de laatste 7 dagen en een sporttip (`sport-tip.ts`). Een sporttip gaat over hoe je traint: zwaarder, lichter, een set erbij, langer, harder, rustiger of iets anders. Hij gaat nooit over het weekdoel, voeding of gewicht. De sterkste tip staat vooraan na een nieuwe activiteit en schuift elke dag één op; met Andere tip blader je. Raadt de coach rust aan, sliep je vannacht minder dan zes uur of liep je ineens veel meer, dan gaat dat voor. Vetpercentage (`body_weights.fat_pct`) is een schatting: tips vergelijken daarom twee weken nu met twee weken van een maand eerder, met minstens vier metingen in elk.
 - **Activiteiten, ben ik regelmatig bezig?** In hoeveel van de laatste vier volledige weken het weekdoel is gehaald (`week-goal.ts`), de heatmap en de trend.
 - **Analyse, word ik beter?** Eén conclusie uit kracht, cardio en gewicht (`verdict.ts`), met daaronder per onderdeel de gegevens. Fitter heet het pas als je sneller loopt bij dezelfde hartslag.
 

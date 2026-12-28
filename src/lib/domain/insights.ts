@@ -10,7 +10,8 @@ export type CoachData = {
   activities: ActivityRow[]; lifts: LiftSession[]; tests: StrengthTest[];
   protein: { date: string; grams: number; goal: number }[];
   proteinGoal: number;
-  weights: DayValue[];
+  /** `fat` is het vetpercentage, als de weegschaal dat gaf. */
+  weights: (DayValue & { fat?: number | null })[];
   sleep: { date: string; minutes: number; quality: number | null }[];
   recovery: { date: string; fatigue: number | null; soreness: number | null; recovery: number | null; restingHr: number | null; hrvMs: number | null }[];
 };

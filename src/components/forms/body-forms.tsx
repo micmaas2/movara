@@ -6,13 +6,14 @@ import { Field, Input, NumberInput, Scale, useAction } from "../client";
 import { Button } from "../ui";
 
 export function WeightForm({ today, initial, done }: { today: string; initial: string; done?: () => void }) {
-  const [kg, setKg] = useState(initial), [date, setDate] = useState(today), a = useAction(saveWeight, { success: "Gewicht opgeslagen", done });
+  const [kg, setKg] = useState(initial), [fat, setFat] = useState(""), [date, setDate] = useState(today), a = useAction(saveWeight, { success: "Gewicht opgeslagen", done });
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.run({ date, kg: parseNum(kg)! }); }}>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.run({ date, kg: parseNum(kg)!, fatPct: parseNum(fat) }); }}>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Gewicht">{(id) => <NumberInput id={id} unit="kg" value={kg} onChange={(e) => setKg(e.target.value)} onFocus={(e) => e.target.select()} autoFocus />}</Field>
         <Field label="Datum">{(id) => <Input id={id} type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
       </div>
+      <Field label="Vetpercentage" hint="Mag leeg blijven.">{(id) => <NumberInput id={id} unit="%" value={fat} onChange={(e) => setFat(e.target.value)} />}</Field>
       <Button type="submit" variant="primary" className="w-full" disabled={a.pending || parseNum(kg) === null}>Opslaan</Button>
     </form>
   );

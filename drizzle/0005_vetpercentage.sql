@@ -1,0 +1,2 @@
+ALTER TABLE "body_weights" ADD COLUMN "fat_pct" numeric(4, 1);--> statement-breakpoint
+ALTER TABLE "body_weights" ADD CONSTRAINT "body_weights_fat_ck" CHECK ("body_weights"."fat_pct" between 2 and 75);

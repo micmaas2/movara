@@ -426,10 +426,13 @@ export const bodyWeights = pgTable("body_weights", {
   profileId: uuid("profile_id").notNull().references(() => userProfiles.id, { onDelete: "cascade" }),
   localDate: day("local_date").notNull(),
   weightKg: num("weight_kg", 5, 2).notNull(),
+  /** Van een weegschaal die dat meet. Een schatting die per dag schommelt: alleen over weken te vergelijken. */
+  fatPct: num("fat_pct", 4, 1),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("body_weights_day_uq").on(t.profileId, t.localDate),
   check("body_weights_ck", sql`${t.weightKg} between 25 and 350`),
+  check("body_weights_fat_ck", sql`${t.fatPct} between 2 and 75`),
 ]).enableRLS();
 
 export const bodyMeasurements = pgTable("body_measurements", {

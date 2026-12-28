@@ -50,3 +50,22 @@ it("schuift elke dag één tip op en laat rust voorgaan", () => {
   const calm = sportTips(data({ lifts, activities }), [{ key: "recovery_low", confidence: "medium", observation: "o" }]); expect(calm[0].key).toBe("calm"); expect(calm.some((t) => t.key.startsWith("run_start"))).toBe(false);
   expect(sportTips(data({ lifts, activities }), [{ key: "recovery_low", confidence: "low", observation: "o" }])[0].key).not.toBe("calm"); expect(sportTips(data({}))).toHaveLength(1);
 });
+describe("sporttips over herstel, opbouw en lichaam", () => {
+  const lifts = [lift("Row", "2026-12-26", 60, [9])], days = (from: number, n: number, value: number, fat: number | null) => Array.from({ length: n }, (_, i) => ({ date: `2026-${from}-${String(4 + i * 2).padStart(2, "0")}`, value, fat }));
+  it("zet kort slapen en ineens veel hardlopen vooraan", () => {
+    expect(sportTips(data({ lifts, sleep: [{ date: today, minutes: 330, quality: null }] }))[0]).toMatchObject({ key: "tired", why: "Je sliep vannacht 5 uur en 30 minuten." }); expect(find({ lifts, sleep: [{ date: "2026-12-27", minutes: 330, quality: null }] }, "tired")).toBeUndefined();
+    const base = ["2026-11-26", "2026-12-03", "2026-12-10", "2026-12-17"].map((d) => act("run", d, 30, 10)), all = sportTips(data({ activities: [...base, act("run", "2026-12-24", 60, 10), act("run", "2026-12-27", 40, 10)] }));
+    expect(all[0]).toMatchObject({ key: "run_less" }); expect(all.some((t) => t.key === "run_more" || t.key === "run_longer")).toBe(false); expect(find({ activities: base }, "run_less")).toBeUndefined();
+  });
+  it("vergelijkt vetpercentage alleen over weken", () => {
+    const old = days(11, 6, 80, 18), now = [15, 18, 21, 24, 27].map((d) => ({ date: `2026-12-${d}`, value: 81.2, fat: 18.3 }));
+    expect(find({ lifts, weights: [...old, ...now] }, "lean_gain")?.why).toContain("1,2 kg"); expect(find({ lifts, weights: [...old, ...now.map((x) => ({ ...x, fat: 20 }))] }, "fat_gain")).toBeDefined();
+    const thin = sportTips(data({ lifts, weights: now })).map((t) => t.key); expect(thin).not.toContain("lean_gain"); expect(find({ weights: [...old, ...now] }, "lean_gain")).toBeUndefined();
+  });
+  it("noemt stilstand en een scheve verdeling", () => {
+    const t = (date: string, kg: number) => ({ exerciseId: "Row", exerciseSlug: "Row", exerciseName: "Row", date, kg });
+    expect(find({ lifts: [lift("Row", "2026-12-26", 60, [9, 9])], tests: [t("2026-08-23", 129), t("2026-09-25", 128), t("2026-10-09", 127), t("2026-12-19", 125)] }, "stuck")?.why).toContain("weken stil");
+    const all: MuscleId[] = ["quads", "hamstrings", "abs", "lower_back", "calves"], w = ["2026-12-10", "2026-12-17", "2026-12-24"].flatMap((d) => [lift("leg", d, 40, [9], { primary: all }), lift("press", d, 40, [9, 9, 9], { primary: ["chest", "shoulders", "triceps"] }), lift("row", d, 40, [9], { primary: ["back", "biceps"] })]);
+    expect(find({ lifts: w }, "pull")?.why).toBe("Je deed de laatste vier weken 9 sets duwen en 3 sets trekken.");
+  });
+});
