@@ -15,7 +15,7 @@ export const TITLE_MAX = 30, TEXT_MAX = 74;
 
 /** Een gelukte tip, in algemene woorden. Wat er precies lukte staat in het verslag. */
 const WON: Record<string, string> = {
-  lighter: "Lichter, en netter afgemaakt", heavier: "Je ging zwaarder", back_up: "Je ging weer zwaarder", second_set: "Je deed een extra set", stuck: "Je pakte het anders aan", reps: "Je wisselde je herhalingen af",
+  lighter: "Lichter, en netter afgemaakt", heavier: "Je ging zwaarder", back_up: "Je ging weer zwaarder", second_set: "Je deed een extra set", stuck: "Je paste je gewicht aan", reps: "Je wisselde je herhalingen af",
   pull: "Je trok meer dan je duwde", push: "Je duwde meer dan je trok", run_easier: "Je liep een stuk rustiger", run_even: "Je liep mooi gelijkmatig", run_more: "Je ging vaker hardlopen", run_start: "Je ging hardlopen", run_longer: "Je liep verder dan anders", run_harder: "Je liep steviger dan anders",
 };
 const LEGS: MuscleId[] = ["quads", "hamstrings", "calves"];

@@ -15,6 +15,17 @@ describe("overzicht voor de sportschool", () => {
     lift("lat", d, 81, [6]), lift("row", d, 60, [10]), lift("ab", d, 67, [10]), lift("chest", d, 47, [10]),
     ...["2026-12-10", "2026-12-17", "2026-12-24"].map((x) => lift("curl", x, 42, [12])), lift("leg press", d, 100, [12, 10, 6]),
   ], tests = [test("chest", "2026-09-25", 85), test("chest", "2026-12-19", 79)];
+  const still = (slug: string) => [test(slug, "2026-08-23", 129), test(slug, "2026-09-25", 128), test(slug, "2026-10-09", 127), test(slug, "2026-12-19", 125)];
+  it("vraagt bij stilstand om meer gewicht en nooit om meer dan tien herhalingen", () => {
+    const [m] = gymPlan(data({ lifts: [lift("leg-extension", d, 73, [10])], tests: still("leg-extension") })).machines;
+    expect(m).toMatchObject({ move: "heavier", label: "Zwaarder, 8 keer", now: "6 tot 8 herhalingen met 77 kg", next: { value: "8 × 77 kg", was: "was 10 × 73 kg" } });
+    expect(gymPlan(data({ lifts: [lift("leg-extension", d, 73, [14])] })).machines[0].now).toBe("10 herhalingen met 73 kg");
+  });
+  it("laat de onderrug eerst lichter gaan en daarna in kleine stappen omhoog", () => {
+    const slug = "commit-back-extension", at = (...w: number[]) => gymPlan(data({ lifts: w.map((kg, i) => lift(slug, `2026-12-${String(26 - (w.length - 1 - i) * 4).padStart(2, "0")}`, kg, [10])), tests: still(slug) })).machines[0];
+    expect(at(104, 104, 104)).toMatchObject({ move: "lighter", label: "Lichter", now: "10 herhalingen met 94 kg" });
+    expect(at(104, 94)).toMatchObject({ move: "heavier", label: "Zwaarder", now: "10 herhalingen met 96 kg" }); expect(at(104, 94, 96, 103).now).toContain("104 kg"); expect(at(94, 99, 104).move).toBe("same");
+  });
   it("geeft per apparaat één advies", () => {
     const p = gymPlan(data({ lifts, tests }));
     expect(p.machines.map((m) => [m.name, m.move])).toEqual([["Ab", "same"], ["Chest", "more_sets"], ["Curl", "heavier"], ["Lat", "lighter"], ["Leg press", "same"], ["Row", "same"]]);

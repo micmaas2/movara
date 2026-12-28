@@ -57,7 +57,10 @@ describe("sporttips over herstel, opbouw en lichaam", () => {
   });
   it("noemt stilstand en een scheve verdeling", () => {
     const t = (date: string, kg: number) => ({ exerciseId: "Row", exerciseSlug: "Row", exerciseName: "Row", date, kg });
-    expect(find({ lifts: [lift("Row", "2026-12-26", 60, [9, 9])], tests: [t("2026-08-23", 129), t("2026-09-25", 128), t("2026-10-09", 127), t("2026-12-19", 125)] }, "stuck")?.why).toContain("weken stil");
+    const tests = [t("2026-08-23", 129), t("2026-09-25", 128), t("2026-10-09", 127), t("2026-12-19", 125)];
+    expect(find({ lifts: [lift("Row", "2026-12-26", 60, [10, 10])], tests }, "stuck")).toMatchObject({ title: "Doe de row zwaarder, met 6 tot 8 herhalingen", step: expect.stringContaining("62,5 kg") });
+    expect(find({ lifts: [lift("Row", "2026-12-26", 60, [9, 9])], tests }, "stuck")).toBeUndefined();
+    expect(find({ lifts: [lift("Row", "2026-12-26", 60, [10, 10])], tests: [t("2026-08-23", 129), t("2026-09-25", 128), t("2026-10-09", 127), t("2026-12-19", 125)] }, "stuck")?.why).toContain("weken stil");
     const all: MuscleId[] = ["quads", "hamstrings", "abs", "lower_back", "calves"], w = ["2026-12-10", "2026-12-17", "2026-12-24"].flatMap((d) => [lift("leg", d, 40, [9], { primary: all }), lift("press", d, 40, [9, 9, 9], { primary: ["chest", "shoulders", "triceps"] }), lift("row", d, 40, [9], { primary: ["back", "biceps"] })]);
     expect(find({ lifts: w }, "pull")?.why).toBe("Je deed de laatste vier weken 9 sets duwen en 3 sets trekken.");
   });

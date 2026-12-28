@@ -2,17 +2,17 @@ import { addDays, diffDays } from "./dates";
 import { clock, dateShort, kg, km } from "@/lib/format";
 import { zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
-import { BLOCKS, calmTip, fit, heavier, judge, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
+import { BLOCKS, calmTip, fit, heavier, judge, MAX_REPS, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
 import type { LooseExercise } from "./loose-sets";
 import { ARMS, setsPerTraining, workSets } from "./strength";
 import type { LiftSession, MuscleId } from "./types";
 
-export type Move = "lighter" | "heavier" | "approach" | "more_sets" | "same";
-export const MOVE_LABEL: Record<Move, string> = { lighter: "Lichter", heavier: "Zwaarder", approach: "Anders", more_sets: "Extra set", same: "Zo laten" };
+export type Move = "lighter" | "heavier" | "more_sets" | "same";
+export const MOVE_LABEL: Record<Move, string> = { lighter: "Lichter", heavier: "Zwaarder", more_sets: "Extra set", same: "Zo laten" };
 /** Hoe vaak je een apparaat vandaag doet, één set per keer. */
 export type Times = 1 | 2 | 3;
 /** `now` is wat je vandaag doet, `why` waarom. */
-export type MachineAdvice = { id: string; name: string; times: Times; move: Move; now: string; why: string; /** Kort, naast wat het nu is: "63 kg" en "was 68 kg". */ next?: { value: string; was: string } };
+export type MachineAdvice = { id: string; name: string; times: Times; move: Move; /** Wat er verandert in een of twee woorden, of null als het zo kan blijven. */ label: string | null; now: string; why: string; /** Kort, naast wat het nu is: "63 kg" en "was 68 kg". */ next?: { value: string; was: string } };
 /** Een oefening buiten het rondje, die je zelf vastlegt. `advice` ontbreekt zolang je hem nog niet deed. */
 export type Extra = { slug: string; name: string; times: Times; mine: LooseExercise | null; advice: MachineAdvice | null };
 /** `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. */
@@ -64,7 +64,7 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
   const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h)), known = [...j.all, ...skipped];
   const advise = (h: (typeof known)[number]): MachineAdvice => {
     const t = h.at(-1)!, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && l.date <= d.today), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
-    const as = (move: Move, now: string, why: string, value?: string, was = kg(t.weight)): MachineAdvice => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, now, why, ...(value && { next: { value, was: `was ${was}` } }) }), usual = `${t.reps} ${t.reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
+    const as = (move: Move, now: string, why: string, value?: string, was = kg(t.weight), label = move === "same" ? null : MOVE_LABEL[move]): MachineAdvice => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, label, now, why, ...(value && { next: { value, was: `was ${was}` } }) }), reps = own.has(t.id) ? t.reps : Math.min(t.reps, MAX_REPS), usual = `${reps} ${reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
     const heavy = j.heavy.find((x) => x.slug === t.slug), light = j.light.find((x) => x.slug === t.slug), back = j.back.find((x) => x.t.slug === t.slug), stuck = j.stuck.find((x) => x.slug === t.slug), weak = j.weak.find((x) => x.slug === t.slug);
     if (skipped.includes(h)) return as("same", usual, `Dit deed je al ${Math.floor(diffDays(d.today, t.date) / 7)} weken niet. Begin gerust iets lichter.`);
     if (heavy) return as("lighter", `${kg(heavy.next)} in plaats van ${kg(t.weight)}`, `Vorige keer haalde je ${t.reps} herhalingen, op je andere apparaten ongeveer ${heavy.goal}.`, kg(heavy.next));
@@ -76,7 +76,12 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
     if (three) return as("same", usual, "Twee sets gaan al een paar weken goed. Lukt de derde niet helemaal, dan is dat prima.");
     const drop = dropsOff(lifts.sort((a, b) => a.date.localeCompare(b.date)).at(-1));
     if (drop) return as("same", usual, `Bij ${drop.sets} sets zakte je van ${drop.first} naar ${drop.last} herhalingen. Minder sets is hier genoeg.`);
-    if (stuck) return as("approach", `15 herhalingen met ${kg(fit(t.weight * 0.85, t))}`, `Je kracht staat hier ${stuck.stalledWeeks} weken stil. Doe dit een paar weken en bouw dan weer op.`, `15 × ${kg(fit(t.weight * 0.85, t))}`, `${t.reps} × ${kg(t.weight)}`);
+    if (stuck) {
+      const { move, weight, reps: n, build } = stuck.next, still = `Je kracht staat hier ${stuck.stalledWeeks} weken stil.`, was = `${t.reps} × ${kg(t.weight)}`;
+      return build ? as(move, `${n} herhalingen met ${kg(weight)}`, "Bouw rustig weer op, elke training een klein stapje.", `${n} × ${kg(weight)}`, was)
+        : move === "lighter" ? as(move, `${n} herhalingen met ${kg(weight)}`, `${still} Ga daarna elke training een klein stapje omhoog.`, `${n} × ${kg(weight)}`, was)
+        : as(move, `6 tot ${n} herhalingen met ${kg(weight)}`, `${still} Minder herhalingen met meer gewicht geeft een nieuwe prikkel.`, `${n} × ${kg(weight)}`, was, `Zwaarder, ${n} keer`);
+    }
     return as("same", usual, t.reps < t.target ? `Haal eerst ${t.target} herhalingen, dan kan het zwaarder.` : "Haal je dit nog een paar keer, dan kan het zwaarder.");
   };
   const machines = known.filter((h) => !own.has(h.at(-1)!.id)).map(advise).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));

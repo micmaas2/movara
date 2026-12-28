@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, ArrowUp, ChevronRight, CircleCheck, Equal, HeartPulse, Repeat2, Shuffle, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CircleCheck, Equal, HeartPulse, Repeat2, type LucideIcon } from "lucide-react";
 import type { CardioView, Effort, LiftRow, NextStep, StrengthView, Trend } from "@/lib/domain/report-view";
 import type { SportTip } from "@/lib/domain/sport-tip";
 import { cn } from "@/lib/cn";
@@ -90,7 +90,7 @@ export function CardioReport({ v, won }: { v: CardioView; won: SportTip[] }) {
   );
 }
 
-const MOVE: Record<NextStep["move"], LucideIcon> = { lighter: ArrowDown, heavier: ArrowUp, more_sets: Repeat2, approach: Shuffle, same: Equal, cardio: HeartPulse };
+const MOVE: Record<NextStep["move"], LucideIcon> = { lighter: ArrowDown, heavier: ArrowUp, more_sets: Repeat2, same: Equal, cardio: HeartPulse };
 const Badge = ({ move }: { move: NextStep["move"] }) => { const Icon = MOVE[move]; return <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text"><Icon className="size-4" strokeWidth={2.25} /></span>; };
 /** Voor de volgende keer: per blokje één ding. Een tik geeft de uitleg en de beweging. Een tip zonder getal krijgt een hele regel. */
 export function NextSteps({ items }: { items: NextStep[] }) {

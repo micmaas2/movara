@@ -31,6 +31,20 @@ function top(l: LiftSession): Top | null {
 export const fit = (n: number, t: Top) => { const s = t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1; return Math.round(n / s) * s; };
 export const heavier = (t: Top) => { const s = fit(t.weight * 1.05, t); return s > t.weight ? s : t.weight + (t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1); };
 
+/** Een standaardrondje EGYM is tien herhalingen per apparaat. Langer bezig zijn houdt anderen op, dus een tip vraagt nooit om meer. Minder kan altijd. */
+export const MAX_REPS = 10;
+/** Wat je doet als je kracht op een apparaat stilstaat. */
+export type Push = { move: "heavier" | "lighter"; weight: number; reps: number; /** Bij je onderrug: na een lichtere periode weer in kleine stappen omhoog. */ build: boolean };
+/** Minder herhalingen met meer gewicht. Je onderrug gaat eerst lichter en bouwt daarna rustig op. Null als je eerst nog alle herhalingen moet halen, of net opnieuw hebt opgebouwd. */
+function push(h: Top[]): Push | null {
+  const t = h.at(-1)!;
+  if (t.reps < Math.min(t.target, MAX_REPS)) return null;
+  if (t.primary[0] !== "lower_back") return { move: "heavier", weight: heavier(t), reps: 8, build: false };
+  const near = h.filter((x) => x.date > addDays(t.date, -42)), most = Math.max(...near.map((x) => x.weight)), step = Math.max(fit(t.weight * 1.025, t), t.weight + Math.max(1, fit(1, t)));
+  if (t.weight < most) return { move: "heavier", weight: Math.min(most, step), reps: MAX_REPS, build: true };
+  return near.some((x) => x.weight <= t.weight * 0.93) ? null : { move: "lighter", weight: fit(t.weight * 0.9, t), reps: MAX_REPS, build: false };
+}
+
 /** Oefening om voor te stellen als een spiergroep vier weken lang geen eigen oefening kreeg. Volgorde is volgorde van voorkeur. Kuiten staan er niet bij: die werken bij lopen en fietsen al genoeg. */
 const MISSING: [MuscleId, string, string?][] = [["shoulders", "de shoulder press", "shoulder-press-machine"], ["biceps", "een bicepsoefening", "commit-biceps-curl"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"]];
 const MUSCLE: Partial<Record<MuscleId, string>> = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", triceps: "triceps", biceps: "biceps" };
@@ -48,25 +62,27 @@ export function judge({ lifts, tests, today }: CoachData) {
 
   // Te zwaar: duidelijk minder herhalingen dan op de andere oefeningen van dezelfde dag, al vanaf de eerste set. Met een schema verschilt dat aantal met opzet.
   const heavy = all.flatMap((h) => {
-    const t = h.at(-1)!, same = all.flatMap((x) => x.filter((y) => y.date === t.date && y.slug !== t.slug && !y.planned)), goal = !t.planned && same.length >= 3 ? median(same.map((y) => y.reps)) : 0;
+    const t = h.at(-1)!, same = all.flatMap((x) => x.filter((y) => y.date === t.date && y.slug !== t.slug && !y.planned)), goal = !t.planned && same.length >= 3 ? Math.min(MAX_REPS, median(same.map((y) => y.reps))) : 0;
     return goal && t.first < goal && t.reps <= goal - 3 && t.reps <= 8 ? [{ ...t, goal: Math.round(goal), next: fit((t.weight * (1 + t.reps / 30)) / (1 + goal / 30), t) }] : [];
   }).filter((t) => t.next < t.weight).sort((a, b) => b.date.localeCompare(a.date) || a.reps - b.reps), used = new Set(heavy.map((t) => t.slug));
+  // Staat je onderrug stil, dan gaat die voorzichtig: eerst lichter, zie `push`.
+  const trends = strengthTrends(tests, today), careful = new Set(trends.filter((t) => t.stalledWeeks !== null && by.get(t.slug)?.at(-1)?.primary[0] === "lower_back").map((t) => t.slug));
   // Te licht: drie keer of vaker hetzelfde gewicht, en elke keer alle herhalingen gehaald.
   const light = all.flatMap((h) => {
     const t = h.at(-1)!, i = h.findLastIndex((x) => x.weight !== t.weight || x.reps < t.target || (x.rir !== null && x.rir < 1)), run = h.slice(i + 1);
-    return !used.has(t.slug) && run.length >= 3 && diffDays(t.date, run[0].date) >= 10 ? [{ ...t, times: run.length }] : [];
+    return !used.has(t.slug) && !careful.has(t.slug) && run.length >= 3 && diffDays(t.date, run[0].date) >= 10 ? [{ ...t, times: run.length }] : [];
   }).sort((a, b) => b.times - a.times || b.weight - a.weight);
   for (const t of light) used.add(t.slug);
 
   // Eerder ging er meer: minstens 10% zwaarder met evenveel herhalingen.
-  const back = all.flatMap((h) => { const t = h.at(-1)!, b = h.filter((x) => x.reps >= t.reps && x.weight >= t.weight * 1.1).sort((x, y) => y.weight - x.weight || y.date.localeCompare(x.date))[0]; return b && !used.has(t.slug) ? [{ t, b }] : []; }).sort((x, y) => y.b.weight / y.t.weight - x.b.weight / x.t.weight);
+  const back = all.flatMap((h) => { const t = h.at(-1)!, b = h.filter((x) => x.reps >= t.reps && x.weight >= t.weight * 1.1).sort((x, y) => y.weight - x.weight || y.date.localeCompare(x.date))[0]; return b && !used.has(t.slug) && !careful.has(t.slug) ? [{ t, b }] : []; }).sort((x, y) => y.b.weight / y.t.weight - x.b.weight / x.t.weight);
 
   // Alleen waar twee sets de bedoeling zijn (`setsPerTraining`): een tweede set waar de krachtmeting terugliep of stilstaat en je er nog maar één doet. De laatste liep het verst terug.
   const sets = (id: string) => { const n = recent.filter((l) => l.exerciseId === id).map((l) => workSets(l).length); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0; };
-  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7 && setsPerTraining(recent.find((l) => l.exerciseId === t.id)!.primary) > 1);
+  const weak = trends.filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7 && setsPerTraining(recent.find((l) => l.exerciseId === t.id)!.primary) > 1);
 
-  // Staat het met meer sets nog steeds weken stil, dan helpt een andere aanpak meer dan nog meer van hetzelfde.
-  const stuck = strengthTrends(tests, today).filter((t) => t.stalledWeeks !== null && sets(t.id) > 0 && !used.has(t.slug) && !weak.some((w) => w.id === t.id)).sort((a, b) => b.stalledWeeks! - a.stalledWeeks!);
+  // Staat het met meer sets nog steeds weken stil, dan helpt meer gewicht met minder herhalingen beter dan nog meer van hetzelfde.
+  const stuck = trends.filter((t) => t.stalledWeeks !== null && sets(t.id) > 0 && !used.has(t.slug) && !weak.some((w) => w.id === t.id)).sort((a, b) => b.stalledWeeks! - a.stalledWeeks!).flatMap((t) => { const h = by.get(t.slug), next = h?.length ? push(h) : null; return next ? [{ ...t, next }] : []; });
   return { recent, by, all, heavy, light, back, weak, stuck };
 }
 
@@ -98,9 +114,9 @@ function strengthTips(d: CoachData): Rule[] {
     done: (day) => { const l = day.lifts.find((x) => x.exerciseId === weak.id), n = l ? workSets(l).length : 0; return n >= 2 ? `je deed ${n} sets op de ${label(weak.name)}` : null; },
   });
   if (stuck) out.push({
-    key: "stuck", machines: [stuck.slug], title: `Pak de ${label(stuck.name)} eens anders aan`, href: STRENGTH,
-    why: `Je kracht staat daar al ${stuck.stalledWeeks} weken stil.`, step: "Ga een paar weken ongeveer 15% lichter en doe daar 15 herhalingen mee. Bouw daarna weer op.",
-    done: (day) => { const old = by.get(stuck.slug)?.at(-1), now = onDay(day, stuck.slug); return old && now && now.weight <= old.weight * 0.9 && now.reps >= 12 ? `je deed ${now.reps} herhalingen op de ${label(stuck.name)} met ${kg(now.weight)}` : null; },
+    key: "stuck", machines: [stuck.slug], title: stuck.next.build ? `Zet de ${label(stuck.name)} weer een stapje zwaarder` : stuck.next.move === "lighter" ? `Zet de ${label(stuck.name)} even wat lichter` : `Doe de ${label(stuck.name)} zwaarder, met 6 tot 8 herhalingen`, href: STRENGTH,
+    why: `Je kracht staat daar al ${stuck.stalledWeeks} weken stil.`, step: stuck.next.build ? `Neem nu ${kg(stuck.next.weight)} en ga elke training een klein stapje omhoog.` : stuck.next.move === "lighter" ? `Doe ${stuck.next.reps} herhalingen met ${kg(stuck.next.weight)} en ga daarna elke training een klein stapje omhoog.` : `Neem ${kg(stuck.next.weight)}. Haal je daar ${MAX_REPS} herhalingen mee, dan kan het weer zwaarder.`,
+    done: (day) => { const old = by.get(stuck.slug)?.at(-1), now = onDay(day, stuck.slug); return old && now && now.reps >= 6 && (stuck.next.move === "heavier" ? now.weight > old.weight : now.weight < old.weight) ? moved(old, now) : null; },
   });
 
   const gap = new Set(recent.map((l) => l.date)).size >= 3 && MISSING.find(([m]) => !recent.some((l) => l.primary.includes(m)));
@@ -119,10 +135,11 @@ function strengthTips(d: CoachData): Rule[] {
 
   // Altijd hetzelfde aantal herhalingen.
   const reps = recent.flatMap((l) => workSets(l).map((s) => s.reps)), usual = median(reps), days = new Set(recent.map((l) => l.date));
-  if (days.size >= 4 && reps.filter((r) => Math.abs(r - usual) <= 1).length >= reps.length * 0.9) out.push({
-    key: "reps", title: usual > 8 ? "Doe eens minder herhalingen met meer gewicht" : "Doe eens meer herhalingen met minder gewicht", href: STRENGTH,
+  // Rond de 8 en 9 zit je al in het midden: dan is er naar boven geen ruimte meer.
+  if (days.size >= 4 && (usual > 8 || usual <= 7) && reps.filter((r) => Math.abs(r - usual) <= 1).length >= reps.length * 0.9) out.push({
+    key: "reps", title: usual > 8 ? "Doe eens minder herhalingen met meer gewicht" : "Doe eens tien herhalingen met iets minder gewicht", href: STRENGTH,
     why: `Bijna al je sets van de laatste vier weken waren rond de ${Math.round(usual)} herhalingen.`,
-    step: usual > 8 ? "Doe een training met sets van 6 tot 8 en zet het gewicht ongeveer 10% hoger." : "Doe een training met sets van 12 tot 15 en zet het gewicht ongeveer 15% lager.",
+    step: usual > 8 ? "Doe een training met sets van 6 tot 8 en zet het gewicht ongeveer 10% hoger." : "Doe een training met sets van 10 en zet het gewicht ongeveer 10% lager.",
     done: (day) => { const n = day.lifts.flatMap((l) => workSets(l).map((x) => x.reps)), m = n.length ? median(n) : usual; return (usual > 8 ? m <= usual - 2 : m >= usual + 2) ? `je deed je sets nu met ongeveer ${Math.round(m)} herhalingen in plaats van ${Math.round(usual)}` : null; },
   });
 

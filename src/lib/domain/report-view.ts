@@ -59,8 +59,8 @@ function cardio(raw: ActivityRow, d: CoachData): CardioView {
   return { id: a.id, verdict, category: a.category, icon: a.icon, seconds: a.durationS, effort, stats: stats.slice(0, 4), splits: run && full.length >= 3 ? full.map((p, i) => ({ km: i + 1, pace: p })) : [], gpsOff: !!raw.gpsOff };
 }
 
-/** Het belangrijkste eerst: wat lichter of zwaarder moet, dan een extra set, dan een andere aanpak. */
-const ORDER: Move[] = ["lighter", "heavier", "more_sets", "approach"];
+/** Het belangrijkste eerst: wat lichter of zwaarder moet, dan een extra set. */
+const ORDER: Move[] = ["lighter", "heavier", "more_sets"];
 export function reportView(all: CoachData, date: string, now = Date.now()): ReportView | null {
   const report = trainingReport(all, date);
   if (!report) return null;

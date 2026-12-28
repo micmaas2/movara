@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/cn";
-import { MOVE_LABEL, type MachineAdvice, type Move, type Times } from "@/lib/domain/plan";
+import type { MachineAdvice, Times } from "@/lib/domain/plan";
 import { FIGURES, small, type Frame, type Part } from "./machine-figure";
 import { Sheet } from "./client";
 import { Badge } from "./ui";
@@ -44,12 +44,12 @@ export function MachineMotion({ slug }: { slug: string }) {
 /** Hoe vaak je iets doet, groot genoeg om tussen twee sets te lezen. */
 export const TimesMark = ({ n }: { n: Times }) => <span className={cn("figure w-10 shrink-0 text-right text-2xl leading-7", n === 1 && "text-fg-2")}>{n}x</span>;
 /** Alleen als er iets verandert. */
-export const MoveBadge = ({ move }: { move: Move }) => move !== "same" && <Badge className="text-accent-text">{MOVE_LABEL[move]}</Badge>;
+export const MoveBadge = ({ m }: { m: MachineAdvice }) => m.label && <Badge className="text-accent-text">{m.label}</Badge>;
 /** Eén apparaat met het advies. Een tik laat de beweging zien. */
 export function MachineRow({ m }: { m: MachineAdvice }) {
   return (
     <Sheet title={m.name} trigger={<button type="button" data-testid="apparaat" className="flex w-full gap-3 px-3 py-3 text-left hover:bg-raised"><MachineIcon slug={m.id} className="size-11 shrink-0" />
-      <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{m.name}</span><MoveBadge move={m.move} /></span>
+      <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{m.name}</span><MoveBadge m={m} /></span>
         <span className="mt-0.5 block font-medium">{m.now}</span><span className="mt-0.5 block text-sm text-fg-2">{m.why}</span></span><TimesMark n={m.times} /></button>}>
       <MachineMotion slug={m.id} />
     </Sheet>
