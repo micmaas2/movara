@@ -23,6 +23,7 @@ const activityColumns = {
   id: s.activities.id, date: s.activities.localDate, startedAt: s.activities.startedAt, category: s.activityTypes.category,
   typeId: s.activityTypes.id, typeName: s.activityTypes.name, icon: s.activityTypes.icon, paceUnit: s.activityTypes.paceUnit,
   title: s.activities.title, durationS: s.activities.durationS, distanceM: s.activities.distanceM, avgHr: s.activityMetrics.avgHr,
+  vo2max: s.activityMetrics.vo2max, hrZones: s.activityMetrics.hrZones, splits: s.activityMetrics.splits,
   elevationM: s.activityMetrics.elevationM, source: s.activitySources.kind, volumeKg: setTotals.volume, setCount: setTotals.sets,
 };
 const activityBase = (ex: Exec) => ex.select(activityColumns).from(s.activities)

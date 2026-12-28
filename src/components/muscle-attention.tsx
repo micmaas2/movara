@@ -5,6 +5,8 @@ import type { StrengthTrend } from "@/lib/domain/strength-tests";
 import { MUSCLE_LABEL } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
 import { dateShort, dec, duration } from "@/lib/format";
+import type { FitnessPoint } from "@/lib/domain/fitness";
+import { ChartCard, Trend } from "./charts";
 import { EnoughBar, EnoughFigure, EnoughLegend } from "./enough";
 import { SportIcon } from "./icons";
 import { StrengthTrends } from "./strength-trends";
@@ -41,12 +43,16 @@ export function StrengthPart({ data, trends }: { data: Attention; trends: Streng
   );
 }
 
-/** Cardio op Analyse: eerst wat je deed, dan welke spieren daarbij werkten. */
-export function CardioPart({ data, sources, minutes }: { data: Attention; sources: CardioSource[]; minutes: { now: number; before: number } }) {
-  if (!sources.length) return <div className="mx-auto max-w-xl"><Nothing text="In de laatste vier weken staat er nog geen cardio." href="/activiteiten/nieuw" label="Activiteit toevoegen" /></div>;
+/** Je conditie als één lijn. Zonder VO2 max van een horloge staat hier niets. */
+const Fitness = ({ line }: { line: FitnessPoint[] }) => line.length > 0 && <ChartCard className="mb-4" title="Je conditie" sub="VO2 max, geschat door je horloge. Hoger is fitter" value={dec(line.at(-1)!.value)} table={{ head: ["Datum", "VO2 max"], rows: [...line].reverse().map((p) => [dateShort(p.date), dec(p.value)]) }}><Trend data={line} unit="count" valueLabel="VO2 max" height={180} /></ChartCard>;
+
+/** Cardio op Analyse: eerst je conditie en wat je deed, dan welke spieren daarbij werkten. */
+export function CardioPart({ data, sources, minutes, line }: { line: FitnessPoint[]; data: Attention; sources: CardioSource[]; minutes: { now: number; before: number } }) {
+  if (!sources.length) return <div className="mx-auto max-w-xl"><Fitness line={line} /><Nothing text="In de laatste vier weken staat er nog geen cardio." href="/activiteiten/nieuw" label="Activiteit toevoegen" /></div>;
   return (
     <div className="mx-auto max-w-xl">
       <Figure data={data} label="cardio" />
+      <Fitness line={line} />
       <Card className="mb-4">
         <h2 className="leading-snug">Je cardio</h2><p className="text-sm text-fg-2">Laatste vier weken: {duration(minutes.now * 60)} per week. De vier weken ervoor: {minutes.before ? duration(minutes.before * 60) : "niets"}.</p>
         <ul className="mt-2 divide-y">{sources.map((s) => <li key={s.id}><Link href={`/activiteiten?dag=${s.last}`} className="flex min-h-14 items-center gap-3 py-2"><SportIcon icon={s.icon} category={s.category} /><span className="min-w-0 flex-1"><span className="block font-medium">{s.name}</span><span className="block text-sm text-fg-2">{s.count}×, laatst op {dateShort(s.last)}{!s.muscles.length && ". Niet aan spieren toe te wijzen"}</span></span><span className="figure">{duration(s.seconds)}</span></Link></li>)}</ul>

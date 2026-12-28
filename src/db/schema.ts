@@ -160,6 +160,9 @@ export const activities = pgTable("activities", {
 
 export type Split = { km: number; seconds: number; hr?: number };
 
+/** Seconden per hartslagzone (1 tot en met 5). `easy` is de hoogste hartslag van zone 2, als die bekend is. */
+export type HrZones = { seconds: number[]; easy?: number };
+
 /** Gemeten waarden, 1-op-1 met een activiteit. Tempo en snelheid worden berekend. */
 export const activityMetrics = pgTable("activity_metrics", {
   activityId: uuid("activity_id").primaryKey().references(() => activities.id, { onDelete: "cascade" }),
@@ -168,6 +171,9 @@ export const activityMetrics = pgTable("activity_metrics", {
   calories: integer("calories"),
   elevationM: integer("elevation_m"),
   splits: jsonb("splits").$type<Split[]>(),
+  /** Schatting van het horloge, alleen bij hardlopen en wandelen. */
+  vo2max: num("vo2max", 4, 1),
+  hrZones: jsonb("hr_zones").$type<HrZones>(),
   /** Vereenvoudigde route als [lat, lon]-paren. */
   route: jsonb("route").$type<[number, number][]>(),
   /** Onbewerkte gegevens van de bron. */

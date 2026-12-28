@@ -28,7 +28,7 @@ export type ActivityRow = {
   id: string; date: string; startedAt: string; category: Category;
   typeId: string; typeName: string; icon: string; paceUnit: PaceUnit | null;
   title: string | null; durationS: number; distanceM: number | null;
-  avgHr: number | null; elevationM: number | null; source: string;
+  avgHr: number | null; vo2max?: number | null; hrZones?: { seconds: number[]; easy?: number } | null; splits?: { km: number; seconds: number; hr?: number }[] | null; elevationM: number | null; source: string;
   /** Alleen bij krachttraining met sets. */
   volumeKg: number | null; setCount: number | null;
 };

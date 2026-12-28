@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { canon, merge, type Doc, type Docs } from "@/lib/domain/merge";
-import { toActivity, toSleep, type Obj } from "@/lib/domain/garmin-parse";
+import { easyHr, toActivity, toRest, toSleep, type Obj } from "@/lib/domain/garmin-parse";
 import { parseCommit, parseTest } from "@/lib/domain/commit-parse";
 import { dayInZone } from "@/lib/domain/dates";
 import { importActivities, type IncomingActivity } from "@/server/activities";
@@ -83,13 +83,15 @@ async function syncPhotos(gh: ReturnType<typeof github>, mine: Docs, base: Docs)
   for (const id of had) if (!want.includes(id) && there.has(id)) await gh.remove(`fotos/${id}`, there.get(id)!, "Foto verwijderd");
 }
 
-type Inbox = { activities?: Obj[]; nights?: Obj[]; workouts?: Obj[]; strength?: Obj[]; error?: string; at?: string };
+type Inbox = { activities?: Obj[]; nights?: Obj[]; workouts?: Obj[]; strength?: Obj[]; zones?: Obj[]; rest?: Obj; details?: Record<string, Parameters<typeof toActivity>[1]>; error?: string; at?: string };
 const rows = (v: unknown) => (Array.isArray(v) ? (v as Obj[]).filter((x) => x && typeof x === "object") : []);
 /** Per bron: wat er in de database komt, en de regel die bij Integraties staat. */
 const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<typeof loadContext>>, d: Inbox) => Promise<string>> = {
   async garmin(tx, ctx, d) {
-    const nights = rows(d.nights).map(toSleep).filter((x) => x !== null), r = await importActivities(tx, ctx, "garmin", rows(d.activities).map(toActivity).filter((x): x is IncomingActivity => x !== null));
+    const easy = easyHr(rows(d.zones)), nights = rows(d.nights).map(toSleep).filter((x) => x !== null), r = await importActivities(tx, ctx, "garmin", rows(d.activities).map((a) => toActivity(a, d.details?.[String(a.activityId)], easy)).filter((x): x is IncomingActivity => x !== null));
     if (nights.length) await (tx as typeof db).insert(s.sleepRecords).values(nights.map((x) => ({ profileId: ctx.profileId, localDate: x.date, minutes: x.minutes }))).onConflictDoNothing();
+    // Wat je zelf invulde wint.
+    for (const x of toRest(d.rest ?? {})) await (tx as typeof db).insert(s.recoveryLogs).values({ profileId: ctx.profileId, localDate: x.date, restingHr: x.restingHr }).onConflictDoUpdate({ target: [s.recoveryLogs.profileId, s.recoveryLogs.localDate], set: { restingHr: sql`coalesce(${s.recoveryLogs.restingHr}, excluded.resting_hr)` } });
     return `${r.added} nieuw, ${r.updated} bijgewerkt, ${r.duplicates} mogelijk dubbel, ${nights.length} nachten slaap`;
   },
   async commit(tx, ctx, d) {
@@ -98,8 +100,8 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
     return `${a.added + b.added} nieuw, ${a.updated + b.updated} bijgewerkt, ${a.duplicates + b.duplicates} mogelijk dubbel${tests ? `, ${tests} krachtmetingen` : ""}`;
   },
 };
-/** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen. */
-const READ = { garmin: "sync:garmin", commit: "sync:commit:2" } as const;
+/** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen en de VO2 max. */
+const READ = { garmin: "sync:garmin:2", commit: "sync:commit:2" } as const;
 const ASK = "ophalen/verzoek.json", ASK_MS = 2 * 3_600_000;
 /** Vraagt de repo om nieuwe gegevens, hooguit één keer per twee uur over alle toestellen samen. Het schema van GitHub loopt vaak uren achter. */
 async function askFetch(gh: ReturnType<typeof github>) {

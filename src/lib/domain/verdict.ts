@@ -1,5 +1,6 @@
 import { weeklySlope, movingAverage, weightVerdict } from "./body";
 import { addDays } from "./dates";
+import { fitnessChange, VO2_STEP } from "./fitness";
 import { untested, type CoachData } from "./insights";
 import { progress } from "./strength";
 import { SAME, strengthTrends } from "./strength-tests";
@@ -27,9 +28,14 @@ export function cardioMinutes(rows: ActivityRow[], today: string): { now: number
   const per = (from: number, to: number) => rows.filter((r) => r.category !== "strength" && r.date > addDays(today, -from) && r.date <= addDays(today, -to)).reduce((n, r) => n + r.durationS, 0) / 60 / 4;
   return { now: per(28, 0), before: per(56, 28) };
 }
-/** Conditie blijkt uit hoe ver je per hartslag komt, dus alleen uit lopen met afstand en hartslag. Minuten zeggen wat je deed, niet of je fitter bent. */
+/** Conditie blijkt uit de VO2 max van je horloge, of anders uit hoe ver je per hartslag komt bij het lopen. Minuten zeggen wat je deed, niet of je fitter bent. */
 function cardio(d: CoachData): VerdictRow {
   const runs = d.activities.filter((a) => a.category === "run" && a.avgHr && (a.distanceM ?? 0) >= 2000), row = { key: "cardio", label: "Cardio" } as const;
+  const vo2 = fitnessChange(d.activities, d.today);
+  if (vo2) {
+    const dir: Direction = vo2.change >= VO2_STEP ? "up" : vo2.change <= -VO2_STEP ? "down" : "same";
+    return { ...row, text: dir === "same" ? `VO2 max blijft rond de ${nl(vo2.now)}` : `VO2 max van ${nl(vo2.from)} naar ${nl(vo2.now)}`, direction: dir };
+  }
   const beat = (from: number, to: number) => runs.filter((a) => a.date > addDays(d.today, -from) && a.date <= addDays(d.today, -to)).map((a) => a.distanceM! / ((a.durationS / 60) * a.avgHr!));
   const now = beat(28, 0), before = beat(84, 28);
   if (now.length >= 3 && before.length >= 3) {

@@ -1,6 +1,7 @@
-import { dateShort, kg, km } from "@/lib/format";
+import { clock, dateShort, kg, km } from "@/lib/format";
 import { weeklySlope } from "./body";
 import { addDays, diffDays } from "./dates";
+import { pacing, zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
 import { workSets } from "./strength";
 import { SAME, strengthTrends } from "./strength-tests";
@@ -119,6 +120,17 @@ function cardioTips({ activities, today }: CoachData): SportTip[] {
   const runs = recent.filter((a) => a.category === "run"), rides = recent.filter((a) => a.category === "ride"), out: SportTip[] = [];
   if (!recent.length) return out;
 
+  // Hartslag en kilometers van je horloge zeggen meer dan tempo alleen, dus die gaan voor.
+  const zones = zoneShare(runs), these = zones && (zones.count > 1 ? `je laatste ${zones.count} loopjes` : "je laatste loop"), last = runs.at(-1);
+  if (zones && zones.above >= 0.6) out.push({
+    key: "run_easier", title: "Loop eens een stuk rustiger", href: CARDIO, why: `In ${these} zat je hartslag ${Math.round(zones.above * 100)}% van de tijd boven je rustige zone.`,
+    step: zones.easy ? `Blijf een hele loop onder de ${zones.easy + 1} slagen per minuut. Wandel gerust een stukje als hij te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.",
+  });
+  const split = last && pacing(last), per = (n: number) => `${clock(n)} per kilometer`;
+  if (split?.kind === "fast_start") out.push({ key: "run_even", title: "Begin je loop rustiger", href: `/activiteiten/${last!.id}`, why: `Op ${dateShort(last!.date)} liep je de eerste kilometer in ${clock(split.first)} en aan het eind ${per(split.last)}.`, step: `Loop de eerste kilometer rond de ${clock(split.middle)}. Versnel pas als je halverwege bent.` });
+  if (split?.kind === "fade") out.push({ key: "run_even", title: "Kies een tempo dat je volhoudt", href: `/activiteiten/${last!.id}`, why: `Op ${dateShort(last!.date)} zakte je tempo aan het eind van ${clock(split.middle)} naar ${per(split.last)}.`, step: `Loop de volgende keer vanaf het begin rond de ${clock(split.middle * 1.04)} per kilometer.` });
+  if (split?.kind === "fast_finish") out.push({ key: "run_even", title: "Loop het middenstuk iets sneller", href: `/activiteiten/${last!.id}`, why: `Op ${dateShort(last!.date)} liep je de laatste kilometer in ${clock(split.last)}, terwijl je ervoor rond de ${clock(split.middle)} zat. Mogelijk had je nog wat over.`, step: `Probeer op een dag dat je stevig wilt lopen het middenstuk rond de ${clock(split.middle * 0.96)} per kilometer.` });
+
   if (rides.length >= 3) {
     const usual = Math.max(median(rides.map(minutes)), minutes(rides.at(-1)!)), speed = steady(rides);
     if (usual < 30) { const next = Math.ceil((usual + 4) / 5) * 5; out.push({ key: "ride_longer", title: "Fiets eens wat langer door", href: CARDIO, why: `Je laatste ${rides.length} ritten duurden gemiddeld ${Math.round(rides.reduce((n, a) => n + minutes(a), 0) / rides.length)} minuten.`, step: `Maak er de volgende keer ${next} van, in hetzelfde tempo.` }); }
@@ -130,9 +142,8 @@ function cardioTips({ activities, today }: CoachData): SportTip[] {
   if (runs.length >= 3) {
     const far = runs.flatMap((a) => (a.distanceM ? [a.distanceM] : [])), speed = steady(runs);
     if (far.length >= 3 && Math.max(...far) <= median(far) * 1.3) out.push({ key: "run_longer", title: "Maak één loopje langer", href: CARDIO, why: `Je loopjes zijn allemaal ongeveer ${km(median(far))}.`, step: `Loop er één van ${km(Math.max(...far) * 1.1)} en doe die rustiger dan je andere.` });
-    if (speed) out.push(
-      { key: "run_easier", title: "Loop eens een stuk rustiger", href: CARDIO, why: "Je loopt bijna elke keer in hetzelfde tempo. Rustige loopjes geven je ruimte om vaker en langer te lopen.", step: "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt." },
-      { key: "run_harder", title: "Loop eens harder, in blokken", href: CARDIO, why: "Je loopt bijna elke keer in hetzelfde tempo. Van korte snelle stukken word je sneller.", step: "Loop tien minuten in. Doe dan zes keer één minuut hard en twee minuten rustig." });
+    if (speed && !zones) out.push({ key: "run_easier", title: "Loop eens een stuk rustiger", href: CARDIO, why: "Je loopt bijna elke keer in hetzelfde tempo. Rustige loopjes geven je ruimte om vaker en langer te lopen.", step: "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt." });
+    if (zones ? zones.hard < 0.1 : speed) out.push({ key: "run_harder", title: "Loop eens harder, in blokken", href: CARDIO, why: zones ? `In ${these} zat je hartslag maar ${Math.round(zones.hard * 100)}% van de tijd in een hoge zone. Van korte snelle stukken word je sneller.` : "Je loopt bijna elke keer in hetzelfde tempo. Van korte snelle stukken word je sneller.", step: "Loop tien minuten in. Doe dan zes keer één minuut hard en twee minuten rustig." });
   }
   return out;
 }

@@ -2,6 +2,7 @@ import { CircleArrowDown, CircleArrowUp, CircleMinus } from "lucide-react";
 import { PartChoice } from "@/components/filters";
 import { CardioPart, StrengthPart } from "@/components/muscle-attention";
 import { Card, PageHeader } from "@/components/ui";
+import { fitnessLine } from "@/lib/domain/fitness";
 import { cardioSources, muscleAttention } from "@/lib/domain/muscle-attention";
 import { strengthTrends } from "@/lib/domain/strength-tests";
 import { cardioMinutes, verdict, type Direction, type VerdictRow } from "@/lib/domain/verdict";
@@ -24,7 +25,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
         <ul className="mt-3 space-y-2">{rows.map((r) => <li key={r.key} className="grid grid-cols-[1.25rem_4rem_1fr] items-start gap-2.5"><Arrow d={r.direction} /><span className="text-fg-2">{r.label}</span><span>{r.text}</span></li>)}</ul>
       </Card>
       <PartChoice value={part} options={rows.map((r) => ({ value: r.key, label: r.label }))} />
-      {part === "kracht" ? <StrengthPart data={a.strength} trends={trends} /> : part === "cardio" ? <CardioPart data={a.cardio} sources={cardioSources(d.activities, ctx.today)} minutes={cardioMinutes(d.activities, ctx.today)} /> : await weightSection(ctx, q.periode)}
+      {part === "kracht" ? <StrengthPart data={a.strength} trends={trends} /> : part === "cardio" ? <CardioPart line={fitnessLine(d.activities, ctx.today)} data={a.cardio} sources={cardioSources(d.activities, ctx.today)} minutes={cardioMinutes(d.activities, ctx.today)} /> : await weightSection(ctx, q.periode)}
     </>
   );
 }

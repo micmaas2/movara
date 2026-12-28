@@ -48,7 +48,12 @@ Sinds oktober 2026 kan iedereen een persoonlijke sleutel maken voor het eigen ac
 2. Zet hem in `GARMIN_PERSONAL_API_KEY`.
 3. Kies Instellingen, Integraties, Synchroniseren. Daarna haalt `/api/cron` elke nacht de laatste week op.
 
-De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten en slaap op. De adressen volgen Garmins officiële Python-client. De veldnamen van activiteiten in `src/lib/domain/garmin-parse.ts` kloppen met echte antwoorden. Voor slaap gaf het echte account geen gegevens terug, dus die vertaling blijft een onderbouwde aanname. `data-repo/garmin.mjs` haalt elke keer een heel jaar op, zodat er niets mist als de app een tijd dicht was.
+De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten, slaap, rusthartslag en hartslagzones op, en van elke activiteit één keer het bestand van het horloge. De adressen volgen Garmins officiële Python-client. De veldnamen van activiteiten in `src/lib/domain/garmin-parse.ts` kloppen met echte antwoorden. Voor slaap gaf het echte account geen gegevens terug, dus die vertaling blijft een onderbouwde aanname. `data-repo/garmin.mjs` haalt elke keer een heel jaar op, zodat er niets mist als de app een tijd dicht was.
+
+- **VO2 max** staat als heel getal in de activiteitenlijst. Het bestand (`data-repo/fit.mjs`) geeft hem met een decimaal, maar herhaalt soms een oude waarde, zoals bij fietsen. Daarom telt hij alleen als de lijst er bij die activiteit ook een noemt.
+- **Tempo per kilometer** komt uit hetzelfde bestand, alleen voor hardlopen. Pauzes tellen niet mee.
+- **Zones** zijn de seconden per hartslagzone. De rustige grens is de bovenkant van zone 2 uit de instellingen van het account.
+- **Rusthartslag** telt pas als er op minstens vijf van de zeven dagen een meting is. Wie het horloge alleen bij het sporten draagt, krijgt een te hoge waarde.
 
 ## Apple Health en Health Connect
 

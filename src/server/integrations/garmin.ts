@@ -51,7 +51,7 @@ export async function syncGarmin(ctx: Ctx, days = 30) {
     const from = addDays(ctx.today, -days), items: IncomingActivity[] = [];
     for (let start = 0; start < 1000; start += 100) {
       const page = asList(await get(`/activitylist-service/activities/search/activities?start=${start}&limit=100&startDate=${from}&endDate=${ctx.today}`));
-      items.push(...page.map(toActivity).filter((x): x is IncomingActivity => x !== null));
+      items.push(...page.map((x) => toActivity(x)).filter((x): x is IncomingActivity => x !== null));
       if (page.length < 100) break;
     }
     const nights = asList(await get(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${addDays(ctx.today, -Math.min(days, 27))}&endDate=${ctx.today}`)).map(toSleep).filter((x) => x !== null);

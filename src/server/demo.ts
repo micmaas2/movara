@@ -35,11 +35,11 @@ export async function fillDemo() {
     for (const kind of ["manual", "workout", "file"]) { src[kind] = uuidv7(); await tx.insert(s.activitySources).values({ id: src[kind], profileId, kind }); }
 
     const acts: (typeof s.activities.$inferInsert)[] = [], metrics: (typeof s.activityMetrics.$inferInsert)[] = [], ws: (typeof s.workouts.$inferInsert)[] = [], wes: (typeof s.workoutExercises.$inferInsert)[] = [], sets: (typeof s.workoutSets.$inferInsert)[] = [];
-    const add = (date: string, time: string, slug: string, durationS: number, o: { m?: number; hr?: number; up?: number; title?: string; source?: string; counts?: boolean; splits?: { km: number; seconds: number; hr?: number }[] } = {}) => {
+    const add = (date: string, time: string, slug: string, durationS: number, o: { m?: number; hr?: number; up?: number; title?: string; source?: string; counts?: boolean; vo2?: number; splits?: { km: number; seconds: number; hr?: number }[] } = {}) => {
       const startedAt = zonedToUtc(date, time, TZ), id = uuidv7(startedAt.getTime());
       if (startedAt > new Date()) return null;
       acts.push({ id, profileId, typeId: types.get(slug)!, sourceId: src[o.source ?? "manual"], externalId: o.source === "file" ? `demo-${date}-${slug}` : null, title: o.title ?? null, startedAt, timezone: TZ, localDate: date, durationS: Math.round(durationS), distanceM: o.m ? Math.round(o.m) : null, countsAsSport: o.counts ?? true });
-      metrics.push({ activityId: id, avgHr: o.hr ? Math.round(o.hr) : null, maxHr: o.hr ? Math.round(o.hr + between(12, 24)) : null, elevationM: o.up ? Math.round(o.up) : null, splits: o.splits ?? null });
+      metrics.push({ activityId: id, avgHr: o.hr ? Math.round(o.hr) : null, maxHr: o.hr ? Math.round(o.hr + between(12, 24)) : null, elevationM: o.up ? Math.round(o.up) : null, splits: o.splits ?? null, vo2max: o.vo2 ?? null, hrZones: o.splits ? { seconds: [97, 116, 135, 154, 174].map((lo, k, z) => o.splits!.filter((x) => (x.hr ?? 0) >= lo && (x.hr ?? 0) < (z[k + 1] ?? 999)).reduce((n, x) => n + x.seconds, 0)), easy: 134 } : null });
       return { id, startedAt };
     };
 
@@ -76,7 +76,7 @@ export async function fillDemo() {
         const splits = Array.from({ length: full }, (_, k) => ({ km: 1, seconds: Math.round(pace + between(-10, 10)), hr: Math.round(hr + k * 0.8) }));
         const rest = round(km - full, 2);
         if (rest > 0.1) splits.push({ km: rest, seconds: Math.round(pace * rest), hr: Math.round(hr + 5) });
-        add(date, wd === 7 ? "09:45" : "07:10", "hardlopen", splits.reduce((x, y) => x + y.seconds, 0), { m: km * 1000, hr, up: between(8, 45), title, source: "file", splits });
+        add(date, wd === 7 ? "09:45" : "07:10", "hardlopen", splits.reduce((x, y) => x + y.seconds, 0), { m: km * 1000, hr, up: between(8, 45), title, source: "file", vo2: round(44 + 4 * t + (i % 5) * 0.15, 1), splits });
       };
       if (wd === 2 && rand() > 0.22 && !holiday) run(round(between(4.6, 6.4) + t * 1.4, 2), 366);
       if (wd === 7 && rand() > 0.35 && !holiday) run(round(between(7.5, 10.5) + t * 3, 2), 378, "Lange duurloop");

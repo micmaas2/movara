@@ -43,6 +43,13 @@
       "when": 1798441928755,
       "tag": "0005_vetpercentage",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798451082649,
+      "tag": "0006_conditie",
+      "breakpoints": true
     }
   ]
 }
