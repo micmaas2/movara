@@ -1,5 +1,5 @@
 "use client";
-import { CalendarCheck, ChevronDown, ChevronRight, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { CalendarCheck, ChevronDown, ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -11,15 +11,15 @@ import { addEntries, addFreeEntries, addMeal, deleteEntries, saveQuickFoods } fr
 import type { Entry, Food, Meal } from "@/server/nutrition";
 import { Field, Input, NumberInput, Sheet, Switch, useAction } from "./client";
 import { FoodForm } from "./forms/food-form";
-import { Button, Rows } from "./ui";
+import { Button, Rows, Section } from "./ui";
 
 const TILE = "flex min-h-12 min-w-0 items-center gap-2 rounded-xl border bg-raised px-3 text-left max-sm:last:odd:col-span-2 lg:last:odd:col-span-2 transition-colors duration-150 hover:border-line-strong active:bg-track";
-type At = number | "nieuw" | null;
+type At = number | "nieuw";
 const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n.at(-1)}` : n[0]);
 
 /** Vaste porties in één tik op de gekozen dag. Bovenaan wat je vaak neemt, de rest en eigen maaltijden onder Meer. */
-export function QuickFoods({ items, foods, meals, entries, date, other, grams }: { items: QuickFood[]; foods: Food[]; meals: Meal[]; entries: Entry[]; date: string; other: () => void; grams: () => void }) {
-  const [sheet, setSheet] = useState<{ at: At } | null>(null), [menu, setMenu] = useState(false), [dinner, setDinner] = useState(false), undo = useAction(deleteEntries, { success: "Weer weggehaald" }), add = useAction(addEntries), meal = useAction(addMeal), free = useAction(addFreeEntries);
+export function QuickFoods({ items, foods, meals, entries, date, grams }: { items: QuickFood[]; foods: Food[]; meals: Meal[]; entries: Entry[]; date: string; grams: () => void }) {
+  const [at, setAt] = useState<At | null>(null), [menu, setMenu] = useState(false), [dinner, setDinner] = useState(false), undo = useAction(deleteEntries, { success: "Weer weggehaald" }), add = useAction(addEntries), meal = useAction(addMeal), free = useAction(addFreeEntries);
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]), { top, more } = layoutQuickFoods(items), daily = dailyLeft(items, entries);
   const gram = (q: QuickFood) => proteinOf(byId.get(q.foodId)!, q.grams), busy = add.pending || meal.pending || free.pending;
   const added = (text: string) => (d: { ids: string[] }) => { toast.success(`${text} toegevoegd`, { action: { label: "Ongedaan maken", onClick: () => undo.run({ ids: d.ids }) } }); };
@@ -44,44 +44,50 @@ export function QuickFoods({ items, foods, meals, entries, date, other, grams }:
           {more.map(({ item: q, at }) => { const f = byId.get(q.foodId)!; return (
             <li key={at} className="flex items-center pr-1">
               <Row name={q.label} sub={portionText(q.grams, f.servingG, f.servingLabel)} n={gram(q)} disabled={busy} onClick={() => take([q], q.label)} />
-              <Button variant="ghost" size="icon" aria-label={`${q.label} aanpassen`} onClick={() => setSheet({ at })}><Pencil className="text-fg-3" /></Button>
+              <Button variant="ghost" size="icon" aria-label={`${q.label} aanpassen`} onClick={() => setAt(at)}><Pencil className="text-fg-3" /></Button>
             </li>); })}
           {meals.map((m) => <li key={m.id}><Row name={m.name} sub={m.items.map((x) => x.name.toLowerCase()).join(", ")} n={m.protein} disabled={busy} onClick={() => meal.run({ mealId: m.id, date }, added(m.name))} /></li>)}
           {meals.length > 0 && <li className="px-3 py-2"><Link href="/instellingen/voeding" className="text-sm font-medium text-accent-text">Maaltijden beheren</Link></li>}
         </ul>)}
-      <div className="mt-2 grid grid-cols-2 gap-2"><Button size="lg" onClick={grams}><Plus />Gram eiwit</Button><Button size="lg" onClick={other}><Plus />Iets anders</Button></div>
-      <div className="-mb-2 mt-1 flex justify-center"><Button variant="ghost" size="sm" onClick={() => setSheet({ at: null })}><SlidersHorizontal />Knoppen aanpassen</Button></div>
+      <Button size="lg" className="mt-2 w-full" onClick={grams}><Plus />Gram eiwit</Button>
       <Sheet open={dinner} onOpenChange={setDinner} title="Avondeten">
         <ul className="-mx-2">{DINNERS.map((x) => <li key={x.label}><Row name={x.label} sub={x.example} n={x.protein} disabled={busy} onClick={() => { setDinner(false); free.run({ date, items: [{ name: DINNER, grams: null, protein: x.protein, kcal: null }] }, added(DINNER)); }} /></li>)}</ul>
       </Sheet>
-      <Sheet open={!!sheet} onOpenChange={(o) => !o && setSheet(null)} title={typeof sheet?.at === "number" ? items[sheet.at]?.label ?? "" : "Knoppen en porties"}>
-        {sheet && <Edit items={items} foods={foods} at={sheet.at} setAt={(at) => setSheet((s) => s && { at })} close={() => setSheet(null)} once={(q) => { take([q], q.label); setSheet(null); }} />}
-      </Sheet>
+      <EditSheet items={items} foods={foods} at={at} close={() => setAt(null)} once={(q) => { take([q], q.label); setAt(null); }} />
     </div>
   );
 }
 const Grams = ({ n }: { n: number }) => <span className="figure shrink-0 text-sm text-fg-2">{int(n)} g</span>;
 const Row = ({ name, sub, n, ...x }: { name: string; sub: string; n: number } & React.ComponentProps<"button">) => <button type="button" aria-label={`${name} toevoegen, ${int(n)} g eiwit`} {...x} className="flex min-h-12 w-full min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-raised active:bg-track"><Plus className="size-[18px] shrink-0 text-accent-text" /><span className="min-w-0 flex-1"><span className="block font-medium leading-snug">{name}</span><span className="block truncate text-sm text-fg-2">{sub}</span></span><Grams n={n} /></button>;
 
-function Edit({ items, foods, at, setAt, close, once }: { items: QuickFood[]; foods: Food[]; at: At; setAt: (at: At) => void; close: () => void; once: (q: QuickFood) => void }) {
-  // Vanuit Meer sluit opslaan het venster, vanuit de lijst ga je terug naar de lijst.
-  const [direct] = useState(typeof at === "number"), back = direct ? close : () => setAt(null), save = useAction(saveQuickFoods, { success: "Opgeslagen", done: back });
-  const byId = new Map(foods.map((f) => [f.id, f])), { top, more } = layoutQuickFoods(items);
-  if (at !== null) return <EditOne key={at} item={at === "nieuw" ? null : items[at]} foods={foods} pending={save.pending} back={back} once={once}
-    save={(q) => save.run({ items: putQuickFood(items, at === "nieuw" ? null : at, q) })} remove={at === "nieuw" ? undefined : () => save.run({ items: items.filter((_, i) => i !== at) })} />;
-  const row = ({ item: q, at: i }: { item: QuickFood; at: number }) => { const f = byId.get(q.foodId)!; return (
-    <button key={i} type="button" onClick={() => setAt(i)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised"><span className="min-w-0"><span className="block truncate font-medium">{q.label}</span><span className="block truncate text-sm text-fg-2">{f.name}, {portionText(q.grams, f.servingG, f.servingLabel)}{q.daily ? ", elke dag" : ""}</span></span><ChevronRight className="size-5 shrink-0 text-fg-3" strokeWidth={1.75} /></button>); };
+/** Eén knop aanpassen, of een nieuwe maken. `once` ontbreekt waar je niets op een dag kunt zetten. */
+function EditSheet({ items, foods, at, close, once }: { items: QuickFood[]; foods: Food[]; at: At | null; close: () => void; once?: (q: QuickFood) => void }) {
+  const save = useAction(saveQuickFoods, { success: "Opgeslagen", done: close });
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-fg-2">Tik op een knop om je vaste portie te kiezen, of om aan te geven dat je iets elke dag neemt.</p>
-      {top.length > 0 && <Rows>{top.map(row)}</Rows>}
-      {more.length > 0 && <><p className="text-sm font-medium text-fg-2">Onder Meer</p><Rows>{more.map(row)}</Rows></>}
-      <Button className="w-full" onClick={() => setAt("nieuw")}><Plus />Knop toevoegen</Button>
-    </div>
+    <Sheet open={at !== null} onOpenChange={(o) => !o && close()} title={typeof at === "number" ? items[at]?.label ?? "" : "Nieuwe knop"}>
+      {at !== null && <EditOne key={at} item={at === "nieuw" ? null : items[at]} foods={foods} pending={save.pending} back={close} once={once}
+        save={(q) => save.run({ items: putQuickFood(items, at === "nieuw" ? null : at, q) })} remove={at === "nieuw" ? undefined : () => save.run({ items: items.filter((_, i) => i !== at) })} />}
+    </Sheet>
   );
 }
 
-function EditOne({ item, foods, pending, back, save, remove, once }: { item: QuickFood | null; foods: Food[]; pending: boolean; back: () => void; save: (q: QuickFood) => void; remove?: () => void; once: (q: QuickFood) => void }) {
+/** Alle knoppen met hun vaste portie, bij Instellingen. Op Home staat hier bewust niets over. */
+export function QuickButtons({ items, foods }: { items: QuickFood[]; foods: Food[] }) {
+  const [at, setAt] = useState<At | null>(null), byId = new Map(foods.map((f) => [f.id, f])), { top, more } = layoutQuickFoods(items);
+  const row = ({ item: q, at: i }: { item: QuickFood; at: number }) => { const f = byId.get(q.foodId)!; return (
+    <button key={i} type="button" onClick={() => setAt(i)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised"><span className="min-w-0"><span className="block truncate font-medium">{q.label}</span><span className="block truncate text-sm text-fg-2">{f.name}, {portionText(q.grams, f.servingG, f.servingLabel)}{q.daily ? ", elke dag" : ""}</span></span><ChevronRight className="size-5 shrink-0 text-fg-3" strokeWidth={1.75} /></button>); };
+  return (
+    <Section title="Knoppen op Home" action={<Button size="sm" onClick={() => setAt("nieuw")}><Plus />Knop</Button>}>
+      <div className="space-y-3">
+        {top.length > 0 && <Rows>{top.map(row)}</Rows>}
+        {more.length > 0 && <><p className="text-sm font-medium text-fg-2">Onder Meer</p><Rows>{more.map(row)}</Rows></>}
+      </div>
+      <EditSheet items={items} foods={foods} at={at} close={() => setAt(null)} />
+    </Section>
+  );
+}
+
+function EditOne({ item, foods, pending, back, save, remove, once }: { item: QuickFood | null; foods: Food[]; pending: boolean; back: () => void; save: (q: QuickFood) => void; remove?: () => void; once?: (q: QuickFood) => void }) {
   const [top, setTop] = useState(item?.top ?? true), [daily, setDaily] = useState(item?.daily ?? false);
   const [id, setId] = useState(item?.foodId ?? null), [label, setLabel] = useState(item?.label ?? ""), [grams, setGrams] = useState(inputNum(item?.grams)), [picking, setPicking] = useState(!item), [create, setCreate] = useState(false), [q, setQ] = useState("");
   const found = useMemo(() => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return foods.filter((f) => w.every((x) => f.name.toLowerCase().includes(x))).sort((a, b) => Number(b.own) - Number(a.own) || b.uses - a.uses).slice(0, 30); }, [q, foods]);
@@ -105,7 +111,7 @@ function EditOne({ item, foods, pending, back, save, remove, once }: { item: Qui
       <Switch checked={top} onChange={setTop} label="Bovenaan" hint="Altijd in beeld. Uit betekent onder Meer." />
       <Switch checked={daily} onChange={setDaily} label="Elke dag" hint="Voeg je samen met je andere dagelijkse dingen in één tik toe." />
       <div className="grid grid-cols-[auto_1fr] gap-2"><Button onClick={back}>Terug</Button><Button type="submit" variant="primary" disabled={pending || !id || !g || g <= 0}>Opslaan</Button></div>
-      {remove && <div className="grid grid-cols-2 gap-2"><Button variant="danger" disabled={pending} onClick={remove}><Trash2 />Knop weghalen</Button><Button disabled={pending || !g || g <= 0} onClick={() => { const v = value(); if (v) once(v); }}><Plus />Alleen nu zo veel</Button></div>}
+      {remove && <div className={cn("grid gap-2", once && "grid-cols-2")}><Button variant="danger" disabled={pending} onClick={remove}><Trash2 />Knop weghalen</Button>{once && <Button disabled={pending || !g || g <= 0} onClick={() => { const v = value(); if (v) once(v); }}><Plus />Alleen nu zo veel</Button>}</div>}
     </form>
   );
 }

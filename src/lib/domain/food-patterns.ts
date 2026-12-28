@@ -1,5 +1,5 @@
 import { addDays, isoWeekday } from "./dates";
-import { combine, DINNER, type Portion } from "./food-plan";
+import { combine, dayProtein, DINNER, type Portion } from "./food-plan";
 
 export type FoodItem = { name: string; foodId: string | null; protein: number };
 export type FoodDay = { date: string; goal: number; items: FoodItem[] };
@@ -16,11 +16,11 @@ const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length, share = (
  * Alleen dagen die af zijn. Zonder avondeten weten we niet of iemand weinig at of weinig invulde, dus zo'n dag telt pas mee als
  * het doel toch al gehaald is.
  */
-const complete = (d: FoodDay) => d.goal > 0 && ((d.items.length >= 2 && d.items.some((i) => i.name === DINNER)) || d.items.reduce((n, i) => n + i.protein, 0) >= d.goal);
+const complete = (d: FoodDay) => d.goal > 0 && ((d.items.length >= 2 && d.items.some((i) => i.name === DINNER)) || dayProtein(d.items) >= d.goal);
 
 /** Wat opvalt in je eten en waar je iets aan kunt doen, hooguit twee. Is er niets, dan blijft de lijst leeg. */
 export function foodPatterns({ today, days, sport, portions }: Input): FoodPattern[] {
-  const all: Row[] = days.filter((d) => d.date < today && complete(d)).map((d) => ({ date: d.date, goal: d.goal, grams: d.items.reduce((n, i) => n + i.protein, 0), foods: new Set(d.items.flatMap((i) => i.foodId ?? [])) }));
+  const all: Row[] = days.filter((d) => d.date < today && complete(d)).map((d) => ({ date: d.date, goal: d.goal, grams: dayProtein(d.items), foods: new Set(d.items.flatMap((i) => i.foodId ?? [])) }));
   const rows = all.filter((r) => r.date >= addDays(today, -28)), out: FoodPattern[] = [];
   const goal = Math.round(mean(rows.length ? rows.map((r) => r.goal) : [0])), short = (r: Row[]) => Math.max(5, Math.round(mean(r.map((x) => x.goal - x.grams)))), extra = (r: Row[]) => combine(portions, short(r)) ?? `ongeveer ${short(r)} gram eiwit`;
   const why = (a: Row[], b: Row[]) => `Gemiddeld over ${a.length} en ${b.length} dagen. Dagen waarop je avondeten niet is ingevuld, tellen niet mee.`;

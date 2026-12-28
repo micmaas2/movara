@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s, type Tx } from "@/db";
 import { isDay } from "@/lib/domain/dates";
-import { DEFAULT_QUICK_FOODS, MAX_QUICK_FOODS, putQuickFood } from "@/lib/domain/quick-foods";
+import { MAX_QUICK_FOODS } from "@/lib/domain/quick-foods";
 import { round } from "@/lib/domain/strength";
 import { action, UserError } from "../action";
 import type { Ctx } from "../context";
@@ -28,35 +28,6 @@ async function food(tx: Tx, ctx: Ctx, id: string) {
   if (!f) throw new UserError("Dit product bestaat niet meer.");
   return f;
 }
-
-/** Zet een product met deze portie als knop bovenaan op Home. */
-async function addButton(tx: Tx, ctx: Ctx, f: { id: string; name: string }, g: number) {
-  const list = ctx.settings.quickFoods ?? DEFAULT_QUICK_FOODS;
-  if (list.length >= MAX_QUICK_FOODS) throw new UserError("Je hebt het maximale aantal knoppen. Haal er eerst een weg.");
-  await tx.update(s.userSettings).set({ quickFoods: putQuickFood(list, null, { foodId: f.id, label: f.name, grams: g, top: true }) }).where(eq(s.userSettings.profileId, ctx.profileId));
-}
-
-export const addEntry = action(z.object({ date: day, foodId: z.uuid(), grams, button: z.boolean() }), async (i, ctx) => db.transaction(async (tx) => {
-  const f = await food(tx, ctx, i.foodId);
-  const [e] = await tx.insert(s.mealEntries).values({ profileId: ctx.profileId, localDate: i.date, ...portion(f, i.grams) }).returning({ id: s.mealEntries.id, protein: s.mealEntries.protein });
-  await stampGoal(tx, ctx, i.date);
-  if (i.button) await addButton(tx, ctx, f, i.grams);
-  return e;
-}));
-
-/** Nieuw product op het moment van eten: product, invoer op de dag en desgewenst een knop, in één keer. */
-export const addNewFood = action(z.object({
-  date: day, name: z.string().trim().min(2, "Geef het product een naam.").max(80), grams, protein: z.number("Vul het eiwit in.").min(0), kcal: z.number().min(0).nullable(), per: z.enum(["portion", "100"]), button: z.boolean(),
-}), async (i, ctx) => db.transaction(async (tx) => {
-  const per100 = (v: number) => (i.per === "100" ? v : (v / i.grams) * 100), protein = per100(i.protein), kcal = i.kcal === null ? null : per100(i.kcal);
-  if (protein > 100) throw new UserError("Er kan niet meer eiwit in zitten dan de portie weegt.");
-  if (kcal !== null && kcal > 950) throw new UserError("Per 100 gram kan dit niet boven 950 kcal liggen.");
-  const [f] = await tx.insert(s.foods).values({ profileId: ctx.profileId, name: i.name, protein, kcal, servingG: i.grams, servingLabel: "portie" }).returning();
-  const [e] = await tx.insert(s.mealEntries).values({ profileId: ctx.profileId, localDate: i.date, ...portion(f, i.grams) }).returning({ id: s.mealEntries.id, protein: s.mealEntries.protein });
-  await stampGoal(tx, ctx, i.date);
-  if (i.button) await addButton(tx, ctx, f, i.grams);
-  return e;
-}));
 
 /** Een of meer vaste porties in één tik. Geeft de ids terug, zodat het ongedaan te maken is. */
 export const addEntries = action(z.object({ date: day, items: z.array(z.object({ foodId: z.uuid(), grams })).min(1).max(50) }), async (i, ctx) => db.transaction(async (tx) => {
@@ -88,11 +59,6 @@ export const updateEntry = action(z.object({ id: z.uuid(), grams }), async (i, c
 export const deleteEntry = action(z.object({ id: z.uuid() }), async (i, ctx) => { await db.delete(s.mealEntries).where(and(eq(s.mealEntries.id, i.id), eq(s.mealEntries.profileId, ctx.profileId))); });
 
 export const deleteEntries = action(z.object({ ids: z.array(z.uuid()).min(1).max(50) }), async (i, ctx) => { await db.delete(s.mealEntries).where(and(inArray(s.mealEntries.id, i.ids), eq(s.mealEntries.profileId, ctx.profileId))); });
-
-export const toggleFavorite = action(z.object({ foodId: z.uuid(), on: z.boolean() }), async (i, ctx) => {
-  if (i.on) await db.insert(s.foodFavorites).values({ profileId: ctx.profileId, foodId: i.foodId }).onConflictDoNothing();
-  else await db.delete(s.foodFavorites).where(and(eq(s.foodFavorites.profileId, ctx.profileId), eq(s.foodFavorites.foodId, i.foodId)));
-});
 
 export const saveFood = action(z.object({
   id: z.uuid().optional(), name: z.string().trim().min(2, "Geef het product een naam.").max(80), protein: z.number("Vul het eiwit per 100 gram in.").min(0).max(100, "Per 100 gram kan dit niet boven 100 liggen."),

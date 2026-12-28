@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isoWeekday } from "@/lib/domain/dates";
-import { combine, dinnerAhead, foodPlan } from "@/lib/domain/food-plan";
+import { dayProtein, combine, dinnerAhead, foodPlan } from "@/lib/domain/food-plan";
 import { foodPatterns } from "@/lib/domain/food-patterns";
 import type { ActivityRow } from "@/lib/domain/types";
 
@@ -41,12 +41,13 @@ describe("patronen in het eten", () => {
     expect(find((d) => ({ ...day(d, 90), items: [{ name: "Yoghurt", foodId: "Yoghurt", protein: 19 }, { name: "Kwark", foodId: "Kwark", protein: 36 }] }))).toEqual([]);
   });
   it("vindt weekend, rustdagen, een vast tekort en het product dat het verschil maakt", () => {
-    expect(find((d) => day(d, isoWeekday(d) > 5 ? 100 : 140))).toMatchObject([{ key: "weekend", goal: 145, step: "Neem op zaterdag en zondag een bak kwark en een scoop whey extra.", bars: [{ label: "Doordeweeks", grams: 140 }, { label: "Weekend", grams: 100 }] }]);
+    expect(find((d) => day(d, isoWeekday(d) > 5 ? 100 : 140))).toMatchObject([{ key: "weekend", goal: 145, step: "Neem op zaterdag en zondag een bak yoghurt, een scoop whey en een ei extra.", bars: [{ label: "Doordeweeks", grams: 145 }, { label: "Weekend", grams: 105 }] }]);
     const sport = Array.from({ length: 14 }, (_, i) => ago(i * 2 + 1)); expect(find((d) => day(d, sport.includes(d) ? 140 : 100), 28, sport).map((p) => p.key)).toEqual(["free"]);
-    expect(find((d) => day(d, 95))).toMatchObject([{ key: "fixed", bars: [{ grams: 95 }] }]); expect(find((d, n) => day(d, n % 3 ? 142 : 110, n % 3 > 0))).toMatchObject([{ key: "product", title: "Neem elke dag kwark" }]);
+    expect(find((d) => day(d, 95))).toMatchObject([{ key: "fixed", bars: [{ grams: 100 }] }]); expect(find((d, n) => day(d, n % 3 ? 142 : 110, n % 3 > 0))).toMatchObject([{ key: "product", title: "Neem elke dag kwark" }]);
   });
   it("ziet dat het zakt, en welk product je bent gaan overslaan", () => {
-    expect(find((d, n) => day(d, n <= 14 ? 105 : 140, n > 14), 42)[0]).toMatchObject({ key: "falling", title: "Neem weer vaker kwark", step: "Eerst 7 keer per week, nu niet meer.", bars: [{ grams: 140 }, { grams: 105 }] });
+    expect(find((d, n) => day(d, n <= 14 ? 105 : 140, n > 14), 42)[0]).toMatchObject({ key: "falling", title: "Neem weer vaker kwark", step: "Eerst 7 keer per week, nu niet meer.", bars: [{ grams: 145 }, { grams: 110 }] });
     expect(find((d, n) => day(d, n <= 14 ? 105 : 140), 42)[0]).toMatchObject({ title: "Je eiwit zakt" });
   });
 });
+it("rekent kleine dingen mee, maar alleen op een dag waarop iets is ingevuld", () => { expect(dayProtein([])).toBe(0); expect(dayProtein([{ protein: 20 }, { protein: 16 }])).toBe(41); });

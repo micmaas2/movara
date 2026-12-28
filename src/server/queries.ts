@@ -5,6 +5,7 @@ import { cache } from "react";
 import { db, schema as s } from "@/db";
 import { trusted, withEasy } from "@/lib/domain/fitness";
 import type { CoachData } from "@/lib/domain/insights";
+import { dayProtein } from "@/lib/domain/food-plan";
 import type { LooseSet } from "@/lib/domain/loose-sets";
 import type { StrengthTest } from "@/lib/domain/strength-tests";
 import type { ActivityRow, Category, LiftSession, MuscleId, PaceUnit } from "@/lib/domain/types";
@@ -119,7 +120,7 @@ export const nutritionDays = cache(async (ctx: Ctx) => {
   }).from(s.mealEntries)
     .leftJoin(s.dailyNutrition, and(eq(s.dailyNutrition.profileId, s.mealEntries.profileId), eq(s.dailyNutrition.localDate, s.mealEntries.localDate)))
     .where(eq(s.mealEntries.profileId, ctx.profileId)).groupBy(s.mealEntries.localDate, s.dailyNutrition.proteinGoalG, s.dailyNutrition.calorieGoal).orderBy(asc(s.mealEntries.localDate));
-  return rows.map((r) => ({ ...r, goal: r.date === ctx.today ? ctx.protein.grams : (r.goal ?? ctx.protein.grams) }));
+  return rows.map((r) => ({ ...r, protein: dayProtein([r]), goal: r.date === ctx.today ? ctx.protein.grams : (r.goal ?? ctx.protein.grams) }));
 });
 
 export const weightPoints = cache(async (profileId: string) =>

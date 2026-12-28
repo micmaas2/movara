@@ -21,6 +21,10 @@ export const DINNERS = [
   { label: "Gewoon", protein: 30, example: "Aardappels, groente en een stukje vlees" },
   { label: "Veel", protein: 45, example: "Een flink stuk kip, vis of biefstuk" },
 ];
+/** Gram eiwit uit een koekje, stukje chocola of melk in de koffie, zodat je dat niet hoeft bij te houden. Een schatting. */
+export const SNACKS = 5;
+/** Het eiwit van een dag, met de kleine dingen erbij. Vulde je niets in, dan blijft het nul en telt de dag niet als ingevuld. */
+export const dayProtein = (items: { protein: number }[]) => (items.length ? items.reduce((n, x) => n + x.protein, SNACKS) : 0);
 /** Tot acht uur 's avonds rekenen we op een gewoon avondeten, zolang het er nog niet staat. */
 export const dinnerAhead = (names: string[], hour: number) => (hour < 20 && !names.includes(DINNER) ? DINNERS[1].protein : 0);
 

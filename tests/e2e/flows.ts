@@ -73,13 +73,13 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
         await page.getByRole("button", { name: "Gram eiwit" }).click();
         await sheet().getByLabel("Eiwit").fill(g); await sheet().getByRole("button", { name: "Toevoegen", exact: true }).click(); await expect(sheet()).toHaveCount(0);
       }
-      await expect(page.locator("main").getByText(/^65/).first()).toBeVisible();
+      await expect(page.locator("main").getByText(/^70/).first()).toBeVisible();
       // Zonder product, en weer weg te halen via de melding of de lijst.
-      await page.getByRole("button", { name: "Gram eiwit" }).click(); await sheet().getByLabel("Eiwit").fill("12"); await page.keyboard.press("Enter"); await expect(page.getByTestId("eiwit")).toHaveText("77"); await expect(page.getByTestId("gegeten")).toContainText("12 g");
-      await page.locator("li").filter({ hasText: "12 g eiwit toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("65");
+      await page.getByRole("button", { name: "Gram eiwit" }).click(); await sheet().getByLabel("Eiwit").fill("12"); await page.keyboard.press("Enter"); await expect(page.getByTestId("eiwit")).toHaveText("82"); await expect(page.getByTestId("gegeten")).toContainText("12 g");
+      await page.locator("li").filter({ hasText: "12 g eiwit toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("70");
       // Avondeten in twee tikken.
-      await page.getByRole("button", { name: "Avondeten", exact: true }).click(); await expect(sheet().getByRole("listitem")).toHaveCount(3); await sheet().getByRole("button", { name: "Gewoon toevoegen, 30 g eiwit" }).click(); await expect(sheet()).toHaveCount(0); await expect(page.getByTestId("eiwit")).toHaveText("95"); await expect(page.getByTestId("gegeten")).toContainText(/Avondeten\s*30 g/);
-      await page.locator("li").filter({ hasText: "Avondeten toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("65");
+      await page.getByRole("button", { name: "Avondeten", exact: true }).click(); await expect(sheet().getByRole("listitem")).toHaveCount(3); await sheet().getByRole("button", { name: "Gewoon toevoegen, 30 g eiwit" }).click(); await expect(sheet()).toHaveCount(0); await expect(page.getByTestId("eiwit")).toHaveText("100"); await expect(page.getByTestId("gegeten")).toContainText(/Avondeten\s*30 g/);
+      await page.locator("li").filter({ hasText: "Avondeten toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("70");
     });
 
     test("vaste porties in één tik, met grammen eiwit en ongedaan maken", async () => {
@@ -87,47 +87,47 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       const undo = async (text: string) => { await page.locator("li").filter({ hasText: text }).getByRole("button", { name: "Ongedaan maken" }).click(); };
       for (const n of ["Yoghurt", "Kwark", "Scoop whey", "Ei"]) await expect(page.getByRole("button", { name: new RegExp(`^${n} toevoegen, \\d+ g eiwit`) })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Hoofdmenu" }).locator("visible=true").getByRole("link")).toHaveText(["Home", "Activiteiten", "Analyse"]);
-      await expect(kwark).toContainText("25 g"); await kwark.click(); await total("90"); await undo("Kwark toegevoegd"); await total("65");
+      await expect(kwark).toContainText("25 g"); await kwark.click(); await total("95"); await undo("Kwark toegevoegd"); await total("70");
       // Een andere vaste portie, en een eigen product van het etiket als knop.
-      await page.getByRole("button", { name: "Knoppen aanpassen" }).click(); await sheet().getByRole("button", { name: /^Kwark/ }).click();
+      await expect(page.getByText(/^Nog \d+ g$/)).toHaveCount(0); await expect(page.getByRole("button", { name: "Knoppen aanpassen" })).toHaveCount(0);
+      await go("/instellingen/voeding"); const main = page.getByRole("main"); await main.getByRole("button", { name: /^Kwark/ }).click();
       await sheet().getByRole("button", { name: /Wijzigen/ }).click(); await sheet().getByLabel("Product zoeken").fill("volle kwark"); await sheet().getByRole("button", { name: /^Volle kwark/ }).click();
-      await sheet().getByLabel("Vaste portie").fill("200"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet().getByText("Volle kwark, 200 g")).toBeVisible();
-      await sheet().getByRole("button", { name: "Knop toevoegen" }).click(); await sheet().getByRole("button", { name: /van het etiket/ }).click();
+      await sheet().getByLabel("Vaste portie").fill("200"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(main.getByText("Volle kwark, 200 g")).toBeVisible(); await expect(sheet()).toHaveCount(0);
+      await main.getByRole("button", { name: "Knop", exact: true }).click(); await sheet().getByRole("button", { name: /van het etiket/ }).click();
       await sheet().getByLabel("Naam").fill("Eigen skyr"); await sheet().getByLabel("Eiwit").fill("11"); await sheet().getByLabel("Portie").fill("180"); await sheet().getByRole("button", { name: "Opslaan" }).click();
       await expect(sheet().getByText("Eigen skyr").first()).toBeVisible(); await sheet().getByLabel("Naam op de knop").fill("Skyr"); await sheet().getByLabel("Vaste portie").fill("180"); await sheet().getByRole("button", { name: "Opslaan" }).click();
-      await expect(sheet().getByText(/Eigen skyr, /)).toBeVisible(); await page.keyboard.press("Escape");
-      // Volle kwark 7,5 en eigen skyr 11 per 100 gram, boven op 65.
-      await page.reload();
-      for (const [name, n] of [["Kwark", "80"], ["Skyr", "85"]]) { await page.getByRole("button", { name: new RegExp(`^${name} toevoegen`) }).click(); await total(n); await undo(`${name} toegevoegd`); await total("65"); }
+      await expect(main.getByText(/Eigen skyr, /)).toBeVisible(); await expect(sheet()).toHaveCount(0);
+      // Volle kwark 7,5 en eigen skyr 11 per 100 gram, boven op 70.
+      await go("/"); await page.reload();
+      for (const [name, n] of [["Kwark", "85"], ["Skyr", "90"]]) { await page.getByRole("button", { name: new RegExp(`^${name} toevoegen`) }).click(); await total(n); await undo(`${name} toegevoegd`); await total("70"); }
     });
 
-    test("nieuw product vanaf Home staat meteen op de dag en als knop", async () => {
+    test("eigen product als knop, ook onder Meer", async () => {
       await go("/"); const total = (n: string) => expect(page.getByTestId("eiwit")).toHaveText(n), pudding = page.getByRole("button", { name: /^Pudding toevoegen/ });
       await expect(page.getByRole("button", { name: "Meer", exact: true })).toHaveCount(0);
-      await page.getByRole("button", { name: "Iets anders" }).click(); await sheet().getByLabel("Product zoeken").fill("Pudding"); await sheet().getByRole("button", { name: "Nieuw product" }).click(); await expect(sheet().getByLabel("Naam")).toHaveValue("Pudding");
-      await sheet().getByLabel("Vaste portie").fill("150"); await sheet().getByLabel("Eiwit").fill("200"); await sheet().getByRole("button", { name: "Toevoegen", exact: true }).click(); await expect(page.getByText(/niet meer eiwit in zitten/)).toBeVisible();
-      await sheet().getByLabel("Eiwit").fill("20"); await sheet().getByRole("button", { name: "Toevoegen", exact: true }).click(); await expect(sheet()).toHaveCount(0); await total("85"); await expect(pudding).toContainText("20 g");
-      await eaten(); await page.locator("main").getByRole("button", { name: /^Pudding\s*150 g/ }).click(); await sheet().getByRole("button", { name: "Verwijderen" }).click(); await total("65");
+      await expect(page.getByRole("button", { name: "Iets anders" })).toHaveCount(0);
+      await go("/instellingen/voeding"); const main = page.getByRole("main"); await main.getByRole("button", { name: "Knop", exact: true }).click(); await sheet().getByRole("button", { name: /van het etiket/ }).click();
+      await sheet().getByLabel("Naam").fill("Pudding"); await sheet().getByLabel("Eiwit").fill("13,33"); await sheet().getByLabel("Portie").fill("150"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await sheet().getByLabel("Naam op de knop").fill("Pudding"); await sheet().getByLabel("Vaste portie").fill("150"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(main.getByRole("button", { name: /^Pudding\s*Pudding/ })).toBeVisible();
+      await go("/"); await expect(pudding).toContainText("20 g"); await pudding.click(); await total("90");
+      await eaten(); await page.locator("main").getByRole("button", { name: /^Pudding\s*150 g/ }).click(); await sheet().getByRole("button", { name: "Verwijderen" }).click(); await total("70");
       // Naar Meer verplaatsen, daar gebruiken en weghalen.
-      await page.getByRole("button", { name: "Knoppen aanpassen" }).click(); await sheet().getByRole("button", { name: /^Pudding/ }).click(); await sheet().getByLabel("Bovenaan").click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet().getByText("Onder Meer", { exact: true })).toBeVisible(); await page.keyboard.press("Escape");
+      await go("/instellingen/voeding"); await page.getByRole("main").getByRole("button", { name: /^Pudding\s*Pudding/ }).click(); await sheet().getByLabel("Bovenaan").click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(page.getByText("Onder Meer", { exact: true })).toBeVisible(); await go("/"); await expect(page.getByTestId("eiwit")).toBeVisible();
       await expect(pudding).toHaveCount(0); await page.getByRole("button", { name: "Meer", exact: true }).click(); await expect(pudding).toBeVisible();
       await page.getByRole("button", { name: "Pudding aanpassen" }).click(); await sheet().getByRole("button", { name: "Knop weghalen" }).click(); await expect(sheet()).toHaveCount(0); await expect(page.getByRole("button", { name: "Meer", exact: true })).toHaveCount(0);
     });
 
     test("gisteren alsnog invullen met wat je elke dag neemt", async () => {
       await go("/"); await page.reload(); const total = (n: string) => expect(page.getByTestId("eiwit")).toHaveText(n), daily = page.getByRole("button", { name: "Dagelijkse dingen toevoegen" });
-      await page.getByRole("button", { name: "Knoppen aanpassen" }).click(); await sheet().getByRole("button", { name: /^Yoghurt/ }).click(); await sheet().getByLabel("Elke dag").click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet().getByText(/elke dag$/)).toBeVisible(); await page.keyboard.press("Escape");
-      // Een bestaand product, meteen als knop bewaard en daarna op elke dag gezet.
-      await page.getByRole("button", { name: "Iets anders" }).click(); await sheet().getByLabel("Product zoeken").fill("gemengde noten"); await sheet().getByRole("button", { name: /^Ongezouten gemengde noten\s*18 g/ }).click(); await sheet().getByLabel("Knop op Home").click(); await sheet().getByRole("button", { name: "Toevoegen", exact: true }).click(); await expect(sheet()).toHaveCount(0); await total("70");
-      await eaten(); await page.locator("main").getByRole("button", { name: /^Ongezouten gemengde noten\s*25 g/ }).click(); await sheet().getByRole("button", { name: "Verwijderen" }).click(); await total("65");
-      await page.getByRole("button", { name: "Knoppen aanpassen" }).click(); await sheet().getByRole("button", { name: /^Ongezouten gemengde noten/ }).click(); await sheet().getByLabel("Naam op de knop").fill("Noten"); await sheet().getByLabel("Elke dag").click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet().getByRole("button", { name: /^Noten/ })).toBeVisible(); await page.keyboard.press("Escape");
+      const main = page.getByRole("main"); await go("/instellingen/voeding"); await main.getByRole("button", { name: /^Yoghurt/ }).click(); await sheet().getByLabel("Elke dag").click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(main.getByText(/elke dag$/)).toBeVisible(); await go("/");
+      // Een bestaand product, als knop bewaard en op elke dag gezet.
+      await go("/instellingen/voeding"); await main.getByRole("button", { name: "Knop", exact: true }).click(); await sheet().getByLabel("Product zoeken").fill("gemengde noten"); await sheet().getByRole("button", { name: /^Ongezouten gemengde noten\s*18 g/ }).click(); await sheet().getByLabel("Naam op de knop").fill("Noten"); await sheet().getByLabel("Vaste portie").fill("25"); await sheet().getByLabel("Elke dag").click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(main.getByRole("button", { name: /^Noten/ })).toBeVisible(); await go("/");
       await page.getByRole("link", { name: "Vorige dag" }).click(); await expect(page.getByRole("heading", { name: "Gisteren" })).toBeVisible(); await total("0"); await expect(daily).toContainText("Yoghurt en noten");
       // 150 g yoghurt is 15 g eiwit, 25 g noten 4,5 g.
-      await daily.click(); await total("20"); await expect(daily).toHaveCount(0);
+      await daily.click(); await total("25"); await expect(daily).toHaveCount(0);
       await eaten(); await expect(page.locator("main").getByRole("button", { name: /^Ongezouten gemengde noten\s*25 g/ })).toBeVisible();
       await page.locator("li").filter({ hasText: "dagelijkse dingen toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await total("0"); await expect(daily).toBeVisible();
-      await page.getByRole("link", { name: "Volgende dag" }).click(); await expect(page.getByRole("heading", { name: "Vandaag" })).toBeVisible(); await total("65");
-      await go("/voeding?toevoegen=1"); await expect(sheet().getByText("Voeding toevoegen")).toBeVisible(); await page.keyboard.press("Escape"); await expect(sheet()).toHaveCount(0);
+      await page.getByRole("link", { name: "Volgende dag" }).click(); await expect(page.getByRole("heading", { name: "Vandaag" })).toBeVisible(); await total("70");
+      await go("/voeding?toevoegen=1"); await expect(sheet().getByText("Gram eiwit toevoegen")).toBeVisible(); await page.keyboard.press("Escape"); await expect(sheet()).toHaveCount(0);
     });
 
     test("gewicht en eiwitdoel", async () => {

@@ -109,7 +109,7 @@ test("tweede toestel krijgt alles, en wijzigingen aan twee kanten blijven behoud
   await save(two); await save(page); await save(two);
   expect(count("body_weights")).toBe(2); expect(count("meal_entries")).toBe(3);
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByTestId("heatmap")).toBeVisible(); await expect(page.getByText("Garminloop")).toHaveCount(0);
-  await two.goto("/#/"); await expect(two.locator("main").getByText(/^76/).first()).toBeVisible();
+  await two.goto("/#/"); await expect(two.locator("main").getByText(/^81/).first()).toBeVisible();
   const before = commits; await save(page); await save(two); expect(commits).toBe(before);
   await c2.close();
 });
