@@ -1,5 +1,6 @@
 import { inMonth, inWeek, totals } from "./activity-stats";
 import { movingAverage, weeklySlope, weightVerdict, type DayValue } from "./body";
+import { cardioMinutes } from "./fitness";
 import { addDays, addMonths, daysInMonth, monthStart, weekStart } from "./dates";
 import { ENOUGH_TEXT, enoughSets, FOCUS, performance, progress, round, setsPerTraining, stagnation, weeklyMuscleSets } from "./strength";
 import { effort, SAME, strengthTrends, type StrengthTest, type StrengthTrend } from "./strength-tests";
@@ -338,6 +339,8 @@ export function metric(d: CoachData, key: string): Metric | null {
       const h = d.tests.filter((t) => t.exerciseSlug === arg), last = h.at(-1);
       return last ? { label: `${last.exerciseName}, krachtmeting`, unit: "kg", value: last.date > since(42) ? last.kg : null, better: "up", tolerance: last.kg * 0.01 } : null;
     }
+    case "cardio_min":
+      return { label: "Cardio per week", unit: "min", value: cardioMinutes(d.activities, d.today), better: "up", tolerance: 5 };
     case "vo2max": {
       const p = d.activities.filter((a) => a.vo2max && a.date > since(42) && a.date <= d.today).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1);
       return { label: "VO2 max", unit: "", value: p?.vo2max ?? null, better: "up", tolerance: 0.3 };

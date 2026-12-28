@@ -13,6 +13,7 @@ import { lastSets, looseExercises } from "@/lib/domain/loose-sets";
 import { gymPlan } from "@/lib/domain/plan";
 import { duration } from "@/lib/format";
 import { currentFocus } from "@/server/coach";
+import { FITNESS } from "@/lib/domain/focus";
 import { getContext } from "@/server/context";
 import { coachData, exerciseLibrary, looseSets } from "@/server/queries";
 
@@ -36,8 +37,8 @@ export default async function Gym() {
       <PageHeader back={{ href: "/", label: "Home" }} title="Naar de gym" sub={next.key === "gym" ? `Volgende. ${next.reason}.` : undefined} />
       {p.first && <div className="mb-4"><TipLine t={p.first} /></div>}
       <GymTabs
-        strength={<div className="space-y-4">{focus && focus.metric !== "vo2max" && <FocusLine t={focus} />}{p.phase === "round" ? [machines, loose, tips] : [loose, p.machines.length > 0 && later]}</div>}
-        cardio={<>{focus?.metric === "vo2max" && <div className="mb-3"><FocusLine t={focus} /></div>}{p.rode > 0 && <p data-testid="gefietst" className="mb-3 flex items-center gap-2 font-medium text-good"><Check aria-hidden className="size-5" />Vandaag gedaan, {duration(p.rode)}</p>}{p.cardio.map((t) => (t.key === "ride_blocks" ? <BlockTimer key={t.key} tip={t} /> : <EasyRide key={t.key} t={t} />))}</>}
+        strength={<div className="space-y-4">{focus && !FITNESS.includes(focus.metric) && <FocusLine t={focus} />}{p.phase === "round" ? [machines, loose, tips] : [loose, p.machines.length > 0 && later]}</div>}
+        cardio={<>{focus && FITNESS.includes(focus.metric) && <div className="mb-3"><FocusLine t={focus} /></div>}{p.rode > 0 && <p data-testid="gefietst" className="mb-3 flex items-center gap-2 font-medium text-good"><Check aria-hidden className="size-5" />Vandaag gedaan, {duration(p.rode)}</p>}{p.cardio.map((t) => (t.key === "ride_blocks" ? <BlockTimer key={t.key} tip={t} /> : <EasyRide key={t.key} t={t} />))}</>}
       />
     </div>
   );

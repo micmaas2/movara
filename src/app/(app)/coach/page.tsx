@@ -5,11 +5,11 @@ import { StartFocus, StopFocus } from "@/components/coach-client";
 import { SetsPerMuscle } from "@/components/muscle-attention";
 import { StrengthTrends } from "@/components/strength-trends";
 import { Card, Empty, LinkButton, PageHeader, Section } from "@/components/ui";
+import { strengthRows } from "@/lib/domain/arm-strength";
 import { addDays } from "@/lib/domain/dates";
 import { ASK, focusChoices, reply, result, SLEEP_HOURS, type AskId, type Choice, type Reply } from "@/lib/domain/focus";
 import type { CoachData } from "@/lib/domain/insights";
 import { muscleAttention, muscleSources } from "@/lib/domain/muscle-attention";
-import { strengthTrends } from "@/lib/domain/strength-tests";
 import { aiAvailable } from "@/server/ai";
 import { currentFocus, evaluateFocus, fitnessAim } from "@/server/coach";
 import { getContext } from "@/server/context";
@@ -27,7 +27,7 @@ function Answer({ id, a, d, work }: { id: AskId; a: Reply; d: CoachData; /** Spi
     <div className="mx-auto max-w-xl">
       <PageHeader back={{ href: "/coach", label: "Coach" }} title={ASK.find((x) => x.id === id)!.q} />
       <div className="space-y-3"><Card>{verdict}{image && <div className="mt-5">{image}</div>}</Card>
-        {id === "sterker" && <StrengthTrends items={strengthTrends(d.tests, d.today)} />}
+        {id === "sterker" && <StrengthTrends rows={strengthRows(d)} />}
         {id === "genoeg" && work && <StartFocus metric={work.metric}><span className="flex items-center justify-between font-semibold">Werk 3 weken aan: {work.title.toLowerCase()}<ChevronRight aria-hidden className="size-5 text-fg-3" strokeWidth={1.75} /></span></StartFocus>}</div>
     </div>
   );

@@ -82,7 +82,11 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   // VO2 max en kilometers die later binnenkomen, komen bij de activiteit die er al staat.
   const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46, averageHR: 144, hrTimeInZone_2: 300, hrTimeInZone_3: 1140, hrTimeInZone_4: 360 }], zones: [{ sport: "DEFAULT", zone3Floor: 135 }], details: { 77: { vo2: 45.8, beats: { from: 130, seconds: Array(30).fill(60) }, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };
   repo.set("inbox/garmin.json", { sha: "g2", content: Buffer.from(JSON.stringify(more)).toString("base64") }); await save(page);
-  await page.goto("/#/analyse?deel=cardio"); const line = page.getByRole("heading", { name: "VO2 max" }); await expect(line).toBeVisible(); await expect(page.getByText("45,8").first()).toBeVisible();
+  // Eén loop is te weinig voor een VO2 max: dan staan er minuten per week. Na vier loops komt de lijn terug.
+  await page.goto("/#/analyse?deel=cardio"); await expect(page.getByRole("heading", { name: "Cardio per week" })).toBeVisible(); await expect(page.getByTestId("vo2-wacht").getByRole("img", { name: "1 van 4 loops" })).toBeVisible();
+  const older = [30, 37, 44].map((n) => ({ activityId: 100 + n, activityName: `Loop ${n}`, startTimeGMT: `${iso(n)} 07:00:00`, duration: 1800, distance: 5000, vO2MaxValue: 46, activityType: { typeKey: "running" } }));
+  repo.set("inbox/garmin.json", { sha: "g2b", content: Buffer.from(JSON.stringify({ ...more, activities: [...more.activities, ...older] })).toString("base64") }); await save(page);
+  await page.goto("/#/analyse?deel=cardio"); await expect(page.getByTestId("vo2-wacht")).toHaveCount(0); await expect(page.getByRole("heading", { name: "VO2 max" })).toBeVisible(); await expect(page.getByText("45,8").first()).toBeVisible();
   await page.getByRole("button", { name: "Doel stellen" }).click(); await page.getByRole("dialog").getByLabel("VO2 max").fill("47"); await page.getByRole("dialog").getByLabel("Vóór").fill("2030-04-01"); await page.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click();
   await expect(page.getByText("Doel: 47 vóór 1 apr")).toBeVisible(); await expect(page.getByText("Nog 1,2 erbij")).toBeVisible();
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);

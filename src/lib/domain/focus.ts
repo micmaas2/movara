@@ -1,5 +1,6 @@
 import { addDays, diffDays } from "./dates";
-import { fitnessLine } from "./fitness";
+import { strengthRows } from "./arm-strength";
+import { cardioMinutes, fitnessLine, fitnessRuns, WEEK_MINUTES } from "./fitness";
 import { metric, untested, type CoachData } from "./insights";
 import { cleanName } from "./loose-sets";
 import { muscleAttention } from "./muscle-attention";
@@ -11,6 +12,8 @@ import { MUSCLE_IDS, MUSCLE_LABEL, type MuscleId } from "./types";
 
 /** De coach laat je één ding kiezen en volgt dat drie weken. Vandaag beginnen betekent dat vandaag al meetelt. */
 export const FOCUS_WEEKS = 3;
+/** Keuzes die over je conditie gaan. */
+export const FITNESS = ["cardio_min", "vo2max"];
 export type Point = { date: string; value: number };
 /** Iets om aan te werken. `level` is hoe ver je bent (0 tot 1), `line` het verloop; er is er altijd één van. `metric` is ook de sleutel. */
 export type Choice = { metric: string; title: string; value: number; sub: string; level?: number; line?: Point[]; target: number };
@@ -52,6 +55,11 @@ function stalled(d: CoachData): Choice | null {
 /** Zonder eigen doel één punt erbij: dat is meer dan een schatting van een horloge vanzelf schommelt. */
 const fitnessTarget = (now: number, aim: number | null) => aim ?? Math.round(now) + 1;
 function fitness(d: CoachData, aim: number | null): Choice | null {
+  // Zonder genoeg loops zegt VO2 max nog niets, dan gaat het om wat je doet.
+  if (!fitnessRuns(d.activities, d.today).enough) {
+    const min = cardioMinutes(d.activities, d.today);
+    return min && min < WEEK_MINUTES ? { metric: "cardio_min", title: "Conditie", value: min, sub: `van ${WEEK_MINUTES} min cardio per week`, level: min / WEEK_MINUTES, target: WEEK_MINUTES } : null;
+  }
   const line = fitnessLine(d.activities, d.today), now = line.at(-1)?.value;
   if (!now || (aim !== null && now >= aim)) return null;
   const target = fitnessTarget(now, aim);
@@ -61,39 +69,47 @@ function fitness(d: CoachData, aim: number | null): Choice | null {
 export const focusChoices = (d: CoachData, aim: number | null): Choice[] => [behind(d), stalled(d), fitness(d, aim)].filter((x): x is Choice => x !== null);
 
 const weekSets = (d: CoachData, m: MuscleId, from: string, to: string) => round(muscleStats(d.lifts.filter((l) => l.date >= from && l.date <= to))[m].sets);
-/** Sets per week sinds je begon, een kolom per week. Een week die nog moet komen is null. */
-function weeks(d: CoachData, m: MuscleId, c: Chosen): Column[] {
-  return Array.from({ length: Math.max(1, Math.ceil(diffDays(c.evaluateOn, c.startedOn) / 7)) }, (_, i) => { const from = addDays(c.startedOn, i * 7), to = addDays(from, 6); return { label: `Week ${i + 1}`, value: from > d.today ? null : weekSets(d, m, from, to), busy: from <= d.today && to >= d.today }; });
+/** Sets of minuten per week sinds je begon, een kolom per week. Een week die nog moet komen is null. */
+function weeks(d: CoachData, c: Chosen, sum: (from: string, to: string) => number): Column[] {
+  return Array.from({ length: Math.max(1, Math.ceil(diffDays(c.evaluateOn, c.startedOn) / 7)) }, (_, i) => { const from = addDays(c.startedOn, i * 7), to = addDays(from, 6); return { label: `Week ${i + 1}`, value: from > d.today ? null : sum(from, to), busy: from <= d.today && to >= d.today }; });
 }
+
+const weekMinutes = (d: CoachData, from: string, to: string) => Math.round(d.activities.filter((a) => a.category !== "strength" && a.date >= from && a.date <= to).reduce((n, a) => n + a.durationS, 0) / 60);
+const FITTER = "Elke week korte blokken en een rustige loop";
 
 /** Hoe het gaat met wat je koos. Null als er niets te volgen valt, bijvoorbeeld bij een advies van voor deze versie. */
 export function track(d: CoachData, c: Chosen, aim: number | null): Track | null {
   const [kind, arg] = (c.metric ?? "").split(":"), base = { metric: c.metric ?? "", title: c.title, left: Math.max(0, diffDays(c.evaluateOn, d.today)) };
   if (kind === "sets" && MUSCLE_IDS.includes(arg as MuscleId)) {
-    const m = arg as MuscleId, e = exerciseFor(d, m), target = enoughSets(m), cols = weeks(d, m, c), now = cols.filter((x) => x.value !== null).at(-1)!;
+    const m = arg as MuscleId, e = exerciseFor(d, m), target = enoughSets(m), cols = weeks(d, c, (from, to) => weekSets(d, m, from, to)), now = cols.filter((x) => x.value !== null).at(-1)!;
     return { ...base, target, targetLabel: `Doel ${target} sets per week`, columns: [{ label: "Start", value: c.baseline ?? 0 }, ...cols], step: e ? `${e.name}, ${e.times}x per training` : `${target} sets per week`, href: "/sportschool", hint: ARMS.includes(m) ? "Staat klaar achter Gym, na het rondje" : "Staat klaar achter Gym", status: `Deze week ${n1(now.value!)} van ${target} sets` };
   }
   if (kind === "test" || kind === "e1rm") {
     const s = strengthLine(d, c.metric!); if (!s) return null;
     return { ...base, target: s.best, targetLabel: `Je beste, ${n1(s.best)} ${s.unit}`, line: s.line, step: gymPlan(d).machines.find((x) => x.id === arg)?.now ?? "Een kleine stap zwaarder, met minder herhalingen", href: "/sportschool", hint: "Staat klaar achter Gym", status: `Nu ${n1(s.line.at(-1)!.value)}, je beste was ${n1(s.best)} ${s.unit}` };
   }
+  if (kind === "cardio_min") {
+    const cols = weeks(d, c, (from, to) => weekMinutes(d, from, to)), now = cols.filter((x) => x.value !== null).at(-1)!;
+    return { ...base, target: WEEK_MINUTES, targetLabel: `Doel ${WEEK_MINUTES} min per week`, columns: [{ label: "Start", value: c.baseline ?? 0 }, ...cols], step: FITTER, href: "/hardlopen", hint: "Staat klaar achter Gym en Hardlopen", status: `Deze week ${now.value} van ${WEEK_MINUTES} min` };
+  }
   if (kind === "vo2max") {
     const line = fitnessLine(d.activities, d.today), now = line.at(-1)?.value; if (!now) return null;
     const target = fitnessTarget(c.baseline ?? now, aim);
-    return { ...base, target, targetLabel: `Doel ${n1(target)}`, line, step: "Elke week korte blokken en een rustige loop", href: "/hardlopen", hint: "Staat klaar achter Gym en Hardlopen", status: `VO2 max ${n1(now)}, doel ${n1(target)}` };
+    return { ...base, target, targetLabel: `Doel ${n1(target)}`, line, step: FITTER, href: "/hardlopen", hint: "Staat klaar achter Gym en Hardlopen", status: `VO2 max ${n1(now)}, doel ${n1(target)}` };
   }
   return null;
 }
-/** De eindstand na drie weken. Sets zijn het gemiddelde per week sinds je begon, de rest is de laatste meting. */
+/** De eindstand na drie weken. Sets en minuten zijn het gemiddelde per week sinds je begon, de rest is de laatste meting. */
 export function focusValue(d: CoachData, c: Chosen): number | null {
-  const [kind, arg] = (c.metric ?? "").split(":");
-  if (kind === "sets" && MUSCLE_IDS.includes(arg as MuscleId)) { const n = Math.max(1, Math.round(diffDays(c.evaluateOn, c.startedOn) / 7)); return round(weekSets(d, arg as MuscleId, c.startedOn, addDays(c.evaluateOn, -1)) / n); }
+  const [kind, arg] = (c.metric ?? "").split(":"), n = Math.max(1, Math.round(diffDays(c.evaluateOn, c.startedOn) / 7));
+  if (kind === "cardio_min") return Math.round(weekMinutes(d, c.startedOn, addDays(c.evaluateOn, -1)) / n);
+  if (kind === "sets" && MUSCLE_IDS.includes(arg as MuscleId)) return round(weekSets(d, arg as MuscleId, c.startedOn, addDays(c.evaluateOn, -1)) / n);
   return c.metric ? (metric(d, c.metric)?.value ?? null) : null;
 }
 
 /** Hoe het afliep, in één regel. */
 export function result(title: string, key: string | null, from: number | null, to: number | null): string {
-  const kind = key?.split(":")[0], unit = kind === "sets" ? " sets per week" : kind === "test" || kind === "e1rm" ? " kg" : kind === "vo2max" ? " VO2 max" : "";
+  const kind = key?.split(":")[0], unit = kind === "sets" ? " sets per week" : kind === "test" || kind === "e1rm" ? " kg" : kind === "vo2max" ? " VO2 max" : kind === "cardio_min" ? " min per week" : "";
   return from === null || to === null ? `${title} is niet te beoordelen, er was geen nieuwe meting` : `${title} ging van ${n1(from)} naar ${n1(to)}${unit}`;
 }
 
@@ -114,9 +130,10 @@ export function reply(id: AskId, d: CoachData): Reply | null {
     return { verdict: !less.length ? "Ja" : mean >= 0.6 ? "Bijna" : "Nog niet", text: !less.length ? "Alle spieren die je traint krijgen genoeg sets." : `${fine.length ? `${up(and(fine.slice(0, 3).map((m) => low(m.id))))} wel. ` : ""}Het minst: ${and(less.slice(0, 2).map((m) => low(m.id)))}.` };
   }
   if (id === "sterker") {
-    const t = strengthTrends(d.tests, d.today).filter((x) => x.change !== null), more = t.filter((x) => x.change! >= 0.03).length, less = t.filter((x) => x.change! <= -0.03).length;
+    // Je armen en schouders tellen mee zodra er een verschil te zien is.
+    const { arms, machines } = strengthRows(d), mine = arms.flatMap((a) => a.trend ?? []), t = [...mine, ...machines].filter((x) => x.change !== null), fresh = mine.length > 0 && mine.every((x) => x.change === null), more = t.filter((x) => x.change! >= 0.03).length, less = t.filter((x) => x.change! <= -0.03).length;
     if (!t.length) return null;
-    return { verdict: more >= t.length / 2 && more > less ? "Ja" : more > less ? "Een beetje" : less > more ? "Nu niet" : "Je blijft gelijk", text: `${more} van ${t.length} apparaten sterker dan drie maanden geleden${less ? `, ${less} minder` : ""}.` };
+    return { verdict: more >= t.length / 2 && more > less ? "Ja" : more > less ? "Een beetje" : less > more ? "Nu niet" : "Je blijft gelijk", text: `${more} van ${t.length} ${mine.some((x) => x.change !== null) ? "oefeningen sterker dan eerst" : "apparaten sterker dan drie maanden geleden"}${less ? `, ${less} minder` : ""}.${fresh ? " Je armen en schouders volg je pas net." : ""}` };
   }
   const week = d.sleep.filter((s) => s.date > addDays(d.today, -7) && s.date <= d.today).sort((a, b) => a.date.localeCompare(b.date));
   if (week.length < 3) return null;

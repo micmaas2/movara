@@ -1,7 +1,7 @@
 import "server-only";
 import { inMonth, inWeek, inYear, totals } from "@/lib/domain/activity-stats";
 import { movingAverage } from "@/lib/domain/body";
-import { fitnessLine, trusted } from "@/lib/domain/fitness";
+import { fitnessLine, fitnessRuns, trusted } from "@/lib/domain/fitness";
 import { performance, round } from "@/lib/domain/strength";
 import { CATEGORY_LABEL, type Category } from "@/lib/domain/types";
 import { clock, dec, km } from "@/lib/format";
@@ -29,10 +29,10 @@ export async function goalViews(ctx: Ctx): Promise<GoalView[]> {
     const runs = trusted(acts).filter((a) => a.category === "run" && a.distanceM);
     if (o.kind === "run_distance") { cur = runs.length ? Math.max(...runs.map((r) => r.distanceM!)) : null; title = `${km(o.target)} hardlopen`; fmt = km; unit = "m"; }
     if (o.kind === "run_pace") { const p = runs.filter((r) => r.distanceM! >= (o.distanceM ?? 0)).map((r) => r.durationS / (r.distanceM! / 1000)); cur = p.length ? Math.round(Math.min(...p)) : null; title = `${km(o.distanceM ?? 0)} in ${clock(o.target)} /km`; fmt = (n) => `${clock(n)} /km`; unit = "sec/km"; down = true; }
-    if (o.kind === "vo2max") { cur = fitnessLine(acts, ctx.today).at(-1)?.value ?? null; title = `VO2 max naar ${dec(o.target)}`; unit = ""; }
+    if (o.kind === "vo2max") { cur = fitnessRuns(acts, ctx.today).enough ? (fitnessLine(acts, ctx.today).at(-1)?.value ?? null) : null; title = `VO2 max naar ${dec(o.target)}`; unit = ""; }
     const done = cur !== null && (down ? cur <= o.target : cur >= o.target), start = o.startValue ?? (down ? null : 0), span = start === null ? 0 : o.target - start;
     const progress = cur === null ? 0 : done ? 1 : span ? Math.max(0, Math.min(0.99, (cur - start!) / span)) : 0;
-    out.push({ id: o.id, type: "outcome", title, current: cur, target: o.target, progress, text: cur === null ? "Nog geen gegevens" : `${fmt(cur)} van ${fmt(o.target)}`, category: null, deadline: o.deadline, targetInput: o.target, unit, done });
+    out.push({ id: o.id, type: "outcome", title, current: cur, target: o.target, progress, text: cur === null ? (o.kind === "vo2max" ? "Nog te weinig loops" : "Nog geen gegevens") : `${fmt(cur)} van ${fmt(o.target)}`, category: null, deadline: o.deadline, targetInput: o.target, unit, done });
   }
   return out;
 }

@@ -18,9 +18,13 @@ describe("kiezen waar je aan werkt", () => {
     expect(focusChoices(data(trained), null)).toMatchObject([{ metric: "sets:shoulders", title: "Schouders", value: 1, sub: "van 4 sets per week", level: 0.25 }]);
   });
   it("noemt ook een apparaat dat stilstaat en je conditie", () => {
-    const run = act("run", "2026-12-20", { vo2max: 45.8 }), all = focusChoices(data({ ...trained, activities: [...trained.activities, run], tests: still }), 47);
+    const runs = ["2026-11-20", "2026-12-04", "2026-12-11", "2026-12-20"].map((x) => act("run", x, { vo2max: 45.8 })), all = focusChoices(data({ ...trained, activities: [...trained.activities, ...runs], tests: still }), 47);
     expect(all.map((c) => [c.metric, c.sub])).toEqual([["sets:shoulders", "van 4 sets per week"], ["test:row", "kg, je beste was 129"], ["vo2max", "VO2 max, doel 47"]]);
-    expect(focusChoices(data({ activities: [run] }), 45)).toEqual([]);
+    expect(focusChoices(data({ activities: runs }), 45)).toEqual([]);
+    // Met te weinig loops zegt VO2 max niets, dan gaat het om je minuten: 90 in vier weken is gemiddeld 23.
+    const few = data({ activities: runs.slice(1) }), min = focusChoices(few, 47); expect(min).toMatchObject([{ metric: "cardio_min", value: 23, sub: "van 60 min cardio per week" }]);
+    expect(track(few, chosen("cardio_min", 23, "2026-12-15"), 47)).toMatchObject({ status: "Deze week 0 van 60 min", columns: [{ value: 23 }, { value: 30 }, { value: 0 }, { value: null }] });
+    expect(focusValue({ ...few, today: "2027-01-05" }, chosen("cardio_min", 23))).toBe(10);
   });
   it("laat een apparaat dat je net zwaarder zette met rust", () => {
     const row = (date: string, weightKg: number) => ({ ...lift("lower_back", date, 1), exerciseId: "row", exerciseSlug: "row", exerciseName: "Seated row", incrementKg: 1, repMax: 10, sets: [{ weightKg, reps: 10, rir: null, isWarmup: false }] }) as unknown as LiftSession, keys = (lifts: LiftSession[]) => focusChoices(data({ lifts, tests: still }), null).map((c) => c.metric);

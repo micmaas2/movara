@@ -1,8 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { FitnessPoint } from "@/lib/domain/fitness";
-import { SAME, type StrengthTrend } from "@/lib/domain/strength-tests";
+import { cn } from "@/lib/cn";
+import { armWord, type StrengthRows } from "@/lib/domain/arm-strength";
+import { WEEK_MINUTES, type FitnessPoint } from "@/lib/domain/fitness";
+import { SAME } from "@/lib/domain/strength-tests";
 import { dateRelative, dec, pct } from "@/lib/format";
 import { WeighButton } from "./body-client";
 import { Card } from "./ui";
@@ -22,12 +24,25 @@ function Changes({ changes }: { changes: number[] }) {
     </div>
   );
 }
-export function StrengthTile({ trends, text }: { trends: StrengthTrend[]; /** Zonder krachtmetingen. */ text: string }) {
-  const changes = trends.flatMap((t) => t.change ?? []).sort((a, b) => b - a);
+export function StrengthTile({ rows, text }: { rows: StrengthRows; /** Zonder krachtmetingen. */ text: string }) {
+  const changes = rows.machines.flatMap((t) => t.change ?? []).sort((a, b) => b - a);
   return (
     <Tile href="/analyse?deel=kracht" title="Kracht">
-      {changes.length ? <><Big value={`${changes.filter((c) => c >= SAME).length} van ${changes.length}`}>apparaten sterker</Big><Changes changes={changes} /><p className="mt-2 text-2xs text-fg-2">Elk balkje is een apparaat, tegenover 3 maanden geleden</p></> : <p className="mt-1 text-fg-2">{text}</p>}
+      {rows.arms.length > 0 && <dl data-testid="armen" className="mt-2 grid grid-cols-3 gap-2">{rows.arms.map((a) => { const c = a.trend?.change ?? null; return <div key={a.muscle} className="flex flex-col-reverse rounded-[10px] bg-raised px-3 py-2"><dt className="text-2xs text-fg-2">{a.label}</dt><dd className={cn("figure whitespace-nowrap text-lg leading-tight", c === null || Math.abs(c) < SAME ? "text-fg-2" : c > 0 && "text-good")}>{armWord(a, pct)}</dd></div>; })}</dl>}
+      {changes.length ? <div className={cn(rows.arms.length > 0 && "mt-4")}><Big value={`${changes.filter((c) => c >= SAME).length} van ${changes.length}`}>apparaten sterker</Big><Changes changes={changes} /><p className="mt-2 text-2xs text-fg-2">Elk balkje is een apparaat, tegenover 3 maanden geleden</p></div> : !rows.arms.length && <p className="mt-1 text-fg-2">{text}</p>}
     </Tile>
+  );
+}
+
+export type Minutes = { now: number; weeks: { from: string; to: string; minutes: number }[] };
+/** Minuten cardio per week in het klein, met een stippellijn op waar je naartoe werkt. */
+function WeekBars({ weeks }: { weeks: Minutes["weeks"] }) {
+  const top = Math.max(WEEK_MINUTES, ...weeks.map((w) => w.minutes));
+  return (
+    <div role="img" aria-label={`Minuten per week, van oud naar nieuw: ${weeks.map((w) => w.minutes).join(", ")}. Doel ${WEEK_MINUTES}`} className="relative mt-3 flex items-end gap-2" style={{ height: 64 }}>
+      <span className="absolute inset-x-0 z-10 border-t border-dashed border-fg-2" style={{ bottom: (WEEK_MINUTES / top) * 64 }} />
+      {weeks.map((w) => <span key={w.to} className="flex-1 rounded-[4px]" style={{ height: Math.max(3, (w.minutes / top) * 64), background: w.minutes >= WEEK_MINUTES ? "var(--good)" : w.minutes ? "var(--enough-low)" : "var(--enough-none)" }} />)}
+    </div>
   );
 }
 
@@ -43,11 +58,11 @@ export function Spark({ line, target, label = `Doel ${dec(target ?? 0)}` }: { li
     </svg>
   );
 }
-export function FitnessTile({ line, target, text }: { line: FitnessPoint[]; target: number | null; /** Zonder VO2 max. */ text: string }) {
+export function FitnessTile({ minutes, line, target, text }: { minutes: Minutes; /** Leeg zolang er te weinig loops zijn. */ line: FitnessPoint[]; target: number | null; /** Zonder cardio. */ text: string }) {
   const now = line.at(-1)?.value, left = target && now ? Math.round((target - now) * 10) / 10 : null;
   return (
     <Tile href="/analyse?deel=cardio" title="Conditie">
-      {now ? <><Big value={dec(now)}>VO2 max{left !== null && (left > 0 ? `, nog ${dec(left)} tot je doel` : ", doel gehaald")}</Big>{line.length > 1 && <Spark line={line} target={target} />}</> : <p className="mt-1 text-fg-2">{text}</p>}
+      {now ? <><Big value={dec(now)}>VO2 max{left !== null && (left > 0 ? `, nog ${dec(left)} tot je doel` : ", doel gehaald")}</Big>{line.length > 1 && <Spark line={line} target={target} />}</> : minutes.weeks.some((w) => w.minutes) ? <><Big value={dec(minutes.now)}>min cardio per week</Big><WeekBars weeks={minutes.weeks} /><p className="mt-2 text-2xs text-fg-2">Laatste 8 weken, streep is {WEEK_MINUTES} min</p></> : <p className="mt-1 text-fg-2">{text}</p>}
     </Tile>
   );
 }

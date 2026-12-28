@@ -191,7 +191,7 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       await go("/"); await page.getByRole("link", { name: /^Hardlopen/ }).click(); await expect(page.getByTestId("loop")).toContainText("Loop vandaag in korte blokken"); await expect(page.getByRole("link", { name: /^Laatste loop/ })).toBeVisible(); await go("/");
       await page.getByRole("button", { name: /^Weekdoel aanpassen/ }).click(); await sheet().getByRole("radiogroup", { name: "Kracht" }).getByRole("radio", { name: "1", exact: true }).click(); await sheet().getByRole("radiogroup", { name: "Cardio" }).getByRole("radio", { name: "3", exact: true }).click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet()).toHaveCount(0);
       await expect(page.getByRole("button", { name: /Kracht 1 van 1, Cardio 2 van 3$/ })).toBeVisible();
-      await go("/analyse"); await page.getByRole("link", { name: "Vraag de coach" }).click(); await expect(page.getByRole("heading", { name: "Coach" })).toBeVisible(); await expect(page.getByText("Nog niets om aan te werken")).toBeVisible();
+      await go("/analyse"); await page.getByRole("link", { name: "Vraag de coach" }).click(); await expect(page.getByRole("heading", { name: "Coach" })).toBeVisible(); await expect(page.getByTestId("keuze")).toHaveCount(1); await expect(page.getByTestId("keuze")).toContainText(/Conditie.*van 60 min cardio per week/);
     });
 
     test("doel toevoegen en verwijderen", async () => {

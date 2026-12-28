@@ -11,6 +11,22 @@ export function fitnessLine(rows: ActivityRow[], today: string): FitnessPoint[] 
   return [...by].map(([date, value]) => ({ date, value }));
 }
 
+/** Een schatting van een horloge zegt pas iets na een paar loops met goede gps. */
+export const VO2_RUNS = 4;
+const VO2_DAYS = 84;
+/** Dagen in de laatste twaalf weken met een loop met goede gps waaruit een VO2 max kwam. Tot `VO2_RUNS` gaat Conditie over je minuten. */
+export function fitnessRuns(rows: ActivityRow[], today: string): { count: number; enough: boolean } {
+  const count = new Set(rows.filter((a) => a.category === "run" && a.vo2max && !a.gpsOff && a.date > addDays(today, -VO2_DAYS) && a.date <= today).map((a) => a.date)).size;
+  return { count, enough: count >= VO2_RUNS };
+}
+/** Minuten cardio per week waar je naartoe werkt: de korte blokken in de gym (25) en een rustige loop (30 tot 45). */
+export const WEEK_MINUTES = 60;
+const minutes = (rows: ActivityRow[], from: string, to: string) => rows.filter((r) => r.category !== "strength" && r.date >= from && r.date <= to).reduce((n, r) => n + r.durationS, 0) / 60;
+/** Minuten cardio per zeven dagen, van oud naar nieuw. De laatste loopt tot en met vandaag. */
+export const cardioWeeks = (rows: ActivityRow[], today: string, weeks = 8) => Array.from({ length: weeks }, (_, i) => { const to = addDays(today, -7 * (weeks - 1 - i)), from = addDays(to, -6); return { from, to, minutes: Math.round(minutes(rows, from, to)) }; });
+/** Gemiddeld per week over de laatste vier weken. */
+export const cardioMinutes = (rows: ActivityRow[], today: string) => Math.round(minutes(rows, addDays(today, -27), today) / 4);
+
 const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
 /** Vanaf één punt verschil: een schatting van het horloge schommelt zelf al een paar tienden. */
 export const VO2_STEP = 1;
