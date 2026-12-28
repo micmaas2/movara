@@ -18,6 +18,7 @@ export default async function Gym() {
       {p.first && <Card className="mb-4"><TipText t={p.first} /></Card>}
       <GymTabs
         strength={<>
+        {p.rounds && <Card data-testid="rondes" className="mb-4 flex items-center gap-4"><p className="shrink-0 text-center"><span className="figure block text-[3.5rem] leading-none">{p.rounds.n}</span><span className="mt-1 block text-sm font-medium text-fg-2">{p.rounds.n === 1 ? "ronde" : "rondes"}</span></p><p className="text-fg-2">{p.rounds.why}</p></Card>}
         {p.machines.length ? <Rows>{p.machines.map((m) => <MachineRow key={m.id} m={m} />)}</Rows> : <Empty title="Nog geen apparaten" text="Na een krachttraining met sets staat hier per apparaat wat je kunt aanpassen." />}
         {p.strength.length > 0 && <div className="mt-4"><TipList tips={p.strength} /></div>}
         </>}

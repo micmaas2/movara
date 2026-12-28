@@ -304,12 +304,33 @@ function parseCommit(w) {
   return { session, cardio: cardio2 };
 }
 
+// src/lib/domain/fitness.ts
+var trusted = (rows2) => rows2.map((a) => a.gpsOff ? { ...a, distanceM: null, splits: null } : a);
+var mean = (n2) => n2.reduce((a, b) => a + b, 0) / n2.length;
+function zoneShare(rows2) {
+  const zoned = rows2.filter((a) => a.hrZones?.seconds.length === 5), sum = (from) => zoned.reduce((n2, a) => n2 + a.hrZones.seconds.slice(from).reduce((x, y) => x + y, 0), 0), all = sum(0);
+  return all >= 1200 ? { above: sum(2) / all, hard: sum(3) / all, easy: zoned.findLast((a) => a.hrZones.easy)?.hrZones.easy ?? null, count: zoned.length } : null;
+}
+var median = (n2) => {
+  const s = [...n2].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+function pacing(a) {
+  const k = (a.splits ?? []).filter((s) => s.km >= 0.99).map((s) => s.seconds / s.km);
+  if (k.length < 4) return null;
+  const third = Math.max(1, Math.floor(k.length / 3)), first = k[0], last = mean(k.slice(-third)), middle = median(k.slice(1, -1)), out = { first, middle, last };
+  if (first <= middle * 0.94 && last >= first * 1.06) return { kind: "fast_start", ...out };
+  if (last >= middle * 1.08) return { kind: "fade", ...out };
+  return k.at(-1) <= middle * 0.9 && k.at(-1) < first ? { kind: "fast_finish", ...out, last: k.at(-1) } : null;
+}
+
 // src/lib/domain/garmin-parse.ts
 var n = (o, ...keys) => {
   for (const k of keys) if (typeof o[k] === "number" && Number.isFinite(o[k])) return o[k];
   return null;
 };
 var heart = (v) => v !== null && v >= 25 && v <= 250 ? Math.round(v) : null;
+var gpsOff = (d) => !!d?.gps && (d.gps.missing >= 120 || d.gps.jumps >= 5);
 function easyHr(zones) {
   const z = zones.find((x) => x.sport === "RUNNING") ?? zones.find((x) => x.sport === "DEFAULT") ?? zones[0], floor = z && heart(n(z, "zone3Floor"));
   return floor ? floor - 1 : void 0;
@@ -336,7 +357,8 @@ function toActivity(o, detail, easy) {
     // Een bestand kan ook een oude VO2 max herhalen, zoals bij fietsen. Alleen als Garmin er bij de activiteit zelf een noemt, telt hij.
     vo2max: vo2 && vo2 >= 10 && vo2 < 100 ? detail?.vo2 && Math.abs(detail.vo2 - vo2) <= 1.5 ? detail.vo2 : vo2 : null,
     hrZones: zones.some((x) => x > 0) ? { seconds: zones, ...easy && { easy } } : null,
-    splits: run && detail?.splits?.length ? detail.splits : null
+    splits: run && detail?.splits?.length ? detail.splits : null,
+    gpsOff: run && gpsOff(detail) || null
   };
 }
 
@@ -358,23 +380,16 @@ var df = (o) => new Intl.DateTimeFormat("nl-NL", { timeZone: "UTC", ...o });
 var dateLong = (d) => df({ weekday: "long", day: "numeric", month: "long" }).format(at(d));
 var dateShort = (d) => df({ day: "numeric", month: "short" }).format(at(d));
 
-// src/lib/domain/fitness.ts
-var mean = (n2) => n2.reduce((a, b) => a + b, 0) / n2.length;
-function zoneShare(rows2) {
-  const zoned = rows2.filter((a) => a.hrZones?.seconds.length === 5), sum = (from) => zoned.reduce((n2, a) => n2 + a.hrZones.seconds.slice(from).reduce((x, y) => x + y, 0), 0), all = sum(0);
-  return all >= 1200 ? { above: sum(2) / all, hard: sum(3) / all, easy: zoned.findLast((a) => a.hrZones.easy)?.hrZones.easy ?? null, count: zoned.length } : null;
-}
-var median = (n2) => {
-  const s = [...n2].sort((a, b) => a - b), m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
-function pacing(a) {
-  const k = (a.splits ?? []).filter((s) => s.km >= 0.99).map((s) => s.seconds / s.km);
-  if (k.length < 4) return null;
-  const third = Math.max(1, Math.floor(k.length / 3)), first = k[0], last = mean(k.slice(-third)), middle = median(k.slice(1, -1)), out = { first, middle, last };
-  if (first <= middle * 0.94 && last >= first * 1.06) return { kind: "fast_start", ...out };
-  if (last >= middle * 1.08) return { kind: "fade", ...out };
-  return k.at(-1) <= middle * 0.9 && k.at(-1) < first ? { kind: "fast_finish", ...out, last: k.at(-1) } : null;
+// src/lib/domain/body.ts
+function weeklySlope(points) {
+  if (points.length < 5) return null;
+  const s = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  const days2 = diffDays(s.at(-1).date, s[0].date);
+  if (days2 < 14) return null;
+  const xs = s.map((p) => diffDays(p.date, s[0].date)), ys = s.map((p) => p.value);
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const num = xs.reduce((n2, x, i) => n2 + (x - mx) * (ys[i] - my), 0), den = xs.reduce((n2, x) => n2 + (x - mx) ** 2, 0);
+  return { perWeek: num / den * 7, n: s.length, days: days2 };
 }
 
 // src/lib/domain/strength.ts
@@ -598,6 +613,19 @@ function cardioTips({ activities, today }) {
   }
   return out;
 }
+var mean2 = (n2) => n2.reduce((a, b) => a + b, 0) / n2.length;
+function bodyTip({ weights, tests, lifts, today }) {
+  if (!lifts.some((l) => l.date > addDays(today, -28) && l.date <= today)) return null;
+  const href = "/analyse?deel=gewicht", slope = weeklySlope(weights.filter((w) => w.date > addDays(today, -35))), kgNow = weights.at(-1)?.value;
+  const weaker = strengthTrends(tests, today).filter((t) => t.change !== null), falls = weaker.length >= 2 && median2(weaker.map((t) => t.change)) < -SAME;
+  if (slope && kgNow && slope.perWeek < -0.01 * kgNow && falls) return { key: "too_fast", title: "Blijf zwaar trainen nu je afvalt", href, why: "Je valt snel af en je kracht loopt terug.", step: "Houd je gewichten gelijk en haal liever een set weg. Val ook wat langzamer af." };
+  const fat = weights.filter((w) => w.fat), now = fat.filter((w) => w.date > addDays(today, -14)), old = fat.filter((w) => w.date > addDays(today, -56) && w.date <= addDays(today, -28));
+  if (now.length < 4 || old.length < 4) return null;
+  const kilos2 = mean2(now.map((w) => w.value)) - mean2(old.map((w) => w.value)), pct = mean2(now.map((w) => w.fat)) - mean2(old.map((w) => w.fat));
+  if (kilos2 < 0.5) return null;
+  if (Math.abs(pct) < 1) return { key: "lean_gain", title: "Houd je krachttraining zo vast", href, why: `Je werd ongeveer ${kg(Math.round(kilos2 * 10) / 10)} zwaarder en je vetpercentage bleef ongeveer gelijk. Mogelijk is een deel daarvan spier.`, step: "Verhoog steeds één apparaat tegelijk, zodra je alle herhalingen haalt." };
+  return pct >= 1 ? { key: "fat_gain", title: "Fiets of loop wat langer na je krachttraining", href, why: "Je werd zwaarder en je vetpercentage steeg mogelijk mee.", step: "Plak er een kwartier rustig fietsen of lopen aan vast." } : null;
+}
 function tooMuch({ activities, today }) {
   const runs = activities.filter((a) => a.category === "run" && a.distanceM && a.date <= today), sum = (from, to) => runs.filter((a) => a.date > addDays(today, -from) && a.date <= addDays(today, -to)).reduce((n2, a) => n2 + a.distanceM, 0);
   const now = sum(7, 0), before = sum(35, 7) / 4, weeks = [1, 2, 3, 4].filter((w) => sum(w * 7 + 7, w * 7) > 0).length;
@@ -618,7 +646,7 @@ function followed(d, date) {
   }).map((t) => ({ ...t, title: upper(t.title) }));
 }
 function tipsFor(d, kind) {
-  const more = tooMuch(d), rules = kind === "strength" ? strengthTips(d) : [...more ? [more] : [], ...cardioTips(d).filter((t) => !more || !t.key.startsWith("run_") || t.key === "run_easier")];
+  const more = tooMuch(d), body = bodyTip(d), rules = kind === "strength" ? [...strengthTips(d), ...body ? [body] : []] : [...more ? [more] : [], ...cardioTips(d).filter((t) => !more || !t.key.startsWith("run_") || t.key === "run_easier")];
   return rules.map(plain).sort((a, b) => Number(b.key.startsWith(kind)) - Number(a.key.startsWith(kind)));
 }
 var plain = ({ key, title, why, step, href, machines }) => ({ key, title, why, step, href, ...machines?.length ? { machines } : {} });
@@ -658,7 +686,7 @@ function cardio(a, d) {
     part: "cardio",
     label: CATEGORY_LABEL[a.category] === "Overig" ? a.title ?? a.typeName : CATEGORY_LABEL[a.category],
     value: `${a.distanceM ? `${km(a.distanceM)} in ` : ""}${duration(a.durationS)}`,
-    notes: [now && `${now}${old ? `, vorige keer ${speed(old)}` : ""}`, zones ? `Hartslag gemiddeld ${a.avgHr ?? "onbekend"}, ${Math.round((1 - zones.above) * 100)}% van de tijd rustig` : a.avgHr ? `Hartslag gemiddeld ${a.avgHr}` : null, a.vo2max ? `VO2 max ${dec(a.vo2max)}` : null].filter((x) => x !== null)
+    notes: [a.gpsOff ? "Gps werkte niet goed, dus afstand en tempo tellen niet mee" : null, now && `${now}${old ? `, vorige keer ${speed(old)}` : ""}`, zones ? `Hartslag gemiddeld ${a.avgHr ?? "onbekend"}, ${Math.round((1 - zones.above) * 100)}% van de tijd rustig` : a.avgHr ? `Hartslag gemiddeld ${a.avgHr}` : null, a.vo2max ? `VO2 max ${dec(a.vo2max)}` : null].filter((x) => x !== null)
   };
 }
 function trainingReport(all, date) {
@@ -692,7 +720,7 @@ function fromInbox(garmin, commit, tz, now = /* @__PURE__ */ new Date()) {
     const type = TYPES.get(a.typeSlug) ?? TYPES.get("overig"), one = { id: a.externalId, category: type.category, startedAt: a.startedAt, durationS: a.durationS, distanceM: a.distanceM };
     if (type.daily || type.category === "walk" && !walkCounts(a, WALK) || kept.some((k) => isDuplicate(one, k))) continue;
     kept.push(one);
-    activities.push({ ...one, startedAt: a.startedAt.toISOString(), date: dayInZone(a.startedAt, tz), typeId: type.slug, typeName: type.name, icon: type.icon, paceUnit: type.pace ?? null, title: a.title, avgHr: a.avgHr, vo2max: a.vo2max, hrZones: a.hrZones, splits: a.splits, elevationM: a.elevationM, source: "", volumeKg: null, setCount: null });
+    activities.push({ ...one, startedAt: a.startedAt.toISOString(), date: dayInZone(a.startedAt, tz), typeId: type.slug, typeName: type.name, icon: type.icon, paceUnit: type.pace ?? null, title: a.title, avgHr: a.avgHr, vo2max: a.vo2max, hrZones: a.hrZones, splits: a.splits, gpsOff: a.gpsOff, elevationM: a.elevationM, source: "", volumeKg: null, setCount: null });
   }
   const lifts = [...sessions].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime()).flatMap((s) => s.exercises.map((e) => ({
     ...exercise(e.machine),
@@ -708,7 +736,7 @@ function fromInbox(garmin, commit, tz, now = /* @__PURE__ */ new Date()) {
     const e = exercise(t.machine), date = dayInZone(t.at, tz);
     return [`${e.exerciseId}:${date}`, { exerciseId: e.exerciseId, exerciseSlug: e.exerciseSlug, exerciseName: e.exerciseName, date, kg: t.kg }];
   }));
-  return { today: dayInZone(now, tz), goal: "muscle", activities: activities.sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
+  return { today: dayInZone(now, tz), goal: "muscle", activities: trusted(activities).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
 }
 var lastStrengthEnd = (commit) => Math.max(0, ...rows(commit?.workouts).map(parseCommit).flatMap(({ session: s }) => s ? [s.startedAt.getTime() + s.durationS * 1e3] : []));
 var message = (r, parts) => ({ date: r.date, parts: r.parts, ...reportPush(r, parts.length === 1 ? parts[0] : void 0), url: `#/verslag?dag=${r.date}` });

@@ -4,6 +4,7 @@ import type { IncomingActivity } from "@/server/activities";
 import { isDuplicate, walkCounts } from "./activity-stats";
 import { parseCommit, parseTest, type Machine } from "./commit-parse";
 import { dayInZone } from "./dates";
+import { trusted } from "./fitness";
 import { easyHr, toActivity, type Obj } from "./garmin-parse";
 import type { CoachData } from "./insights";
 import { reportPush, trainingReport, type Part, type Report } from "./report";
@@ -33,14 +34,14 @@ export function fromInbox(garmin: Garmin, commit: Commit, tz: string, now = new 
     const type = TYPES.get(a.typeSlug) ?? TYPES.get("overig")!, one = { id: a.externalId, category: type.category, startedAt: a.startedAt, durationS: a.durationS, distanceM: a.distanceM };
     if (type.daily || (type.category === "walk" && !walkCounts(a, WALK)) || kept.some((k) => isDuplicate(one, k))) continue;
     kept.push(one);
-    activities.push({ ...one, startedAt: a.startedAt.toISOString(), date: dayInZone(a.startedAt, tz), typeId: type.slug, typeName: type.name, icon: type.icon, paceUnit: type.pace ?? null, title: a.title, avgHr: a.avgHr, vo2max: a.vo2max, hrZones: a.hrZones, splits: a.splits, elevationM: a.elevationM, source: "", volumeKg: null, setCount: null });
+    activities.push({ ...one, startedAt: a.startedAt.toISOString(), date: dayInZone(a.startedAt, tz), typeId: type.slug, typeName: type.name, icon: type.icon, paceUnit: type.pace ?? null, title: a.title, avgHr: a.avgHr, vo2max: a.vo2max, hrZones: a.hrZones, splits: a.splits, gpsOff: a.gpsOff, elevationM: a.elevationM, source: "", volumeKg: null, setCount: null });
   }
   const lifts = [...sessions].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime()).flatMap((s) => s.exercises.map((e): LiftSession => ({
     ...exercise(e.machine), workoutId: s.externalId, activityId: s.externalId, date: dayInZone(s.startedAt, tz), repMin: null, repMax: null, targetRir: null, sets: e.sets.map((x) => ({ ...x, rir: null, isWarmup: false })),
   })));
   // Twee metingen op één dag: de laatste telt.
   const tests = new Map(rows(commit?.strength).map(parseTest).filter((t) => t !== null).sort((a, b) => a.at.getTime() - b.at.getTime()).map((t) => { const e = exercise(t.machine), date = dayInZone(t.at, tz); return [`${e.exerciseId}:${date}`, { exerciseId: e.exerciseId, exerciseSlug: e.exerciseSlug, exerciseName: e.exerciseName, date, kg: t.kg }] as const; }));
-  return { today: dayInZone(now, tz), goal: "muscle", activities: activities.sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
+  return { today: dayInZone(now, tz), goal: "muscle", activities: trusted(activities).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
 }
 
 /** Wanneer de laatste krachttraining klaar was. EGYM geeft een training ook al terug terwijl je nog bezig bent. */

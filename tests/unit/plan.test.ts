@@ -20,6 +20,14 @@ describe("overzicht voor de sportschool", () => {
     const now = (name: string) => p.machines.find((m) => m.name === name)!.now;
     expect(now("Lat")).toContain("in plaats van 81 kg"); expect(now("Chest")).toBe("2 sets van 10 met 47 kg"); expect(now("Leg press")).toBe("2 sets met 100 kg"); expect(now("Ab")).toBe("1 set van 10 met 67 kg");
   });
+  it("zegt hoeveel rondes, zonder dat de apparaten iets anders zeggen", () => {
+    const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown"], on = (n: number, sets: number) => { const x = new Date(Date.UTC(2026, 11, 28 - n)).toISOString().slice(0, 10); return round.map((s) => lift(s, x, 60, Array(sets).fill(10))); };
+    const get = (...l: LiftSession[][]) => gymPlan(data({ lifts: l.flat() })).rounds, one = [on(4, 1), on(9, 1), on(12, 1)];
+    expect(get(...one)).toEqual({ n: 2, why: "Je deed de laatste tijd meestal 1 ronde. Een tweede geeft je spieren meer om van te groeien." }); expect(get(on(1, 2), ...one)?.n).toBe(1); expect(get(on(25, 2))?.n).toBe(1);
+    expect(get(on(3, 2), on(7, 2), on(12, 2), on(18, 2))?.n).toBe(3); expect(get(on(3, 2), on(7, 2), on(12, 1), on(18, 2))?.n).toBe(2); expect(get(on(0, 1), ...one)).toMatchObject({ n: 2, why: expect.stringContaining("Vandaag deed je al 1 ronde") }); expect(get()).toBeNull();
+    const weak = gymPlan(data({ lifts: one.flat(), tests: [test("leg-press", "2026-09-25", 85), test("leg-press", "2026-12-19", 79)] })); expect(weak.machines.some((m) => m.move === "more_sets")).toBe(false); expect(weak.machines[0].now).toBe("10 herhalingen met 60 kg");
+    expect(gymPlan(data({ lifts: one.flat(), sleep: [{ date: today, minutes: 300, quality: null }] })).rounds?.n).toBe(1);
+  });
   it("houdt de volgorde van het rondje aan, ook voor wat je een tijd oversloeg", () => {
     const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
     const p = gymPlan(data({ lifts: ["adductor", ...round.slice(1).reverse()].map((s) => lift(s, d, 60, [10])).concat(lift(round[0], "2026-11-20", 40, [10]), lift("biceps", "2026-11-20", 20, [10])) }));

@@ -1,6 +1,9 @@
 import { addDays } from "./dates";
 import type { ActivityRow } from "./types";
 
+/** Afstand en kilometers van een activiteit met slechte gps tellen nergens in mee. Tijd en hartslag wel. */
+export const trusted = (rows: ActivityRow[]): ActivityRow[] => rows.map((a) => (a.gpsOff ? { ...a, distanceM: null, splits: null } : a));
+
 export type FitnessPoint = { date: string; value: number };
 /** VO2 max van het laatste jaar, één punt per dag. Het horloge schat hem bij hardlopen en wandelen. */
 export function fitnessLine(rows: ActivityRow[], today: string): FitnessPoint[] {

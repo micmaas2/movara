@@ -50,12 +50,30 @@ function* messages(b) {
   }
 }
 
+/**
+ * Hoe goed de gps was: seconden zonder plek en het aantal onmogelijke sprongen. Null als er geen enkele plek is, zoals op een
+ * loopband. Zonder plek schat het horloge de afstand uit je passen.
+ */
+function quality(places, moving, begin, end, meters) {
+  if (places.length < 2) return null;
+  const scale = (180 / 2 ** 31) * 111_320, wide = Math.cos((places[0].lat * 180) / 2 ** 31 * (Math.PI / 180)), limit = Math.max(6.5, (3 * meters) / Math.max(1, moving(end) - moving(begin)));
+  let missing = moving(places[0].t) - moving(begin), jumps = 0;
+  for (let i = 1; i < places.length; i++) {
+    const a = places[i - 1], z = places[i], s = moving(z.t) - moving(a.t);
+    if (s > 30) missing += s;
+    if (s > 0 && Math.hypot((z.lat - a.lat) * scale, (z.lon - a.lon) * scale * wide) / s > limit) jumps++;
+  }
+  return { missing: Math.round(missing + Math.max(0, moving(end) - moving(places.at(-1).t))), jumps };
+}
+
 const RECORD = 20, EVENT = 21, VO2 = 140;
 /** Tempo en hartslag per kilometer zonder pauzes, en de VO2 max met decimalen. Dat laatste veld is niet officieel beschreven. */
 export function readFit(b) {
-  const points = [], gaps = [];
+  const points = [], gaps = [], places = [];
+  let begin = null, end = null;
   let stopped = null, vo2 = null;
   for (const [num, v] of messages(b)) {
+    if (num === RECORD && v[253] !== undefined) { begin ??= v[253]; end = v[253]; if (v[0] !== undefined && v[1] !== undefined) places.push({ t: v[253], lat: v[0], lon: v[1] }); }
     if (num === RECORD && v[253] !== undefined && v[5] !== undefined) points.push({ t: v[253], d: v[5] / 100, hr: v[3] });
     else if (num === EVENT && v[0] === 0) { if (v[1] === 0) { if (stopped !== null) gaps.push([stopped, v[253]]); stopped = null; } else if ([1, 4].includes(v[1])) stopped ??= v[253]; }
     else if (num === VO2 && v[7] > 0) { const x = (v[7] * 3.5) / 65536; if (x >= 10 && x < 100) vo2 = Math.round(x * 10) / 10; }
@@ -70,5 +88,5 @@ export function readFit(b) {
   }
   const last = points.at(-1);
   if (last && last.d - mark >= 100) push(Math.round((last.d - mark) / 10) / 100, moving(last.t));
-  return { splits, vo2 };
+  return { splits, vo2, gps: quality(places, moving, begin, end, last?.d ?? 0) };
 }

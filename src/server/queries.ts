@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, schema as s } from "@/db";
+import { trusted } from "@/lib/domain/fitness";
 import type { CoachData } from "@/lib/domain/insights";
 import type { StrengthTest } from "@/lib/domain/strength-tests";
 import type { ActivityRow, Category, LiftSession, MuscleId, PaceUnit } from "@/lib/domain/types";
@@ -23,7 +24,7 @@ const activityColumns = {
   id: s.activities.id, date: s.activities.localDate, startedAt: s.activities.startedAt, category: s.activityTypes.category,
   typeId: s.activityTypes.id, typeName: s.activityTypes.name, icon: s.activityTypes.icon, paceUnit: s.activityTypes.paceUnit,
   title: s.activities.title, durationS: s.activities.durationS, distanceM: s.activities.distanceM, avgHr: s.activityMetrics.avgHr,
-  vo2max: s.activityMetrics.vo2max, hrZones: s.activityMetrics.hrZones, splits: s.activityMetrics.splits,
+  vo2max: s.activityMetrics.vo2max, hrZones: s.activityMetrics.hrZones, splits: s.activityMetrics.splits, gpsOff: s.activityMetrics.gpsOff,
   elevationM: s.activityMetrics.elevationM, source: s.activitySources.kind, volumeKg: setTotals.volume, setCount: setTotals.sets,
 };
 const activityBase = (ex: Exec) => ex.select(activityColumns).from(s.activities)
@@ -136,7 +137,7 @@ export const strengthTests = cache(async (profileId: string): Promise<StrengthTe
 export const coachData = cache(async (ctx: Ctx): Promise<CoachData> => {
   const [activities, l, protein, weights, rec, tests] = await Promise.all([sportActivities(ctx.profileId), lifts(ctx.profileId), nutritionDays(ctx), weightPoints(ctx.profileId), recoveryData(ctx.profileId), strengthTests(ctx.profileId)]);
   return {
-    today: ctx.today, goal: ctx.goal, activities, lifts: l, tests, protein: protein.map((p) => ({ date: p.date, grams: p.protein, goal: p.goal })), proteinGoal: ctx.protein.grams,
+    today: ctx.today, goal: ctx.goal, activities: trusted(activities), lifts: l, tests, protein: protein.map((p) => ({ date: p.date, grams: p.protein, goal: p.goal })), proteinGoal: ctx.protein.grams,
     weights: weights.map(({ date, value, fat }) => ({ date, value, fat })), sleep: rec.sleep, recovery: rec.logs,
   };
 });

@@ -1,0 +1,1 @@
+ALTER TABLE "activity_metrics" ADD COLUMN "gps_off" boolean;

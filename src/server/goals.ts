@@ -1,7 +1,7 @@
 import "server-only";
 import { inMonth, inWeek, inYear, totals } from "@/lib/domain/activity-stats";
 import { movingAverage } from "@/lib/domain/body";
-import { fitnessLine } from "@/lib/domain/fitness";
+import { fitnessLine, trusted } from "@/lib/domain/fitness";
 import { performance, round } from "@/lib/domain/strength";
 import { CATEGORY_LABEL, type Category } from "@/lib/domain/types";
 import { clock, dec, km } from "@/lib/format";
@@ -26,7 +26,7 @@ export async function goalViews(ctx: Ctx): Promise<GoalView[]> {
       const mine = l.filter((x) => x.exerciseId === o.exerciseId), v = mine.map(performance).filter((x): x is number => x !== null), bw = mine[0]?.bodyweight;
       cur = v.length ? round(Math.max(...v)) : null; title = `${o.exerciseName}, ${dec(o.target)} ${bw ? "herhalingen" : "kg geschatte 1RM"}`; fmt = (n) => `${dec(n)}${bw ? "" : " kg"}`; unit = bw ? "herh." : "kg";
     }
-    const runs = acts.filter((a) => a.category === "run" && a.distanceM);
+    const runs = trusted(acts).filter((a) => a.category === "run" && a.distanceM);
     if (o.kind === "run_distance") { cur = runs.length ? Math.max(...runs.map((r) => r.distanceM!)) : null; title = `${km(o.target)} hardlopen`; fmt = km; unit = "m"; }
     if (o.kind === "run_pace") { const p = runs.filter((r) => r.distanceM! >= (o.distanceM ?? 0)).map((r) => r.durationS / (r.distanceM! / 1000)); cur = p.length ? Math.round(Math.min(...p)) : null; title = `${km(o.distanceM ?? 0)} in ${clock(o.target)} /km`; fmt = (n) => `${clock(n)} /km`; unit = "sec/km"; down = true; }
     if (o.kind === "vo2max") { cur = fitnessLine(acts, ctx.today).at(-1)?.value ?? null; title = `VO2 max naar ${dec(o.target)}`; unit = ""; }

@@ -24,26 +24,27 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
   const [recs, all] = await Promise.all([records(ctx.profileId), sportActivities(ctx.profileId)]), prs = recs.filter((r) => r.activityId === a.id && r.previous !== null);
   const peers = all.filter((x) => x.typeId === a.typeId && x.id !== a.id && x.date < a.localDate && x.date >= addDays(a.localDate, -90)), done = (w?.exercises ?? []).filter((e) => !e.skipped && e.sets.some((x) => x.completed)), vol = done.reduce((n, e) => n + volume(e.sets.filter((x) => x.completed)), 0);
   const avg = peers.length >= 3 ? { d: totals(peers).seconds / peers.length, m: totals(peers).meters / peers.length } : null, avgPace = avg?.m ? pace(avg.d, avg.m, unit) : null;
-  const splits = m?.splits ?? [], slow = Math.max(...splits.map((x) => x.seconds / x.km)), fast = Math.min(...splits.map((x) => x.seconds / x.km));
+  const splits = m?.gpsOff ? [] : (m?.splits ?? []), slow = Math.max(...splits.map((x) => x.seconds / x.km)), fast = Math.min(...splits.map((x) => x.seconds / x.km));
   return (
     <>
       <PageHeader back={{ href: a.localDate === ctx.today ? "/activiteiten" : `/activiteiten?dag=${a.localDate}`, label: "Activiteiten" }} title={a.title ?? a.type.name} sub={<span className="first-letter:uppercase inline-block">{dateLong(a.localDate)}, {timeInZone(a.startedAt, a.timezone)} uur</span>} actions={<><SportIcon icon={a.type.icon} category={category} /></>} />
       <Stats>
-        {a.distanceM ? <Stat label="Afstand" value={km(a.distanceM)} /> : null}
+        {a.distanceM ? <Stat label="Afstand" value={km(a.distanceM)} note={m?.gpsOff ? "Schatting" : undefined} /> : null}
         <Stat label="Duur" value={duration(a.durationS)} />
-        {p !== null && unit && <Stat label={unit === "km_h" ? "Snelheid" : "Tempo"} value={paceText(p, unit)} />}
+        {p !== null && unit && !m?.gpsOff && <Stat label={unit === "km_h" ? "Snelheid" : "Tempo"} value={paceText(p, unit)} />}
         {done.length > 0 && <><Stat label="Volume" value={int(vol)} unit="kg" /><Stat label="Werksets" value={done.reduce((n, e) => n + e.sets.filter((x) => x.completed && !x.isWarmup).length, 0)} /><Stat label="Oefeningen" value={done.length} /></>}
         {m?.avgHr ? <Stat label="Hartslag" value={m.avgHr} unit="bpm" note={m.maxHr ? `Maximaal ${m.maxHr}` : undefined} /> : null}
         {m?.elevationM ? <Stat label="Hoogtemeters" value={int(m.elevationM)} unit="m" /> : null}
         {m?.calories ? <Stat label="Calorieën" value={int(m.calories)} unit="kcal" note="Schatting van de bron" /> : null}
       </Stats>
+      {m?.gpsOff && <p className="mt-3 text-sm text-fg-2">De gps van je horloge werkte niet goed. Afstand en tempo tellen daarom niet mee in je tips en records. Tijd en hartslag wel.</p>}
       {!a.countsAsSport && <p className="mt-3 text-sm text-fg-2">Dit is dagelijkse beweging en telt niet als sportmoment. De ondergrens voor wandelingen stel je in bij <Link href="/instellingen" className="underline underline-offset-4">Instellingen</Link>.</p>}
 
       {prs.length > 0 && <Section title={prs.length === 1 ? "Persoonlijk record" : "Persoonlijke records"}><Rows>{prs.map((r) => <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3"><span><span className="block font-medium">{r.exerciseName ?? recordLabel(r.kind)}</span>{r.exerciseName && <span className="text-sm text-fg-2">{recordLabel(r.kind)}</span>}</span><span className="figure text-right">{recordValue(r.kind, r.value)}<span className="block text-sm font-normal text-fg-2">was {recordValue(r.kind, r.previous!)}</span></span></div>)}</Rows></Section>}
 
       {avg && category !== "strength" && <Section title="Vergeleken met jezelf" sub={`Gemiddelde van ${peers.length} keer ${a.type.name.toLowerCase()} in de 90 dagen ervoor`}><Card><KeyValues rows={[
-        { label: "Duur", value: `${signed((a.durationS - avg.d) / 60, 0)} min` }, ...(a.distanceM && avg.m ? [{ label: "Afstand", value: `${signed((a.distanceM - avg.m) / 1000)} km` }] : []),
-        ...(p !== null && avgPace && unit ? [{ label: unit === "km_h" ? "Snelheid" : "Tempo", value: unit === "km_h" ? `${signed(p - avgPace)} km/u` : `${Math.abs(Math.round(p - avgPace))} sec ${p < avgPace ? "sneller" : "langzamer"}` }] : []),
+        { label: "Duur", value: `${signed((a.durationS - avg.d) / 60, 0)} min` }, ...(a.distanceM && !m?.gpsOff && avg.m ? [{ label: "Afstand", value: `${signed((a.distanceM - avg.m) / 1000)} km` }] : []),
+        ...(p !== null && !m?.gpsOff && avgPace && unit ? [{ label: unit === "km_h" ? "Snelheid" : "Tempo", value: unit === "km_h" ? `${signed(p - avgPace)} km/u` : `${Math.abs(Math.round(p - avgPace))} sec ${p < avgPace ? "sneller" : "langzamer"}` }] : []),
       ]} /></Card></Section>}
 
       {done.length > 0 && <Section title="Oefeningen"><div className="space-y-3">{done.map((e) => { const best = Math.max(0, ...e.sets.filter((x) => x.completed && !x.isWarmup).map((x) => (e.exercise.loadType === "bodyweight" ? 0 : e1rm(x.weightKg, x.reps) ?? 0))); return (

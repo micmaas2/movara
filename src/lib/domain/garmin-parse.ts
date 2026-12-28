@@ -7,7 +7,9 @@ export type Obj = Record<string, unknown>;
 const n = (o: Obj, ...keys: string[]) => { for (const k of keys) if (typeof o[k] === "number" && Number.isFinite(o[k])) return o[k] as number; return null; };
 const heart = (v: number | null) => (v !== null && v >= 25 && v <= 250 ? Math.round(v) : null);
 
-type Detail = { splits?: { km: number; seconds: number; hr?: number }[]; vo2?: number | null };
+type Detail = { splits?: { km: number; seconds: number; hr?: number }[]; vo2?: number | null; gps?: { missing: number; jumps: number } | null };
+/** Alleen bij hardlopen gebruikt. Twee minuten zonder plek, of een paar onmogelijke sprongen: dan zijn afstand en tempo te onzeker om op te bouwen. */
+export const gpsOff = (d?: Detail) => !!d?.gps && (d.gps.missing >= 120 || d.gps.jumps >= 5);
 /** De bovengrens van zone 2 voor hardlopen, of anders van de algemene zones. */
 export function easyHr(zones: Obj[]): number | undefined {
   const z = zones.find((x) => x.sport === "RUNNING") ?? zones.find((x) => x.sport === "DEFAULT") ?? zones[0], floor = z && heart(n(z, "zone3Floor"));
@@ -31,7 +33,7 @@ export function toActivity(o: Obj, detail?: Detail, easy?: number): IncomingActi
     distanceM: meters ? Math.round(meters) : null, avgHr: heart(n(o, "averageHR")), maxHr: heart(n(o, "maxHR")), calories: calories === null ? null : Math.round(calories), elevationM: up === null ? null : Math.round(up), raw: o,
     // Een bestand kan ook een oude VO2 max herhalen, zoals bij fietsen. Alleen als Garmin er bij de activiteit zelf een noemt, telt hij.
     vo2max: vo2 && vo2 >= 10 && vo2 < 100 ? (detail?.vo2 && Math.abs(detail.vo2 - vo2) <= 1.5 ? detail.vo2 : vo2) : null,
-    hrZones: zones.some((x) => x > 0) ? { seconds: zones, ...(easy && { easy }) } : null, splits: run && detail?.splits?.length ? detail.splits : null,
+    hrZones: zones.some((x) => x > 0) ? { seconds: zones, ...(easy && { easy }) } : null, splits: run && detail?.splits?.length ? detail.splits : null, gpsOff: (run && gpsOff(detail)) || null,
   };
 }
 export function toSleep(o: Obj): { date: string; minutes: number } | null {

@@ -42,7 +42,7 @@ function cardio(a: ActivityRow, d: CoachData): Report["results"][number] {
   const speed = (x: ActivityRow) => (x.distanceM ? (run ? `${clock(x.durationS / (x.distanceM / 1000))} per kilometer` : `${dec((x.distanceM / x.durationS) * 3.6)} km/u`) : null), now = ["run", "ride", "walk"].includes(a.category) ? speed(a) : null, zones = zoneShare([a]);
   return {
     part: "cardio", label: CATEGORY_LABEL[a.category] === "Overig" ? (a.title ?? a.typeName) : CATEGORY_LABEL[a.category], value: `${a.distanceM ? `${km(a.distanceM)} in ` : ""}${duration(a.durationS)}`,
-    notes: [now && `${now}${old ? `, vorige keer ${speed(old)}` : ""}`, zones ? `Hartslag gemiddeld ${a.avgHr ?? "onbekend"}, ${Math.round((1 - zones.above) * 100)}% van de tijd rustig` : a.avgHr ? `Hartslag gemiddeld ${a.avgHr}` : null, a.vo2max ? `VO2 max ${dec(a.vo2max)}` : null].filter((x) => x !== null),
+    notes: [a.gpsOff ? "Gps werkte niet goed, dus afstand en tempo tellen niet mee" : null, now && `${now}${old ? `, vorige keer ${speed(old)}` : ""}`, zones ? `Hartslag gemiddeld ${a.avgHr ?? "onbekend"}, ${Math.round((1 - zones.above) * 100)}% van de tijd rustig` : a.avgHr ? `Hartslag gemiddeld ${a.avgHr}` : null, a.vo2max ? `VO2 max ${dec(a.vo2max)}` : null].filter((x) => x !== null),
   };
 }
 

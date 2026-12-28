@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { authConfig, createSession, secretEquals, SESSION_COOKIE, SESSION_DAYS } from "@/lib/auth";
 import { isDay } from "@/lib/domain/dates";
-import { fitnessLine } from "@/lib/domain/fitness";
+import { fitnessLine, trusted } from "@/lib/domain/fitness";
 import { performance, round } from "@/lib/domain/strength";
 import { CATEGORIES, GOALS } from "@/lib/domain/types";
 import { action, UserError } from "../action";
@@ -70,7 +70,7 @@ export const addOutcomeGoal = action(z.object({
     const p = (await lifts(ctx.profileId)).filter((l) => l.exerciseId === i.exerciseId).map(performance).filter((x): x is number => x !== null);
     startValue = p.length ? round(Math.max(...p)) : null;
   }
-  const runs = i.kind.startsWith("run") ? (await sportActivities(ctx.profileId)).filter((a) => a.category === "run" && a.distanceM) : [];
+  const runs = i.kind.startsWith("run") ? trusted(await sportActivities(ctx.profileId)).filter((a) => a.category === "run" && a.distanceM) : [];
   if (i.kind === "run_distance" && runs.length) startValue = Math.max(...runs.map((r) => r.distanceM!));
   if (i.kind === "run_pace") {
     if (!i.distanceM) throw new UserError("Kies de afstand waarover het tempo geldt.");

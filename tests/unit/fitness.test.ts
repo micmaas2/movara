@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fitnessChange, fitnessLine, pacing, zoneShare } from "@/lib/domain/fitness";
+import { fitnessChange, fitnessLine, pacing, trusted, zoneShare } from "@/lib/domain/fitness";
 import { easyHr, toActivity, toRest } from "@/lib/domain/garmin-parse";
-import { sportTips } from "@/lib/domain/sport-tip";
+import { tipsFor } from "@/lib/domain/sport-tip";
 import type { CoachData } from "@/lib/domain/insights";
 import type { ActivityRow } from "@/lib/domain/types";
 
@@ -25,10 +25,16 @@ describe("conditie", () => {
     expect(kind(360, 362, 358, 361, 360)).toBeUndefined(); expect(kind(300, 360, 400)).toBeUndefined();
   });
   it("maakt er sporttips van", () => {
-    const d = { today, goal: "muscle", lifts: [], tests: [], protein: [], proteinGoal: 150, weights: [], sleep: [], recovery: [], activities: [run("2026-12-26", { hrZones: { seconds: [0, 300, 2000, 100, 0], easy: 134 }, splits: splits(330, 360, 365, 370, 375) })] } as unknown as CoachData, tips = sportTips(d);
+    const d = { today, goal: "muscle", lifts: [], tests: [], protein: [], proteinGoal: 150, weights: [], sleep: [], recovery: [], activities: [run("2026-12-26", { hrZones: { seconds: [0, 300, 2000, 100, 0], easy: 134 }, splits: splits(330, 360, 365, 370, 375) })] } as unknown as CoachData, tips = tipsFor(d, "run");
     expect(tips.find((t) => t.key === "run_easier")).toMatchObject({ why: "In je laatste loop zat je hartslag 88% van de tijd boven je rustige zone.", step: "Blijf een hele loop onder de 135 slagen per minuut. Wandel gerust een stukje als hij te hoog wordt." });
     expect(tips.find((t) => t.key === "run_even")?.title).toBe("Begin je loop rustiger");
   });
+});
+it("bouwt niet op afstand en tempo van een loop met slechte gps", () => {
+  const raw = { activityId: 7, startTimeGMT: "2026-06-01 06:00:00", duration: 1800, distance: 5000, averageHR: 143, activityType: { typeKey: "running" } }, off = (gps: { missing: number; jumps: number } | null) => toActivity(raw, { splits: splits(433, 446, 506, 474, 433, 438, 332), gps })?.gpsOff;
+  expect(off({ missing: 776, jumps: 32 })).toBe(true); expect(off({ missing: 0, jumps: 9 })).toBe(true); expect(off({ missing: 13, jumps: 0 })).toBeNull(); expect(off(null)).toBeNull();
+  const [a, b] = trusted([run("2026-12-26", { gpsOff: true, splits: splits(433, 446, 506, 474, 433, 438, 332) }), run("2026-12-20", { splits: splits(360) })]);
+  expect(a).toMatchObject({ distanceM: null, splits: null, avgHr: 150, durationS: 2400 }); expect(pacing(a)).toBeNull(); expect(b).toMatchObject({ distanceM: 6000, splits: splits(360) });
 });
 describe("conditie uit Garmin", () => {
   const raw = { activityId: 7, startTimeGMT: "2026-06-01 06:00:00", duration: 1800, distance: 5000, activityType: { typeKey: "running" }, vO2MaxValue: 46, hrTimeInZone_2: 600.4, hrTimeInZone_3: 1200 };

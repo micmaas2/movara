@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CoachData } from "@/lib/domain/insights";
-import { sportTips } from "@/lib/domain/sport-tip";
+import { tipsFor } from "@/lib/domain/sport-tip";
 import type { ActivityRow, LiftSession, MuscleId } from "@/lib/domain/types";
 
 const today = "2026-12-28";
 const lift = (slug: string, date: string, weightKg: number, reps: number[], o: Partial<LiftSession> = {}) => ({ activityId: date, workoutId: date, exerciseId: slug, exerciseSlug: slug, exerciseName: `${slug} (machine)`, date, primary: ["back"], secondary: [], bodyweight: false, incrementKg: 2.5, repMin: null, repMax: null, sets: reps.map((r) => ({ weightKg, reps: r, rir: null, isWarmup: false })), ...o }) as LiftSession;
 const act = (category: ActivityRow["category"], date: string, min: number, kmh = 0) => ({ id: category + date, category, date, startedAt: `${date}T10:00:00Z`, durationS: min * 60, distanceM: kmh ? (kmh / 3.6) * min * 60 : null, avgHr: null }) as ActivityRow;
 const data = (o: Partial<CoachData>): CoachData => ({ today, goal: "muscle", activities: [], lifts: [], tests: [], protein: [], proteinGoal: 150, weights: [], sleep: [], recovery: [], ...o });
+const sportTips = (d: CoachData) => [...tipsFor(d, "strength"), ...tipsFor(d, "run")];
 const find = (o: Partial<CoachData>, key: string) => sportTips(data(o)).find((t) => t.key === key);
 
 describe("sporttips over kracht", () => {
@@ -43,16 +44,9 @@ describe("sporttips over cardio", () => {
     const keys = sportTips(data({ activities: days.map((d) => act("run", d, 30, 10)) })).map((t) => t.key); expect(keys.sort()).toEqual(["run_easier", "run_harder", "run_longer", "run_more"]);
   });
 });
-it("schuift elke dag één tip op en laat rust voorgaan", () => {
-  const lifts = [lift("Row", "2026-12-26", 60, [9])], activities = [act("ride", "2026-12-26", 20)], now = (t: string) => sportTips(data({ lifts, activities, today: t })).map((x) => x.key);
-  const a = now("2026-12-26"), b = now("2026-12-27"); expect(a.length).toBeGreaterThan(1); expect(b).toEqual([...a.slice(1), a[0]]);
-  const calm = sportTips(data({ lifts, activities }), [{ key: "recovery_low", confidence: "medium", observation: "o" }]); expect(calm[0].key).toBe("calm"); expect(calm.some((t) => t.key.startsWith("run_start"))).toBe(false);
-  expect(sportTips(data({ lifts, activities }), [{ key: "recovery_low", confidence: "low", observation: "o" }])[0].key).not.toBe("calm"); expect(sportTips(data({}))).toHaveLength(1);
-});
 describe("sporttips over herstel, opbouw en lichaam", () => {
   const lifts = [lift("Row", "2026-12-26", 60, [9])], days = (from: number, n: number, value: number, fat: number | null) => Array.from({ length: n }, (_, i) => ({ date: `2026-${from}-${String(4 + i * 2).padStart(2, "0")}`, value, fat }));
-  it("zet kort slapen en ineens veel hardlopen vooraan", () => {
-    expect(sportTips(data({ lifts, sleep: [{ date: today, minutes: 330, quality: null }] }))[0]).toMatchObject({ key: "tired", why: "Je sliep vannacht 5 uur en 30 minuten." }); expect(find({ lifts, sleep: [{ date: "2026-12-27", minutes: 330, quality: null }] }, "tired")).toBeUndefined();
+  it("zet ineens veel hardlopen vooraan", () => {
     const base = ["2026-11-26", "2026-12-03", "2026-12-10", "2026-12-17"].map((d) => act("run", d, 30, 10)), all = sportTips(data({ activities: [...base, act("run", "2026-12-24", 60, 10), act("run", "2026-12-27", 40, 10)] }));
     expect(all[0]).toMatchObject({ key: "run_less" }); expect(all.some((t) => t.key === "run_more" || t.key === "run_longer")).toBe(false); expect(find({ activities: base }, "run_less")).toBeUndefined();
   });

@@ -12,7 +12,7 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
   const basis = () => {
     test("lege app toont een begin, geen cijfers", async () => {
       await go("/"); await expect(page.getByText("Begin met je eerste gegevens")).toBeVisible();
-      for (const p of ["/activiteiten", "/instellingen/voeding", "/analyse", "/lichaam", "/coach", "/coach/chat?vraag=x", "/coach/adviezen", "/doelen", "/instellingen", "/instellingen/integraties", "/instellingen/gegevens"]) {
+      for (const p of ["/voeding", "/activiteiten", "/instellingen/voeding", "/analyse", "/lichaam", "/coach", "/coach/chat?vraag=x", "/coach/adviezen", "/doelen", "/instellingen", "/instellingen/integraties", "/instellingen/gegevens"]) {
         await go(p); await expect(page.locator("main h1").first()).toBeVisible(); await expect(page.getByText(/^(Niet gevonden|Deze pagina laadt niet)$/), p).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${p} loopt buiten beeld`).toBeLessThanOrEqual(0);
       }
@@ -155,7 +155,10 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
 
     test("weekdoel op Home, en sporttips die niet over het weekdoel gaan", async () => {
       // Twee krachttrainingen vandaag zijn samen één keer. De rit van gisteren en de loop van vandaag zijn twee keer cardio.
-      await go("/"); await expect(page.getByRole("button", { name: "Weekdoel aanpassen. Kracht 1 van 2, Cardio 2 van 1" })).toBeVisible(); const tip = page.getByTestId("tip"); await expect(tip).toContainText("Goed bezig, je ging hardlopen"); await page.getByRole("button", { name: "Andere tip" }).click(); await expect(tip).toContainText("Ga eens vaker hardlopen"); await expect(tip).not.toContainText("1 van 2");
+      await go("/"); await expect(page.getByRole("button", { name: "Weekdoel aanpassen. Kracht 1 van 2, Cardio 2 van 1" })).toBeVisible(); const tip = page.getByTestId("tip"); await expect(page.getByText("Tip gelukt")).toBeVisible(); await expect(tip).toContainText("Je ging hardlopen"); await expect(tip).not.toContainText("1 van 2");
+      // Het blok is altijd even hoog, en de langste tekst past erin.
+      expect(await tip.evaluate((e) => { const [a, b] = e.children as unknown as HTMLElement[], h = e.clientHeight; a.textContent = "Beter kracht dan lopen vandaag"; b.textContent = "Je laatste training is even geleden. Een kort rondje is een prima begin."; return [e.clientHeight === h, a.scrollWidth <= a.clientWidth, b.scrollHeight <= b.clientHeight, e.scrollHeight <= h]; })).toEqual([true, true, true, true]); await go("/");
+      await page.getByRole("navigation", { name: "Waar op letten" }).getByRole("link", { name: "Voeding" }).click(); await expect(page.getByTestId("nodig")).toContainText(/gram eiwit|is binnen/); await expect(page.getByRole("heading", { name: "Tip van de week" })).toBeVisible(); await go("/");
       await page.getByRole("link", { name: "Sportschool" }).click(); await expect(page.getByRole("heading", { name: "Naar de sportschool" })).toBeVisible(); await expect(page.getByText("Nog geen apparaten")).toBeVisible(); await page.getByRole("radio", { name: "Cardio" }).click(); await expect(page.getByText("Fiets na je kracht in korte blokken")).toBeVisible();
       // De timer: elke wissel hoorbaar klaargezet, en hij loopt door als het scherm dicht is of je van tabje wisselt.
       await page.evaluate(() => { const w = window as unknown as { starts: number[] }, start = OscillatorNode.prototype.start; w.starts = []; OscillatorNode.prototype.start = function (at = 0) { w.starts.push(at); start.call(this, at); }; });

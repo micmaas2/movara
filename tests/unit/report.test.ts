@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { fromInbox, lastReport, newReports } from "@/lib/domain/inbox";
 import type { CoachData } from "@/lib/domain/insights";
 import { reportPush, trainingReport } from "@/lib/domain/report";
-import { followed, sportTips } from "@/lib/domain/sport-tip";
+import { followed } from "@/lib/domain/sport-tip";
 import type { ActivityRow, LiftSession } from "@/lib/domain/types";
 import { bewijs, versleutel } from "../../data-repo/webpush.mjs";
 
@@ -20,7 +20,6 @@ describe("een tip opvolgen", () => {
   it("zegt dat het gelukt is, maar alleen als je de tip echt opvolgde", () => {
     const d = data({ lifts: [...steady, lift("Press", "2026-12-26", 66, [10])] });
     expect(followed(d, "2026-12-26")).toContainEqual({ key: "won:heavier", title: "Goed bezig, je ging op de press van 63 kg naar 66 kg", why: 'Dat was de tip "Zet de press wat zwaarder".', step: "Houd dit twee weken vast.", href: "/verslag?dag=2026-12-26" });
-    expect(sportTips(d)[0].key).toBe("won:heavier"); expect(sportTips({ ...d, today: "2027-01-02" }).some((t) => t.key.startsWith("won:"))).toBe(false);
     expect(followed(data({ lifts: [...steady, lift("Press", "2026-12-26", 63, [12])] }), "2026-12-26").some((t) => t.key === "won:heavier")).toBe(false);
   });
   it("ziet een tweede loop, maar prijst geen plotselinge toename", () => {

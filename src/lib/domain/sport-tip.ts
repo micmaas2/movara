@@ -211,7 +211,7 @@ export function followed(d: CoachData, date: string): SportTip[] {
 }
 /** Waar je na een training op kunt letten: eerst wat bij die soort training hoort. */
 export function tipsFor(d: CoachData, kind: "strength" | "run" | "ride" | "other"): SportTip[] {
-  const more = tooMuch(d), rules = kind === "strength" ? strengthTips(d) : [...(more ? [more] : []), ...cardioTips(d).filter((t) => !more || !t.key.startsWith("run_") || t.key === "run_easier")];
+  const more = tooMuch(d), body = bodyTip(d), rules = kind === "strength" ? [...strengthTips(d), ...(body ? [body] : [])] : [...(more ? [more] : []), ...cardioTips(d).filter((t) => !more || !t.key.startsWith("run_") || t.key === "run_easier")];
   return rules.map(plain).sort((a, b) => Number(b.key.startsWith(kind)) - Number(a.key.startsWith(kind)));
 }
 const plain = ({ key, title, why, step, href, machines }: Rule): SportTip => ({ key, title, why, step, href, ...(machines?.length ? { machines } : {}) });
@@ -225,18 +225,3 @@ export function tiredTip(d: CoachData): SportTip | null {
   return slept && slept < 360 ? { key: "tired", title: "Train je vandaag, houd het dan licht", why: `Je sliep vannacht ${Math.floor(slept / 60)} uur${slept % 60 ? ` en ${slept % 60} minuten` : ""}.`, step: "Kies een lichter gewicht of een rustig tempo. Bewaar iets nieuws of zwaars voor een andere dag.", href: "/coach" } : null;
 }
 export const calmTip = (i: Signal): SportTip => ({ key: "calm", title: "Doe je volgende training rustiger", why: i.observation, step: "Haal er een set af of kies een lichter gewicht. Fiets of loop in een tempo waarin je makkelijk praat.", href: "/coach" });
-
-/**
- * De sporttips van vandaag, de beste eerst. Kracht en cardio wisselen elkaar af. Na een nieuwe activiteit staat de sterkste tip
- * vooraan, en elke dag daarna schuift de lijst één op. Een signaal om rustig aan te doen gaat altijd voor.
- */
-export function sportTips(d: CoachData, signals: Signal[] = []): SportTip[] {
-  const a = strengthTips(d), more = tooMuch(d), body = bodyTip(d), b = cardioTips(d).filter((t) => !more || t.key === "run_easier" || !t.key.startsWith("run_")), mixed = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().concat(body ? [body] : []).filter((t): t is Rule => !!t).map(plain);
-  if (!mixed.length && !more) return [{ key: "none", title: "Nog geen sporttip", why: "Er zijn geen trainingen van de laatste weken om naar te kijken.", step: "Zodra er een paar in staan, lees je hier wat je kunt aanpassen.", href: "/activiteiten" }];
-  const last = lastDay(d), n = last ? diffDays(d.today, last) % mixed.length : 0, turned = [...mixed.slice(n), ...mixed.slice(0, n)];
-  const tired = tiredTip(d), calm = signals.find(rest);
-  // Wat gelukt is staat een paar dagen vooraan.
-  const won = last && diffDays(d.today, last) <= 3 ? followed(d, last).slice(0, 2) : [];
-  // Bij te weinig herstel blijven alleen tips over die de training niet zwaarder maken.
-  return calm ? [calmTip(calm), ...turned.filter((t) => ["lighter", "tempo", "run_easier"].includes(t.key))] : [tired, ...won, more, ...turned].filter((t) => t !== null);
-}

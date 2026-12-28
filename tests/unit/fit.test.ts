@@ -14,6 +14,19 @@ function fit() {
   const head = Buffer.alloc(14); head[0] = 14; head.writeUInt32LE(out.length, 4); head.write(".FIT", 8, "latin1");
   return Buffer.concat([head, Buffer.from(out), Buffer.alloc(2)]);
 }
+/** Tien minuten naar het noorden. `at` geeft de meters, of null zonder plek. */
+function track(at: (i: number) => number | null) {
+  const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return [...b]; }, deg = (m: number) => Math.round((m / 111_320) * (2 ** 31 / 180));
+  const out = [0x40, 0, 0, 20, 0, 4, 253, 4, 0x86, 0, 4, 0x85, 1, 4, 0x85, 5, 4, 0x86];
+  for (let i = 0; i <= 600; i++) { const m = at(i); out.push(0, ...u32(1000 + i), ...u32(m === null ? 0x7fffffff : deg(m)), ...u32(m === null ? 0x7fffffff : 0), ...u32(i * 250)); }
+  const head = Buffer.alloc(14); head[0] = 14; head.writeUInt32LE(out.length, 4); head.write(".FIT", 8, "latin1");
+  return Buffer.concat([head, Buffer.from(out), Buffer.alloc(2)]);
+}
+it("meet hoe lang de gps ontbrak en hoe vaak hij versprong", () => {
+  expect(readFit(track((i) => i * 2.5)).gps).toEqual({ missing: 0, jumps: 0 });
+  expect(readFit(track((i) => (i < 200 ? null : i * 2.5))).gps).toEqual({ missing: 200, jumps: 0 });
+  expect(readFit(track((i) => i * 2.5 + (i > 500 && i % 20 < 10 ? 60 : 0))).gps!.jumps).toBeGreaterThanOrEqual(9);
+});
 function zip(data: Buffer) {
   const z = deflateRawSync(data), name = Buffer.from("1_ACTIVITY.fit"), a = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22);
   a.writeUInt32LE(0x04034b50, 0); a.writeUInt16LE(8, 8); a.writeUInt16LE(name.length, 26);
@@ -22,7 +35,7 @@ function zip(data: Buffer) {
   return Buffer.concat([a, name, z, c, name, e]);
 }
 it("leest kilometers zonder de pauze, hartslag en VO2 max uit het bestand van het horloge", () => {
-  const { splits, vo2 } = readFit(unzip(zip(fit())));
-  expect(vo2).toBe(46.3); expect(splits).toEqual([{ km: 1, seconds: 250, hr: 140 }, { km: 1, seconds: 250, hr: 160 }, { km: 0.4, seconds: 100, hr: 160 }]);
+  const { splits, vo2, gps } = readFit(unzip(zip(fit())));
+  expect(gps).toBeNull(); expect(vo2).toBe(46.3); expect(splits).toEqual([{ km: 1, seconds: 250, hr: 140 }, { km: 1, seconds: 250, hr: 160 }, { km: 0.4, seconds: 100, hr: 160 }]);
   expect(() => readFit(Buffer.from("dit is geen bestand van een horloge"))).toThrow();
 });

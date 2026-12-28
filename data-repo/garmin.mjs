@@ -39,8 +39,9 @@ try {
   let left = 60;
   for (const a of out.activities) {
     const id = a.activityId, done = old.details?.[id];
-    if (done) { out.details[id] = done; continue; }
-    if (a.manualActivity || !a.distance || left-- <= 0) continue;
+    if (done) out.details[id] = done;
+    // Bestanden van voor de controle op de gps lezen we één keer opnieuw.
+    if ((done && "gps" in done) || a.manualActivity || !a.distance || left-- <= 0) continue;
     try { out.details[id] = readFit(unzip(await request(`/download-service/files/activity/${id}`, { headers: { Accept: "*/*", Authorization: `Bearer ${token}` } }, true))); }
     catch (e) { console.log(`Bestand van een activiteit niet gelezen: ${e.message}`); }
   }

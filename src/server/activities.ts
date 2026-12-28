@@ -11,7 +11,7 @@ import { sourceId, type Ctx } from "./context";
 export type IncomingActivity = {
   externalId: string; typeSlug: string; title: string | null; startedAt: Date; durationS: number; distanceM: number | null;
   avgHr: number | null; maxHr: number | null; calories: number | null; elevationM: number | null;
-  splits?: Split[] | null; vo2max?: number | null; hrZones?: HrZones | null; route?: [number, number][] | null; raw?: unknown;
+  splits?: Split[] | null; vo2max?: number | null; hrZones?: HrZones | null; gpsOff?: boolean | null; route?: [number, number][] | null; raw?: unknown;
 };
 
 /** Zoekt een bestaande activiteit die dezelfde sessie lijkt te zijn. */
@@ -57,13 +57,13 @@ export async function importActivities(tx: Tx, ctx: Ctx, kind: string, items: In
       typeId: type.id, title: i.title, startedAt: i.startedAt, timezone: ctx.tz, localDate: dayInZone(i.startedAt, ctx.tz), durationS: i.durationS, distanceM: i.distanceM,
       countsAsSport: countsAsSport(type, i, ctx),
     };
-    const metrics = { avgHr: i.avgHr, maxHr: i.maxHr, calories: i.calories, elevationM: i.elevationM, splits: i.splits ?? null, vo2max: i.vo2max ?? null, hrZones: i.hrZones ?? null, route: i.route ?? null, raw: i.raw ?? null };
+    const metrics = { avgHr: i.avgHr, maxHr: i.maxHr, calories: i.calories, elevationM: i.elevationM, splits: i.splits ?? null, vo2max: i.vo2max ?? null, hrZones: i.hrZones ?? null, gpsOff: i.gpsOff ?? null, route: i.route ?? null, raw: i.raw ?? null };
     const [existing] = await tx.select().from(s.activities).where(and(eq(s.activities.sourceId, source), eq(s.activities.externalId, i.externalId)));
     if (existing) {
       const same = existing.durationS === i.durationS && existing.distanceM === i.distanceM && existing.title === i.title && existing.startedAt.getTime() === i.startedAt.getTime();
       if (existing.editedAt || existing.deletedAt || same) {
         // Kilometers, zones en VO2 max kunnen later binnenkomen dan de activiteit zelf, en raken niet aan wat je zelf aanpaste.
-        const extra = Object.fromEntries((["splits", "vo2max", "hrZones"] as const).flatMap((k) => (metrics[k] ? [[k, metrics[k]]] : [])));
+        const extra = Object.fromEntries((["splits", "vo2max", "hrZones", "gpsOff"] as const).flatMap((k) => (metrics[k] ? [[k, metrics[k]]] : [])));
         if (!existing.deletedAt && Object.keys(extra).length) await tx.update(s.activityMetrics).set(extra).where(eq(s.activityMetrics.activityId, existing.id));
         out.unchanged++; continue;
       }

@@ -174,6 +174,8 @@ export const activityMetrics = pgTable("activity_metrics", {
   /** Schatting van het horloge, alleen bij hardlopen en wandelen. */
   vo2max: num("vo2max", 4, 1),
   hrZones: jsonb("hr_zones").$type<HrZones>(),
+  /** De gps was onbetrouwbaar. Afstand en tempo tellen dan niet mee in tips, records en doelen. */
+  gpsOff: boolean("gps_off"),
   /** Vereenvoudigde route als [lat, lon]-paren. */
   route: jsonb("route").$type<[number, number][]>(),
   /** Onbewerkte gegevens van de bron. */
