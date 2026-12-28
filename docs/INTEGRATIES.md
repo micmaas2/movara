@@ -4,7 +4,7 @@ Stand van december 2026. Bronnen staan onderaan.
 
 | Bron | Route | Status in Movara |
 | --- | --- | --- |
-| Garmin | Personal API, alleen lezen | Gebouwd. Getest met een nagebootste server, nog niet met een echt account |
+| Garmin | Personal API, alleen lezen | Werkt. Activiteiten nagekeken met een echt account op 28 december 2026, slaap nog niet |
 | COMMIT (EGYM) | eigen login, geen officiële koppeling | Alleen in de versie zonder server. Getest met nagebootste antwoorden, nog niet met een echt account |
 | GPX en TCX | bestand kiezen | Werkt |
 | Apple Health | app of Opdracht op de iPhone stuurt naar `/api/import` | Ontvangst werkt; de verzendende app stel je zelf in |
@@ -39,7 +39,7 @@ Sinds oktober 2026 kan iedereen een persoonlijke sleutel maken voor het eigen ac
 2. Zet hem in `GARMIN_PERSONAL_API_KEY`.
 3. Kies Instellingen, Integraties, Synchroniseren. Daarna haalt `/api/cron` elke nacht de laatste week op.
 
-De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten en slaap op. De adressen volgen Garmins officiële Python-client. Die beschrijft de veldnamen van de antwoorden niet, dus de vertaling in `src/lib/domain/garmin-parse.ts` is een onderbouwde aanname: ontbreekt een veld, dan blijft het leeg.
+De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten en slaap op. De adressen volgen Garmins officiële Python-client. De veldnamen van activiteiten in `src/lib/domain/garmin-parse.ts` kloppen met echte antwoorden. Voor slaap gaf het echte account geen gegevens terug, dus die vertaling blijft een onderbouwde aanname. `data-repo/garmin.mjs` haalt elke nacht een heel jaar op, zodat er niets mist als de app een tijd dicht was.
 
 ## Apple Health en Health Connect
 

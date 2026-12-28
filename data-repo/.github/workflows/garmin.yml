@@ -6,7 +6,7 @@ on:
     inputs:
       dagen:
         description: Aantal dagen terug
-        default: "30"
+        default: "365"
 permissions:
   contents: write
 concurrency: ophalen

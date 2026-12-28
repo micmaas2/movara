@@ -1,7 +1,7 @@
 // Haalt je eigen activiteiten en slaap op bij Garmin en zet ze klaar voor Movara. Draait 's nachts via GitHub Actions.
 import { mkdir, writeFile } from "node:fs/promises";
 
-const KEY = process.env.GARMIN_PERSONAL_API_KEY?.trim(), DAYS = Math.min(1825, Math.max(1, Number(process.env.DAGEN) || 30));
+const KEY = process.env.GARMIN_PERSONAL_API_KEY?.trim(), DAYS = Math.min(1825, Math.max(1, Number(process.env.DAGEN) || 365));
 const BASE = process.env.GARMIN_PERSONAL_API_BASE_URL || "https://personal.connectapi.garmin.com";
 if (!KEY) { console.log("Geen GARMIN_PERSONAL_API_KEY ingesteld, niets te doen."); process.exit(0); }
 
@@ -16,13 +16,14 @@ const list = (x) => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.
 const out = { at: new Date().toISOString(), activities: [], nights: [] };
 try {
   const token = (await request("/personalapitoken-service/personal-api/personal-api-key/token", { method: "POST", headers: { Accept: "*/*", Authorization: `ApiKey ${KEY}` } })).trim();
-  const get = async (path) => { const t = await request(path, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }); return list(t ? JSON.parse(t) : null); };
+  const get = async (path) => { const t = await request(path, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }); const d = t ? JSON.parse(t) : null; if (!list(d).length) console.log(`Leeg antwoord van ${path.split("?")[0]}: ${d && typeof d === "object" ? `velden ${Object.keys(d).join(", ") || "geen"}` : "niets"}`); return list(d); };
   for (let start = 0; start < 2000; start += 100) {
     const page = await get(`/activitylist-service/activities/search/activities?start=${start}&limit=100&startDate=${day(DAYS)}&endDate=${day(0)}`);
     out.activities.push(...page);
     if (page.length < 100) break;
   }
-  out.nights = await get(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${day(Math.min(DAYS, 27))}&endDate=${day(0)}`);
+  // Garmin geeft slaap per vier weken.
+  for (let end = 0; end < DAYS; end += 28) out.nights.push(...await get(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${day(Math.min(DAYS, end + 27))}&endDate=${day(end)}`));
 } catch (e) {
   out.error = /^Garmin /.test(e.message) ? e.message : "Garmin is niet bereikbaar. Morgen probeert de repo het opnieuw.";
 }
