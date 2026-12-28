@@ -1,4 +1,3 @@
-import { addDays, isoWeek, isoWeekday } from "./dates";
 import { round } from "./strength";
 import type { ActivityRow } from "./types";
 
@@ -9,10 +8,10 @@ export type Portion = { label: string; protein: number };
 export type Pick = { label: string; protein: number; times: number };
 /** `share` is het deel van je doel dat binnen is, `part` hoeveel gram nu past. */
 export type Need = FoodTip & { left: number; share: number; part: number | null; picks: Pick[]; /** Gram dat naar verwachting nog uit het avondeten komt. */ dinner: number };
-export type FoodPlan = { need: Need; moment: FoodTip; week: FoodTip };
+export type FoodPlan = { need: Need; moment: FoodTip | null };
 type Input = {
   today: string; /** Uur van de dag, 0 tot 24. */ hour: number; protein: number; goal: number; entries: number; portions: Portion[]; /** Gram uit het avondeten dat nog komt, zie `dinnerAhead`. */ dinner?: number;
-  days: { date: string; grams: number; goal: number }[]; activities: ActivityRow[];
+  activities: ActivityRow[];
 };
 
 export const DINNER = "Avondeten";
@@ -26,7 +25,6 @@ export const DINNERS = [
 export const dinnerAhead = (names: string[], hour: number) => (hour < 20 && !names.includes(DINNER) ? DINNERS[1].protein : 0);
 
 const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n.at(-1)}` : n[0]);
-const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
 const NAMES: [RegExp, string, string][] = [[/kwark/i, "een bak kwark", "twee bakken kwark"], [/yoghurt/i, "een bak yoghurt", "twee bakken yoghurt"], [/skyr/i, "een bak skyr", "twee bakken skyr"], [/scoop|whey|shake/i, "een scoop whey", "twee scoops whey"], [/^(gekookt )?ei(eren)?$/i, "een ei", "twee eieren"]];
 const named = (label: string, n: 1 | 2) => { const k = NAMES.find(([r]) => r.test(label)); return k ? k[n] : n === 1 ? label.toLowerCase() : `twee keer ${label.toLowerCase()}`; };
 
@@ -62,34 +60,11 @@ function need({ protein, goal, hour, entries, portions, dinner: ahead = 0 }: Inp
   return { ...now, key: "spread", title, text: `Verdeel het over de dag. Neem nu ongeveer ${part} gram${like}.${dinner ? ` Voor je avondeten is al ${ahead} gram gerekend.` : ""}` };
 }
 
-function moment({ activities, today, hour }: Input): FoodTip {
-  const acts = activities.filter((a) => a.date === today), minutes = (k: ActivityRow["category"][]) => acts.filter((a) => k.includes(a.category)).reduce((n, a) => n + a.durationS, 0) / 60;
-  if (acts.some((a) => a.category === "strength")) return { key: "after_strength", title: "Na je krachttraining", text: "Neem in de uren erna een gewone maaltijd met 20 tot 40 gram eiwit. Het hoeft niet meteen." };
-  if (minutes(["run", "ride", "walk", "swim"]) >= 60) return { key: "after_long", title: "Na je lange training", text: "Vul aan met brood, rijst of pasta en iets met eiwit. Drink ook wat extra." };
-  if (acts.length) return { key: "after_cardio", title: "Na het sporten", text: "Een gewone maaltijd is genoeg. Drink ook wat extra." };
-  if (hour >= 20) return { key: "evening", title: "Vanavond", text: "Heb je nog trek, dan is kwark of yoghurt een makkelijke manier om wat eiwit te pakken." };
-  return { key: "before", title: "Ga je nog sporten", text: "Neem ongeveer een uur ervoor iets lichts, zoals een banaan. Een grote maaltijd ligt snel zwaar op je maag, vooral bij hardlopen." };
+/** Alleen na lang sporten. Na kracht zegt `need` al hoeveel eiwit nog, en algemene weetjes horen hier niet. */
+function moment({ activities, today }: Input): FoodTip | null {
+  const long = activities.filter((a) => a.date === today && ["run", "ride", "walk", "swim"].includes(a.category)).reduce((n, a) => n + a.durationS, 0) >= 3600;
+  return long ? { key: "after_long", title: "Vul aan na je lange training", text: "Neem brood, rijst of pasta met iets eiwitrijks erbij. Drink ook wat extra." } : null;
 }
 
-/** Algemene tips, elke week een andere. Movara meet dit niet, dus de tekst doet ook niet alsof. Hoeveelheden: Voedingscentrum, Schijf van Vijf 2026. */
-const GENERAL: FoodTip[] = [
-  { key: "vegetables", title: "Zet groente ook bij je lunch", text: "De richtlijn is 250 gram per dag. Dat lukt makkelijker als het niet allemaal bij het avondeten hoeft." },
-  { key: "pulses", title: "Eet eens peulvruchten", text: "Linzen, bonen of kikkererwten geven eiwit en vezels tegelijk. De richtlijn is 250 gram per week." },
-  { key: "fish", title: "Zet één keer vis op het menu", text: "Eén portie per week is genoeg, het liefst vette vis zoals zalm, haring of makreel. Je pakt meteen flink wat eiwit mee." },
-  { key: "nuts", title: "Neem een handje noten", text: "Ongezouten, ongeveer 30 gram per dag. Lekker door je yoghurt of kwark." },
-  { key: "wholegrain", title: "Kies volkoren", text: "Volkorenbrood, havermout en volkorenpasta geven je langer energie en meer vezels." },
-  { key: "drink", title: "Drink door de dag heen", text: "Ongeveer 1,8 liter per dag, en iets meer als je sport. Water, thee en koffie tellen allemaal mee." },
-];
-/** Eén tip voor de week. Eerst wat opvalt in de laatste vier weken, en anders iets algemeens. Vandaag is nog niet af en telt niet mee. */
-function week({ days, activities, today }: Input): FoodTip {
-  const rows = days.filter((x) => x.date < today && x.date >= addDays(today, -28) && x.grams > 0 && x.goal > 0), share = (n: typeof rows) => mean(n.map((x) => x.grams / x.goal));
-  const compare = (low: typeof rows, high: typeof rows) => low.length >= 3 && high.length >= 3 && share(low) < 0.85 && share(high) - share(low) >= 0.15;
-  const trained = new Set(activities.map((a) => a.date)), weekend = rows.filter((x) => isoWeekday(x.date) > 5), work = rows.filter((x) => isoWeekday(x.date) <= 5), sport = rows.filter((x) => trained.has(x.date)), free = rows.filter((x) => !trained.has(x.date)), grams = (n: typeof rows) => Math.round(mean(n.map((x) => x.grams)));
-  if (compare(weekend, work)) return { key: "weekend", title: "Let in het weekend op je eiwit", text: `Doordeweeks haal je gemiddeld ${grams(work)} gram, in het weekend ${grams(weekend)}. Een eiwitrijk ontbijt op zaterdag en zondag scheelt al veel.` };
-  if (compare(free, sport)) return { key: "free_days", title: "Eiwit telt ook als je niet sport", text: `Op sportdagen haal je gemiddeld ${grams(sport)} gram, op andere dagen ${grams(free)}. Je spieren herstellen juist op die dagen.` };
-  if (rows.length >= 7 && share(rows) < 0.85) return { key: "fixed", title: "Kies een vast eiwitmoment", text: `Je zit gemiddeld op ${grams(rows)} gram per dag. Elke ochtend of avond hetzelfde nemen, zoals kwark, werkt vaak beter dan erop letten.` };
-  return GENERAL[isoWeek(today).week % GENERAL.length];
-}
-
-export const foodPlan = (d: Input): FoodPlan => ({ need: need(d), moment: moment(d), week: week(d) });
+export const foodPlan = (d: Input): FoodPlan => ({ need: need(d), moment: moment(d) });
 export const portion = (label: string, per100: number, grams: number): Portion => ({ label, protein: round((per100 * grams) / 100, 1) });

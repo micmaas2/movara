@@ -1,3 +1,4 @@
+import { DINNER } from "@/lib/domain/food-plan";
 import "server-only";
 import { eq, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -108,7 +109,7 @@ export async function fillDemo() {
         const eat = (slug: string, g: number) => { const f = foods.get(slug)!, x = (v: number | null) => (v === null ? null : round((v * g) / 100, 1)); entries.push({ profileId, localDate, foodId: f.id, name: f.name, grams: g, protein: x(f.protein)!, kcal: x(f.kcal), carbs: x(f.carbs), fat: x(f.fat), createdAt: new Date(zonedToUtc(localDate, "08:00", TZ).getTime() + entries.length % 9 * 60_000) }); };
         eat("havermout", 60); eat("halfvolle-melk", 200); eat("volkorenbrood", 140); eat(pick(["kaas-48", "achterham", "pindakaas"]), 40);
         // Vandaag is nog niet compleet: het avondeten volgt nog.
-        if (i > 0) { eat(pick(["kipfilet", "zalm", "rundergehakt-mager", "tofu"]), Math.round(between(120, 170) / 5) * 5); eat(pick(["witte-rijst-gekookt", "pasta-gekookt", "aardappelen-gekookt"]), 200); }
+        if (i > 0) { const protein = pick([30, 30, 45]); entries.push({ profileId, localDate, name: DINNER, protein, kcal: 450 + protein * 6, carbs: 65, fat: 20, createdAt: zonedToUtc(localDate, "18:30", TZ) }); }
         if (rand() < 0.72) eat("magere-kwark", 250);
         if (rand() < 0.5) eat("whey-eiwitpoeder", 30);
         if (rand() < 0.35) eat("ei", 110);

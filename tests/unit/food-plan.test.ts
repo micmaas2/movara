@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isoWeekday } from "@/lib/domain/dates";
 import { combine, dinnerAhead, foodPlan } from "@/lib/domain/food-plan";
+import { foodPatterns } from "@/lib/domain/food-patterns";
 import type { ActivityRow } from "@/lib/domain/types";
 
 const today = "2026-12-28", portions = [{ label: "Yoghurt", protein: 10 }, { label: "Kwark", protein: 21 }, { label: "Scoop whey", protein: 24 }, { label: "Ei", protein: 7 }];
 const act = (category: ActivityRow["category"], date = today, min = 40) => ({ category, date, durationS: min * 60 }) as ActivityRow;
 type In = Parameters<typeof foodPlan>[0];
-const plan = (o: Partial<In>) => foodPlan({ today, hour: 14, protein: 100, goal: 145, entries: 3, portions, days: [], activities: [], ...o });
+const plan = (o: Partial<In>) => foodPlan({ today, hour: 14, protein: 100, goal: 145, entries: 3, portions, activities: [], ...o });
 
 describe("voeding vandaag", () => {
   it("zegt hoeveel eiwit nog en waarmee", () => {
@@ -24,13 +25,28 @@ describe("voeding vandaag", () => {
     // Van de 105 gram komt er 30 uit het avondeten, de rest gaat over twee momenten.
     expect(plan({ dinner: 30, protein: 40 }).need).toMatchObject({ part: 40, text: expect.stringContaining("al 30 gram gerekend") });
   });
-  it("past bij wat je vandaag deed", () => {
-    expect(plan({ activities: [act("strength")] }).moment.key).toBe("after_strength"); expect(plan({ activities: [act("run", today, 70)] }).moment.key).toBe("after_long"); expect(plan({ activities: [act("run")] }).moment.key).toBe("after_cardio");
-    expect(plan({ activities: [act("run", "2026-12-27")] }).moment.text).toContain("banaan"); expect(plan({ hour: 21 }).moment.key).toBe("evening");
+  it("zegt alleen na lang sporten iets over aanvullen", () => {
+    expect(plan({ activities: [act("run", today, 70)] }).moment?.key).toBe("after_long"); for (const a of [[act("strength")], [act("run")], [act("run", "2026-12-27", 70)], []]) expect(plan({ activities: a }).moment).toBeNull();
   });
-  it("geeft één tip voor de week, uit je eigen cijfers als die er zijn", () => {
-    const days = (f: (d: string) => number, n = 21) => Array.from({ length: n }, (_, i) => addDays(today, -i - 1)).map((date) => ({ date, grams: f(date), goal: 145 }));
-    expect(plan({ days: days((d) => (isoWeekday(d) > 5 ? 90 : 140)) }).week).toMatchObject({ key: "weekend", text: expect.stringContaining("gemiddeld 140 gram, in het weekend 90") });
-    expect(plan({ days: days(() => 95) }).week.key).toBe("fixed"); const a = plan({ days: days(() => 145) }).week, b = plan({ today: "2027-01-06" }).week; expect(a.key).not.toBe(b.key); expect(`${a.text}${b.text}`).not.toContain("Je at");
+});
+
+describe("patronen in het eten", () => {
+  const foods = portions.map((p) => ({ ...p, foodId: p.label })), ago = (n: number) => addDays(today, -n);
+  /** Een ingevulde dag: avondeten, wat erbij hoort en zo nodig kwark. */
+  const day = (date: string, grams: number, kwark = false) => ({ date, goal: 145, items: [{ name: "Avondeten", foodId: null, protein: 30 }, { name: "Rest", foodId: null, protein: grams - 30 - (kwark ? 21 : 0) }, ...(kwark ? [{ name: "Kwark", foodId: "Kwark", protein: 21 }] : [])] });
+  const find = (f: (d: string, n: number) => ReturnType<typeof day>, n = 28, sport: string[] = []) => foodPatterns({ today, portions: foods, sport: new Set(sport), days: Array.from({ length: n }, (_, i) => f(ago(i + 1), i + 1)) });
+  it("zwijgt zolang er niets te doen valt of te weinig bekend is", () => {
+    expect(find((d) => day(d, 140))).toEqual([]); expect(find((d) => day(d, 90), 6)).toEqual([]);
+    // Zonder avondeten is een dag niet af, dus geen tekort.
+    expect(find((d) => ({ ...day(d, 90), items: [{ name: "Yoghurt", foodId: "Yoghurt", protein: 19 }, { name: "Kwark", foodId: "Kwark", protein: 36 }] }))).toEqual([]);
+  });
+  it("vindt weekend, rustdagen, een vast tekort en het product dat het verschil maakt", () => {
+    expect(find((d) => day(d, isoWeekday(d) > 5 ? 100 : 140))).toMatchObject([{ key: "weekend", goal: 145, step: "Neem op zaterdag en zondag een bak kwark en een scoop whey extra.", bars: [{ label: "Doordeweeks", grams: 140 }, { label: "Weekend", grams: 100 }] }]);
+    const sport = Array.from({ length: 14 }, (_, i) => ago(i * 2 + 1)); expect(find((d) => day(d, sport.includes(d) ? 140 : 100), 28, sport).map((p) => p.key)).toEqual(["free"]);
+    expect(find((d) => day(d, 95))).toMatchObject([{ key: "fixed", bars: [{ grams: 95 }] }]); expect(find((d, n) => day(d, n % 3 ? 142 : 110, n % 3 > 0))).toMatchObject([{ key: "product", title: "Neem elke dag kwark" }]);
+  });
+  it("ziet dat het zakt, en welk product je bent gaan overslaan", () => {
+    expect(find((d, n) => day(d, n <= 14 ? 105 : 140, n > 14), 42)[0]).toMatchObject({ key: "falling", title: "Neem weer vaker kwark", step: "Eerst 7 keer per week, nu niet meer.", bars: [{ grams: 140 }, { grams: 105 }] });
+    expect(find((d, n) => day(d, n <= 14 ? 105 : 140), 42)[0]).toMatchObject({ title: "Je eiwit zakt" });
   });
 });
