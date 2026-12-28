@@ -44,7 +44,7 @@ export function StrengthPart({ data, trends }: { data: Attention; trends: Streng
 }
 
 /** Je conditie als één lijn. Zonder VO2 max van een horloge staat hier niets. */
-const Fitness = ({ line }: { line: FitnessPoint[] }) => line.length > 0 && <ChartCard className="mb-4" title="Je conditie" sub="VO2 max, geschat door je horloge. Hoger is fitter" value={dec(line.at(-1)!.value)} table={{ head: ["Datum", "VO2 max"], rows: [...line].reverse().map((p) => [dateShort(p.date), dec(p.value)]) }}><Trend data={line} unit="count" valueLabel="VO2 max" height={180} /></ChartCard>;
+const Fitness = ({ line }: { line: FitnessPoint[] }) => line.length > 0 && <div id="conditie" className="scroll-mt-4"><ChartCard className="mb-4" title="Je conditie" sub="VO2 max, geschat door je horloge. Hoger is fitter" value={dec(line.at(-1)!.value)} table={{ head: ["Datum", "VO2 max"], rows: [...line].reverse().map((p) => [dateShort(p.date), dec(p.value)]) }}><Trend data={line} unit="count" valueLabel="VO2 max" height={180} /></ChartCard></div>;
 
 /** Cardio op Analyse: eerst je conditie en wat je deed, dan welke spieren daarbij werkten. */
 export function CardioPart({ data, sources, minutes, line }: { line: FitnessPoint[]; data: Attention; sources: CardioSource[]; minutes: { now: number; before: number } }) {

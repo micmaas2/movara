@@ -24,7 +24,7 @@ const offline: Plugin = {
   configResolved(c) { out = c.build.outDir; },
   closeBundle() {
     const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== "sw.js").map((f) => `./${path.relative(out, path.join(f.parentPath, f.name)).replaceAll("\\", "/")}`);
-    writeFileSync(`${out}/sw.js`, readFileSync(`${out}/sw.js`, "utf8").replace("__BUILD__", build).replace("__FILES__", JSON.stringify(files)));
+    writeFileSync(`${out}/sw.js`, readFileSync(`${out}/sw.js`, "utf8").replaceAll("__BUILD__", build).replace("__FILES__", JSON.stringify(files)));
   },
 };
 /** De demo staat in een kader met eigen beveiligingsregels. Opslag kan daar ontbreken; dan volstaat het geheugen. */

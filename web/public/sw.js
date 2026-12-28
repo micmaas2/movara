@@ -11,9 +11,20 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith("movara-") && k !== CACHE) await caches.delete(k);
+  const old = (await caches.keys()).filter((k) => k.startsWith("movara-") && k !== CACHE);
+  for (const k of old) await caches.delete(k);
   await self.clients.claim();
+  // Android houdt de app dagen open. Zonder herladen blijft daar de vorige versie draaien. Niet op wachten: het laden wacht zelf op activate.
+  if (old.length) for (const c of await self.clients.matchAll({ type: "window" })) void renew(c);
 })()));
+/** De app herlaadt zelf op een rustig moment. Een versie die dat nog niet kent geeft geen antwoord en wordt hier herladen. Het adres moet anders zijn: alleen een ander deel na # laadt niets opnieuw. */
+async function renew(client) {
+  const answered = await new Promise((ok) => {
+    const ch = new MessageChannel(); ch.port1.onmessage = () => ok(true);
+    client.postMessage({ update: true }, [ch.port2]); setTimeout(() => ok(false), 1500);
+  });
+  for (let i = 0; !answered && i < 3; i++) { try { await client.navigate(`./?v=__BUILD__`); return; } catch { await new Promise((ok) => setTimeout(ok, 1000)); } }
+}
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url), scope = new URL(self.registration.scope);
   if (e.request.method !== "GET" || url.origin !== location.origin || !url.pathname.startsWith(scope.pathname)) return;

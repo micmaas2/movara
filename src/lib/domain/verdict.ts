@@ -1,6 +1,6 @@
 import { weeklySlope, movingAverage, weightVerdict } from "./body";
 import { addDays } from "./dates";
-import { fitnessChange, VO2_STEP } from "./fitness";
+import { fitnessChange, fitnessLine, VO2_STEP } from "./fitness";
 import { untested, type CoachData } from "./insights";
 import { progress } from "./strength";
 import { SAME, strengthTrends } from "./strength-tests";
@@ -42,8 +42,8 @@ function cardio(d: CoachData): VerdictRow {
     const dir = direction(mean(now) / mean(before) - 1);
     return { ...row, text: dir === "up" ? "Sneller bij dezelfde hartslag" : dir === "down" ? "Langzamer bij dezelfde hartslag" : "Even snel bij dezelfde hartslag", direction: dir };
   }
-  const m = Math.round(cardioMinutes(d.activities, d.today).now);
-  return { ...row, text: m ? `${m} min per week` : "Geen in vier weken", direction: null };
+  const m = Math.round(cardioMinutes(d.activities, d.today).now), last = fitnessLine(d.activities, d.today).at(-1), week = m ? `${m} min per week` : "geen in vier weken";
+  return { ...row, text: last ? `VO2 max ${nl(last.value)}, ${week}` : week[0].toUpperCase() + week.slice(1), direction: null };
 }
 
 function weight(d: CoachData): VerdictRow {

@@ -16,7 +16,17 @@ if ("serviceWorker" in navigator && import.meta.env.PROD && !import.meta.env.VIT
 });
 
 // Een tik op een melding terwijl de app al open staat.
-if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const to = (e.data as { open?: string } | null)?.open; if (to?.startsWith("#/")) navigate(to.slice(1)); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
+  const m = e.data as { open?: string; update?: boolean } | null;
+  if (m?.open?.startsWith("#/")) navigate(m.open.slice(1));
+  if (m?.update) { e.ports[0]?.postMessage("ok"); renew(); }
+});
+/** Er is een nieuwe versie. Herlaadt meteen, of zodra je klaar bent met invullen. */
+function renew() {
+  const busy = () => document.visibilityState === "visible" && (!!document.querySelector("[role=dialog]") || !!document.activeElement?.matches("input, textarea, select"));
+  if (!busy()) { location.reload(); return; }
+  setTimeout(renew, 2000);
+}
 
 const root = createRoot(document.getElementById("root")!);
 const Message = ({ title, text, action, run }: { title: string; text: string; action: string; run: () => void }) => <div className="mx-auto max-w-md px-6 py-24 text-center"><h1 className="display text-2xl">{title}</h1><p className="mt-2 text-fg-2">{text}</p><Button variant="primary" className="mt-5" onClick={run}>{action}</Button></div>;
