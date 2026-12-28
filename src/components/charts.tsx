@@ -5,7 +5,8 @@ import { useState, type ReactNode } from "react";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/cn";
 import { clock, dateShort, dec, duration } from "@/lib/format";
-import { mixVar } from "./icons";
+import { PLACES, type WeekMix } from "@/lib/domain/activity-stats";
+import { PLACE_COLOR, PLACE_LABEL } from "./icons";
 import { Card } from "./ui";
 
 /* Alleen gegevens, geen functies: grafieken krijgen hun eenheid als naam mee. */
@@ -47,8 +48,6 @@ export function ChartCard({ title, sub, table, children, className, value }: { t
   );
 }
 export const NoData = ({ children = "Nog geen gegevens in deze periode." }: { children?: ReactNode }) => <div className="grid h-40 place-items-center rounded-xl bg-raised/60 px-6 text-center text-sm text-fg-2">{children}</div>;
-const MIX = [{ key: "cardio", label: "Cardio" }, { key: "strength", label: "Kracht" }] as const;
-const MixLegend = () => <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-2">{MIX.map((x) => <li key={x.label} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: mixVar(x.key) }} />{x.label}</li>)}</ul>;
 
 const Tip = ({ title, rows, hint }: { title: string; rows: { label: string; value: string; color?: string }[]; hint?: string }) => (
   <div className="rounded-[10px] border bg-card px-3 py-2 text-sm shadow-[0_4px_16px_rgb(0_0_0/0.12)]">
@@ -58,22 +57,22 @@ const Tip = ({ title, rows, hint }: { title: string; rows: { label: string; valu
   </div>
 );
 
-/** Sportmomenten per week, gestapeld naar cardio en kracht. */
-export function MixBars({ data, height = 190 }: { data: { label: string; long: string; cardio: number; strength: number; total: number }[]; height?: number }) {
+/** Sportmomenten per week, gestapeld naar waar je was. */
+export function MixBars({ data, height = 190 }: { data: ({ label: string; long: string } & WeekMix)[]; height?: number }) {
   if (!data.some((d) => d.total > 0)) return <NoData />;
-  const yt = ticks(0, Math.max(...data.map((d) => d.total)), "count");
+  const yt = ticks(0, Math.max(...data.map((d) => d.total)), "count"), used = PLACES.filter((p) => data.some((d) => d[p] > 0));
   return (
     <>
       <div style={{ height }} role="img" aria-label={`Staafdiagram met ${data.length} maanden. Gebruik de tabelweergave voor alle waarden.`}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 340, height }}>
           <BarChart data={data} margin={{ top: 4, right: 0, left: -18, bottom: 0 }} barCategoryGap="22%">
             <CartesianGrid vertical={false} stroke="var(--grid)" /><XAxis dataKey="label" {...axis} interval={0} /><YAxis {...axis} width={48} ticks={yt} domain={[0, yt.at(-1)!]} tickFormatter={(v) => tick(v, "count")} />
-            <Tooltip cursor={{ fill: "var(--raised)" }} isAnimationActive={false} content={({ active, payload }) => { const p = payload?.[0]?.payload as (typeof data)[number] | undefined; return active && p?.total ? <Tip title={p.long} rows={[...MIX.map((m) => ({ label: m.label, value: fmt(p[m.key], "count"), color: mixVar(m.key) })), { label: "Totaal", value: fmt(p.total, "count") }]} hint="gemiddeld per week" /> : null; }} />
-            {MIX.map((m) => <Bar key={m.key} dataKey={m.key} stackId="a" fill={mixVar(m.key)} maxBarSize={28} stroke="var(--card)" strokeWidth={2} radius={3} isAnimationActive={false} />)}
+            <Tooltip cursor={{ fill: "var(--raised)" }} isAnimationActive={false} content={({ active, payload }) => { const p = payload?.[0]?.payload as (typeof data)[number] | undefined; return active && p?.total ? <Tip title={p.long} rows={[...used.filter((k) => p[k] > 0).map((k) => ({ label: PLACE_LABEL[k], value: fmt(p[k], "count"), color: PLACE_COLOR[k] })), { label: "Totaal", value: fmt(p.total, "count") }]} hint="gemiddeld per week" /> : null; }} />
+            {used.map((k) => <Bar key={k} dataKey={k} stackId="a" fill={PLACE_COLOR[k]} maxBarSize={28} stroke="var(--card)" strokeWidth={2} radius={3} isAnimationActive={false} />)}
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <MixLegend />
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-2">{used.map((k) => <li key={k} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: PLACE_COLOR[k] }} />{PLACE_LABEL[k]}</li>)}</ul>
     </>
   );
 }

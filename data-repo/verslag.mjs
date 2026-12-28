@@ -155,6 +155,9 @@ function zonedToUtc(date, time2, timeZone) {
   return new Date(guess);
 }
 
+// src/lib/domain/week-goal.ts
+var CARDIO_MIN_S = 15 * 60;
+
 // src/lib/domain/types.ts
 var CATEGORY_LABEL = {
   strength: "Kracht",
@@ -166,7 +169,10 @@ var CATEGORY_LABEL = {
 };
 
 // src/lib/domain/activity-stats.ts
+var PLACES = ["gym", "gymCardio", "run", "other"];
 var GAP = 30 * 6e4;
+var GYM_GAP = 2 * 36e5;
+var HEAT_KINDS = [...PLACES, "commute"];
 var COMMUTE = stableId("sport:woon-werk-elektrisch");
 function isDuplicate(a, b) {
   if (a.category !== b.category) return false;
@@ -675,9 +681,6 @@ function tipsFor(d, kind) {
   return rules.map(plain).sort((a, b) => Number(b.key.startsWith(kind)) - Number(a.key.startsWith(kind)));
 }
 var plain = ({ key, title, why, step, href, machines }) => ({ key, title, why, step, href, ...machines?.length ? { machines } : {} });
-
-// src/lib/domain/week-goal.ts
-var CARDIO_MIN_S = 15 * 60;
 
 // src/lib/domain/report.ts
 var name = (n2) => n2.replace(/ \(machine\)$/, "");

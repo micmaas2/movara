@@ -1,5 +1,6 @@
 import { stableId } from "../uuid";
 import { addDays, addMonths, diffDays, monthStart, weekStart } from "./dates";
+import { CARDIO_MIN_S } from "./week-goal";
 import { CATEGORIES, type ActivityRow, type Category, type PaceUnit } from "./types";
 
 const between = (rows: ActivityRow[], a: string, b: string) => rows.filter((r) => r.date >= a && r.date <= b);
@@ -33,26 +34,34 @@ export function averagePerWeek(rows: ActivityRow[], from: string, today: string)
   return rows.filter((r) => r.date >= start && r.date <= today).length / weeks;
 }
 
-const GAP = 30 * 60_000;
+/** Waar je was. Een bezoek aan de sportschool met minstens een kwartier cardio krijgt een eigen soort. */
+export const PLACES = ["gym", "gymCardio", "run", "other"] as const;
+export type Place = (typeof PLACES)[number];
+/** Kracht, en alles wat uit COMMIT komt, dus ook alleen fietsen op een apparaat. */
+const inGym = (r: ActivityRow) => r.category === "strength" || r.source === "commit";
+export type Moment = ActivityRow & { place: Place };
+
+const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
 /**
  * Eén keer sporten kan uit meer activiteiten bestaan, zoals infietsen en daarna krachttraining. Wat binnen een half uur op
- * elkaar volgt is samen één sportmoment, en dat heet kracht als er kracht bij zat. Sets die je zelf toevoegde horen bij de
- * krachttraining van die dag, ook als je ze later invult.
+ * elkaar volgt is samen één sportmoment, in de sportschool binnen twee uur, en dat heet kracht als er kracht bij zat. Sets
+ * die je zelf toevoegde horen bij de krachttraining van die dag, ook als je ze later invult.
  */
-export function moments(rows: ActivityRow[]): ActivityRow[] {
-  const out: ActivityRow[] = [];
-  let end = -Infinity;
+export function moments(rows: ActivityRow[]): Moment[] {
+  const out: { row: ActivityRow; end: number; gym: boolean; run: boolean; cardioS: number }[] = [];
   const gym = new Set(rows.filter((r) => r.category === "strength" && r.source !== "workout").map((r) => r.date));
   for (const r of rows.filter((x) => x.source !== "workout" || x.category !== "strength" || !gym.has(x.date)).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
-    const start = Date.parse(r.startedAt), stop = start + r.durationS * 1000, last = out.at(-1);
-    if (last && last.date === r.date && start - end <= GAP) { if (r.category === "strength" && last.category !== "strength") out[out.length - 1] = { ...last, category: "strength" }; end = Math.max(end, stop); }
-    else { out.push(r); end = stop; }
+    const start = Date.parse(r.startedAt), end = start + r.durationS * 1000, last = out.at(-1), here = inGym(r), strength = r.category === "strength", cardioS = strength ? 0 : r.durationS, run = r.category === "run";
+    if (last && last.row.date === r.date && start - last.end <= (here && last.gym ? GYM_GAP : GAP)) {
+      if (strength) last.row = { ...last.row, category: "strength" };
+      last.end = Math.max(last.end, end); last.gym ||= here; last.run ||= run; last.cardioS += cardioS;
+    } else out.push({ row: r, end, gym: here, run, cardioS });
   }
-  return out;
+  return out.map((m) => ({ ...m.row, place: m.gym ? (m.cardioS >= CARDIO_MIN_S ? "gymCardio" : "gym") : m.run ? "run" : "other" }));
 }
 
-/** Sportmomenten per week in één maand: totaal, en verdeeld over kracht en al het andere (cardio). Niet afgerond. */
-export type WeekMix = { total: number; cardio: number; strength: number };
+/** Sportmomenten per week in één maand: totaal, en verdeeld over waar je was. Niet afgerond. */
+export type WeekMix = { total: number } & Record<Place, number>;
 /**
  * Gemiddeld per week voor de laatste `n` maanden, oudste eerst. De lopende maand telt tot en met vandaag, de eerste maand
  * vanaf de eerste activiteit. `value` is null voor maanden waarin nog niets werd bijgehouden.
@@ -62,18 +71,18 @@ export function monthTrend(all: ActivityRow[], today: string, n: number): { mont
   return Array.from({ length: n }, (_, i) => {
     const month = addMonths(monthStart(today), i + 1 - n), last = addDays(addMonths(month, 1), -1), end = last < today ? last : today;
     if (!rows.length || end < first) return { month, value: null };
-    const total = averagePerWeek(rows, month, end), inside = between(rows, month, end), share = inside.length ? inside.filter((r) => r.category === "strength").length / inside.length : 0;
-    return { month, value: { total, strength: total * share, cardio: total * (1 - share) } };
+    const total = averagePerWeek(rows, month, end), inside = rows.filter((r) => r.date >= month && r.date <= end), of = (p: Place) => (inside.length ? (total * inside.filter((r) => r.place === p).length) / inside.length : 0);
+    return { month, value: { total, gym: of("gym"), gymCardio: of("gymCardio"), run: of("run"), other: of("other") } };
   });
 }
 
-/** De drie soorten in de heatmap. Fietsen naar werk staat los van cardio en telt niet als sportmoment. */
-export type HeatKind = "cardio" | "strength" | "commute";
+/** De soorten in de heatmap, gelijk aan die in de trend. Fietsen naar werk staat daar los van en telt niet als sportmoment. */
+export const HEAT_KINDS = [...PLACES, "commute"] as const;
+export type HeatKind = (typeof HEAT_KINDS)[number];
 export const HEAT_WEEKS = 26;
 const COMMUTE = stableId("sport:woon-werk-elektrisch");
-/** Null voor andere dagelijkse beweging, zoals een kort ommetje. Die krijgt geen kleur. */
-export const heatKind = (r: ActivityRow & { countsAsSport: boolean }): HeatKind | null => (r.typeId === COMMUTE ? "commute" : !r.countsAsSport ? null : r.category === "strength" ? "strength" : "cardio");
 
+/** `count` telt alles, ook dagelijkse beweging zoals een kort ommetje. Die krijgt geen soort en dus geen kleur. */
 export type HeatDay = { date: string; count: number; kinds: HeatKind[] };
 /**
  * Een vakje per dag over een half jaar, per week van maandag tot en met zondag. De laatste kolom is deze week; ligt `day`
@@ -82,12 +91,12 @@ export type HeatDay = { date: string; count: number; kinds: HeatKind[] };
 export function heatmap(rows: (ActivityRow & { countsAsSport: boolean })[], today: string, day: string): { from: string; to: string; weeks: HeatDay[][]; months: { month: string; at: number }[]; perMonth: ({ month: string } & Record<HeatKind, number>)[] } {
   const span = HEAT_WEEKS * 7, latest = addDays(weekStart(today), 7 - span), back = day < latest ? Math.ceil(diffDays(latest, day) / span) : 0, from = addDays(latest, -back * span), last = addDays(from, span - 1), to = last < today ? last : today;
   const byDay = new Map<string, HeatDay>(), perMonth = new Map<string, { month: string } & Record<HeatKind, number>>();
-  for (const r of between(rows, from, to) as typeof rows) {
-    const d = byDay.get(r.date) ?? { date: r.date, count: 0, kinds: [] }, k = heatKind(r), month = monthStart(r.date);
-    d.count++; byDay.set(r.date, d);
-    if (!k) continue;
+  const inside = between(rows, from, to) as typeof rows, work = inside.filter((r) => r.typeId === COMMUTE);
+  for (const r of inside) { const d = byDay.get(r.date) ?? { date: r.date, count: 0, kinds: [] }; d.count++; byDay.set(r.date, d); }
+  for (const [date, k] of [...moments(inside.filter((r) => r.countsAsSport && r.typeId !== COMMUTE)).map((m) => [m.date, m.place] as const), ...work.map((r) => [r.date, "commute"] as const)]) {
+    const d = byDay.get(date)!, month = monthStart(date), m = perMonth.get(month) ?? { month, gym: 0, gymCardio: 0, run: 0, other: 0, commute: 0 };
     if (!d.kinds.includes(k)) d.kinds.push(k);
-    const m = perMonth.get(month) ?? { month, cardio: 0, strength: 0, commute: 0 }; m[k]++; perMonth.set(month, m);
+    m[k]++; perMonth.set(month, m);
   }
   const weeks = Array.from({ length: HEAT_WEEKS }, (_, w) => Array.from({ length: 7 }, (_, d) => { const date = addDays(from, w * 7 + d); return byDay.get(date) ?? { date, count: 0, kinds: [] }; }));
   // Een maand staat boven de eerste week die in die maand begint. De eerste kolom alleen als er ruimte is voor de naam.

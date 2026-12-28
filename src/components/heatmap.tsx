@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
-import type { HeatDay, HeatKind } from "@/lib/domain/activity-stats";
+import { HEAT_KINDS, type HeatDay, type HeatKind, type Place } from "@/lib/domain/activity-stats";
 import { dateLong, monthShort } from "@/lib/format";
-import { mixVar } from "./icons";
+import { PLACE_COLOR, PLACE_LABEL } from "./icons";
 
-const LABEL: Record<HeatKind, string> = { cardio: "Cardio", strength: "Kracht", commute: "Elektrisch naar werk" };
+const LABEL: Record<HeatKind, string> = { ...PLACE_LABEL, commute: "Elektrisch naar werk" };
 const COMMUTE = "var(--c-walk)";
 const fill = (kinds: HeatKind[]) => {
-  const k = kinds.filter((x) => x !== "commute");
-  return k.length > 1 ? `linear-gradient(135deg, ${mixVar("cardio")} 50%, ${mixVar("strength")} 50%)` : k.length ? mixVar(k[0] as "cardio" | "strength") : "var(--track)";
+  const k = kinds.filter((x): x is Place => x !== "commute");
+  return k.length > 1 ? `linear-gradient(135deg, ${PLACE_COLOR[k[0]]} 50%, ${PLACE_COLOR[k[1]]} 50%)` : k.length ? PLACE_COLOR[k[0]] : "var(--track)";
 };
 /** Fietsen naar werk is een rondje in plaats van een vlak, zodat het ook zonder kleur te onderscheiden is. */
 const Cell = ({ kinds, className }: { kinds: HeatKind[]; className?: string }) => (
@@ -19,6 +19,7 @@ const Cell = ({ kinds, className }: { kinds: HeatKind[]; className?: string }) =
 
 /** Een vakje per dag, een kolom per week. Tik op een dag om te zien wat je deed. */
 export function Heatmap({ weeks, months, day, today }: { weeks: HeatDay[][]; months: { month: string; at: number }[]; day: string; today: string }) {
+  const used = HEAT_KINDS.filter((k) => weeks.some((w) => w.some((d) => d.kinds.includes(k))));
   const cols = { gridTemplateColumns: `1rem repeat(${weeks.length}, minmax(0, 1fr))` };
   return (
     <div>
@@ -30,7 +31,7 @@ export function Heatmap({ weeks, months, day, today }: { weeks: HeatDay[][]; mon
             <Cell kinds={d.kinds} className={cn("size-full", d.date === day && "outline-2 outline-fg")} />
           </Link>))}
       </div>
-      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-2">{(["cardio", "strength", "commute"] as const).map((k) => <li key={k} className="inline-flex items-center gap-1.5"><Cell kinds={[k]} className="size-3" />{LABEL[k]}</li>)}</ul>
+      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-2">{used.map((k) => <li key={k} className="inline-flex items-center gap-1.5"><Cell kinds={[k]} className="size-3" />{LABEL[k]}</li>)}</ul>
     </div>
   );
 }

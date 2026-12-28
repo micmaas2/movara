@@ -1,4 +1,5 @@
 import { Activity, Backpack, Bike, Dumbbell, Flower2, Footprints, House, Mountain, Users, Volleyball, Waves, type LucideIcon } from "lucide-react";
+import type { Place } from "@/lib/domain/activity-stats";
 import type { Category } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
 
@@ -36,8 +37,9 @@ function Racket({ className, strokeWidth = 1.75 }: { className?: string; strokeW
 const ICONS: Record<string, LucideIcon | typeof Runner> = {
   strength: Dumbbell, home: House, run: Runner, mountain: Mountain, walk: Footprints, hike: Backpack, bike: Bike, swim: Waves, ball: Volleyball, racket: Racket, yoga: Flower2, group: Users, activity: Activity,
 };
-/** Cardio en kracht als twee kleuren, gelijk in kalender en grafiek. */
-export const mixVar = (k: "cardio" | "strength") => (k === "strength" ? "var(--c-strength)" : "var(--c-run)");
+/** Waar je sportte, gelijk in kalender en grafiek. Sportschool met cardio is een tweede tint van dezelfde kleur. */
+export const PLACE_COLOR: Record<Place, string> = { gym: "var(--c-strength)", gymCardio: "color-mix(in oklab, var(--c-strength) 58%, var(--fg))", run: "var(--c-run)", other: "var(--c-ride)" };
+export const PLACE_LABEL: Record<Place, string> = { gym: "Sportschool", gymCardio: "Sportschool met cardio", run: "Hardlopen", other: "Overig" };
 export const catVar = (c: Category) => `var(--c-${c})`;
 
 export function SportIcon({ icon, category, className }: { icon: string; category: Category; className?: string }) {
