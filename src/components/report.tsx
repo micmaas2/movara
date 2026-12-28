@@ -1,5 +1,6 @@
 "use client";
-import { ArrowDown, ArrowUp, ChevronRight, CircleCheck, Equal, HeartPulse, Repeat2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, ChevronRight, CircleCheck, Dumbbell, Equal, HeartPulse, Medal, Repeat2, Route, Undo2, type LucideIcon } from "lucide-react";
+import type { Fact } from "@/lib/domain/fact";
 import type { CardioView, Effort, LiftRow, NextStep, StrengthView, Trend } from "@/lib/domain/report-view";
 import type { SportTip } from "@/lib/domain/sport-tip";
 import { cn } from "@/lib/cn";
@@ -27,6 +28,13 @@ export function Ring({ parts, label, children }: { parts: { size: number; color:
   );
 }
 const Key = ({ color, children }: { color: string; children: React.ReactNode }) => <li className="flex items-center gap-2"><span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />{children}</li>;
+
+const FACT: Record<Fact["key"], LucideIcon> = { count: Medal, strength: Dumbbell, run: Route, back: Undo2, weekday: CalendarDays };
+/** Eén regel boven het verslag, alleen als er iets bijzonders was. */
+export function FactLine({ fact }: { fact: Fact }) {
+  const Icon = FACT[fact.key];
+  return <p data-testid="feitje" className="flex items-center gap-2.5 rounded-2xl border bg-card px-4 py-2.5 font-medium"><Icon aria-hidden className="size-[18px] shrink-0 text-accent-text" strokeWidth={2} />{fact.text}</p>;
+}
 
 /** Een gelukte tip als klein vinkje. De tekst staat achter een tik. */
 function Won({ tips }: { tips: SportTip[] }) {

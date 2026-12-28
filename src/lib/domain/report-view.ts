@@ -1,5 +1,6 @@
 import { clock, dec, km } from "@/lib/format";
 import { diffDays } from "./dates";
+import { specialFact, type Fact } from "./fact";
 import { trusted } from "./fitness";
 import type { CoachData } from "./insights";
 import { cleanName } from "./loose-sets";
@@ -18,7 +19,7 @@ export type Effort = { key: "easy" | "firm" | "hard"; label: string; seconds: nu
 export type CardioView = { id: string; verdict: string; category: ActivityRow["category"]; icon: string; seconds: number; effort: Effort[]; stats: { label: string; value: string; delta?: string; better?: boolean }[]; splits: { km: number; pace: number }[]; gpsOff: boolean };
 /** Eén blokje voor de volgende keer. De uitleg staat achter een tik. */
 export type NextStep = { key: string; title: string; value: string | null; was: string | null; move: Move | "cardio"; slug: string | null; why: string; step: string | null };
-export type ReportView = { report: Report; strength: StrengthView | null; cardio: CardioView[]; next: NextStep[]; /** Je was net nog bezig, dus er kan nog iets bij komen. */ busy: boolean };
+export type ReportView = { report: Report; strength: StrengthView | null; cardio: CardioView[]; next: NextStep[]; /** Alleen als er echt iets bijzonders was, dus meestal null. */ fact: Fact | null; /** Je was net nog bezig, dus er kan nog iets bij komen. */ busy: boolean };
 
 /** Kleiner verschil dan dit is gelijk. */
 const SAME = 0.02;
@@ -72,5 +73,5 @@ export function reportView(all: CoachData, date: string, now = Date.now()): Repo
   const tip = moved && report.next.find((t) => /^(run|ride)_/.test(t.key));
   if (tip) next.push({ key: tip.key, title: tip.title, value: null, was: null, move: "cardio", slug: null, why: tip.why, step: tip.step });
   const end = Math.max(0, ...d.activities.filter((a) => a.date === date).map((a) => Date.parse(a.startedAt) + a.durationS * 1000));
-  return { report, busy: now - end < REST_MS, strength: s, cardio: moved ? d.activities.filter((a) => a.date === date && a.category !== "strength").sort((a, b) => b.durationS - a.durationS).map((a) => cardio(a, d)) : [], next };
+  return { report, fact: specialFact(all, date), busy: now - end < REST_MS, strength: s, cardio: moved ? d.activities.filter((a) => a.date === date && a.category !== "strength").sort((a, b) => b.durationS - a.durationS).map((a) => cardio(a, d)) : [], next };
 }
