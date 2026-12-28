@@ -8,6 +8,8 @@ export const vorige = (naam) => readFile(`inbox/${naam}.json`, "utf8").then(JSON
  * niet opnieuw in te lezen. Gaat het ophalen mis, dan blijven de gegevens van de vorige keer staan met de fout erbij.
  */
 export async function bewaar(naam, out) {
+  // Een geslaagde beurt telt ook als er niets nieuws was. Zo ziet de app wanneer er voor het laatst gekeken is.
+  if (!out.error) { await mkdir("inbox", { recursive: true }); await writeFile("inbox/laatst.json", JSON.stringify({ ...(await vorige("laatst")), [naam]: out.at })); }
   const file = `inbox/${naam}.json`, old = await vorige(naam);
   const next = out.error && old ? { ...old, at: out.at, error: out.error } : out, zonderTijd = (x) => JSON.stringify({ ...x, at: null });
   if (old && zonderTijd(old) === zonderTijd(next)) { console.log("Niets nieuws."); return; }

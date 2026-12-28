@@ -12,7 +12,7 @@ const root = import.meta.dirname, at = (p: string) => path.resolve(root, p), bui
 const demo = process.env.VITE_DEMO === "1", outDir = at(demo ? "dist-demo" : "dist");
 
 /** Bestanden die een server nodig hebben, krijgen hier hun browserversie. */
-const SWAP = new Map([["src/db/index.ts", "web/db.ts"], ["src/server/session.ts", "web/session.ts"], ["src/server/keys.ts", demo ? "web/demo/keys.ts" : "web/keys.ts"], ["src/server/integrations/garmin.ts", "web/garmin.ts"], ["src/components/api.tsx", "web/api.tsx"], ...(demo ? [["src/components/demo-bar.tsx", "web/demo/bar.tsx"], ["web/pages/gegevens.tsx", "web/demo/gegevens.tsx"], ["web/pages/integraties.tsx", "web/demo/integraties.tsx"]] : [])].map(([a, b]) => [at(a), at(b)]));
+const SWAP = new Map([["src/db/index.ts", "web/db.ts"], ["src/server/session.ts", "web/session.ts"], ["src/server/keys.ts", demo ? "web/demo/keys.ts" : "web/keys.ts"], ["src/server/integrations/garmin.ts", "web/garmin.ts"], ["src/components/api.tsx", "web/api.tsx"], ...(demo ? [] : [["src/components/updated.tsx", "web/updated.tsx"]]), ...(demo ? [["src/components/demo-bar.tsx", "web/demo/bar.tsx"], ["web/pages/gegevens.tsx", "web/demo/gegevens.tsx"], ["web/pages/integraties.tsx", "web/demo/integraties.tsx"]] : [])].map(([a, b]) => [at(a), at(b)]));
 const swap: Plugin = {
   name: "movara-zonder-server", enforce: "pre",
   async resolveId(source, importer, o) { if (!importer) return null; const r = await this.resolve(source, importer, { ...o, skipSelf: true }); return (r && SWAP.get(r.id)) ?? null; },

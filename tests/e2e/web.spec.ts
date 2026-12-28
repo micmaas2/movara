@@ -77,7 +77,11 @@ test("bewaren in een privé-repo, en een openbare wordt geweigerd", async () => 
 test("Garmin uit de repo komt binnen, één keer", async () => {
   const raw = { at: new Date().toISOString(), activities: [{ activityId: 77, activityName: "Garminloop", startTimeGMT: `${iso(9)} 07:00:00`, duration: 1800, distance: 5000, activityType: { typeKey: "running" } }], nights: [{ calendarDate: iso(1), values: { sleepTimeSeconds: 27000 } }] };
   repo.set("inbox/garmin.json", { sha: "g1", content: Buffer.from(JSON.stringify(raw)).toString("base64") });
-  await save(page); await save(page); await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
+  // Wanneer er voor het laatst gekeken is, met de oudste van de twee bronnen.
+  const stamp = (sha: string, garmin: Date) => repo.set("inbox/laatst.json", { sha, content: Buffer.from(JSON.stringify({ garmin: garmin.toISOString(), commit: new Date().toISOString() })).toString("base64") });
+  stamp("l1", new Date(Date.now() - 3 * 86_400_000)); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, niet vandaag$/);
+  stamp("l2", new Date()); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, vandaag$/);
+  await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
   await page.goto("/#/instellingen/integraties"); await expect(page.getByText(/1 nieuw, 0 bijgewerkt/)).toBeVisible();
   // VO2 max en kilometers die later binnenkomen, komen bij de activiteit die er al staat.
   const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46, averageHR: 144, hrTimeInZone_2: 300, hrTimeInZone_3: 1140, hrTimeInZone_4: 360 }], zones: [{ sport: "DEFAULT", zone3Floor: 135 }], details: { 77: { vo2: 45.8, beats: { from: 130, seconds: Array(30).fill(60) }, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };

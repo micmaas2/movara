@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { canon, merge, type Doc, type Docs } from "@/lib/domain/merge";
 import { easyHr, toActivity, toRest, toSleep, type Obj } from "@/lib/domain/garmin-parse";
 import { lastSeen, parseCommit, parseTest, REST_MS } from "@/lib/domain/commit-parse";
-import { dayInZone } from "@/lib/domain/dates";
+import { dayInZone, lastFetched } from "@/lib/domain/dates";
 import { importActivities, type IncomingActivity } from "@/server/activities";
 import { loadContext, sourceId } from "@/server/context";
 import { rebuildRecords } from "@/server/records";
@@ -19,11 +19,11 @@ import { apply, dump, parseDump, photoData, photoIds, toHex, type Dump } from ".
  * bij Garmin ophaalde. De stand van de vorige keer staat in de database zelf, zodat een lege database nooit
  * als "alles verwijderd" gelezen kan worden.
  */
-const FILE = "data/movara.json", K = { repo: "movara:repo", token: "movara:sleutel", at: "movara:bewaard", error: "movara:bewaarfout" };
-export type Status = { repo: string | null; at: string | null; error: string | null; busy: boolean };
+const FILE = "data/movara.json", K = { repo: "movara:repo", token: "movara:sleutel", at: "movara:bewaard", error: "movara:bewaarfout", fetched: "movara:opgehaald" };
+export type Status = { repo: string | null; at: string | null; error: string | null; busy: boolean; /** Laatste keer dat de repo zelf bij Garmin en COMMIT keek, ook als er niets nieuws was. */ fetched: string | null };
 let status: Status;
 const subs = new Set<() => void>();
-const load = (busy = false): Status => ({ repo: localStorage.getItem(K.token) ? localStorage.getItem(K.repo) : null, at: localStorage.getItem(K.at), error: localStorage.getItem(K.error), busy });
+const load = (busy = false): Status => ({ repo: localStorage.getItem(K.token) ? localStorage.getItem(K.repo) : null, at: localStorage.getItem(K.at), error: localStorage.getItem(K.error), busy, fetched: localStorage.getItem(K.token) ? localStorage.getItem(K.fetched) : null });
 const update = (busy = false) => { status = load(busy); subs.forEach((f) => f()); };
 export const useSync = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => (status ??= load()));
 const put = (k: string, v: string | null) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
@@ -37,7 +37,7 @@ export async function connect(input: string, token: string) {
   // Een andere repo: eerst samenvoegen, alsof het de eerste keer is.
   if ((await getMeta("sync:repo")) !== repo) for (const k of ["sync:base", "sync:sha"]) await setMeta(k, null);
   await setMeta("sync:repo", repo);
-  put(K.repo, repo); put(K.token, token.trim()); put(K.error, null); update();
+  put(K.repo, repo); put(K.token, token.trim()); put(K.error, null); put(K.fetched, null); update();
 }
 export function disconnect() { put(K.token, null); put(K.error, null); update(); }
 
@@ -102,8 +102,8 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
 };
 /** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen en de VO2 max. */
 const READ = { garmin: "sync:garmin:4", commit: "sync:commit:3" } as const;
-const ASK = "ophalen/verzoek.json", ASK_MS = 2 * 3_600_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
-/** Vraagt de repo om nieuwe gegevens, hooguit één keer per twee uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
+const ASK = "ophalen/verzoek.json", ASK_MS = 30 * 60_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
+/** Vraagt de repo om nieuwe gegevens, hooguit één keer per half uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
 async function askFetch(gh: ReturnType<typeof github>) {
   const busy = Number(await getMeta(BUSY)), fresh = (t: string | null | undefined) => !!t && Date.now() - Date.parse(t) < (Date.parse(t) < busy ? ASK_BUSY_MS : ASK_MS);
   if (fresh(await getMeta("sync:gevraagd")) || !(await gh.list("inbox")).length) return;
@@ -117,8 +117,9 @@ async function askFetch(gh: ReturnType<typeof github>) {
 }
 /** Wat de repo ophaalde bij Garmin en COMMIT. */
 async function readInbox(gh: ReturnType<typeof github>) {
-  const files = await gh.list("inbox");
+  const files = await gh.list("inbox"), stamp = files.some((f) => f.name === "laatst.json") && (await gh.read("inbox/laatst.json"));
   let any = false;
+  if (stamp) try { put(K.fetched, lastFetched(JSON.parse(new TextDecoder().decode(stamp.bytes)))); } catch { /* dan blijft de vorige staan */ }
   for (const kind of ["garmin", "commit"] as const) {
     const name = `${kind}.json`, file = files.find((f) => f.name === name);
     if (!file || file.sha === (await getMeta(READ[kind]))) continue;

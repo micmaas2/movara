@@ -1,3 +1,4 @@
+import { lastFetched } from "@/lib/domain/dates";
 import { describe, expect, it } from "vitest";
 import { heatmap, isDuplicate, moments, monthTrend, runRecords, totals, walkCounts } from "@/lib/domain/activity-stats";
 import { correlate, movingAverage, proteinGoal, weeklySlope } from "@/lib/domain/body";
@@ -189,4 +190,8 @@ describe("invoer", () => {
     expect(uuidv7(1000) < uuidv7(2000)).toBe(true);
     expect(uuidv7()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
+});
+
+it("neemt als verversdatum de bron die het langst geleden is opgehaald", () => {
+  expect(lastFetched({ garmin: "2026-12-28T20:00:00Z", commit: "2026-12-27T08:00:00Z" })).toBe("2026-12-27T08:00:00Z"); expect(lastFetched({ garmin: "onzin", commit: null })).toBeNull();
 });

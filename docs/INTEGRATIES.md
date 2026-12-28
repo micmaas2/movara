@@ -16,7 +16,8 @@ Stand van december 2026. Bronnen staan onderaan.
 
 `data-repo/.github/workflows/ophalen.yml` haalt op in twee gevallen:
 
-- De app vraagt erom. Bij het openen schrijft `web/sync.ts` `ophalen/verzoek.json`, hooguit één keer per twee uur, en leest kort daarna het resultaat.
+- De app vraagt erom. Bij het openen schrijft `web/sync.ts` `ophalen/verzoek.json`, hooguit één keer per half uur, en leest kort daarna het resultaat.
+- Elke geslaagde beurt zet per bron het tijdstip in `inbox/laatst.json`, ook als er niets nieuws was. Home toont rechtsboven het oudste van die tijdstippen, met een groene stip als dat vandaag was en anders een rode.
 - Het schema: overdag elk uur, ongeveer een halve minuut rekentijd per keer. GitHub start een schema soms uren te laat (op 27 december 2026 zeven uur), dus de app rekent er niet op.
 
 Eén keer duurt ongeveer 20 seconden en telt als één minuut. Een privé-repo heeft er 2000 per maand gratis; dit zijn er hooguit ongeveer 550. Is er niets nieuws, dan verandert het bestand niet en leest de app het niet opnieuw in.

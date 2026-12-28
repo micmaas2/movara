@@ -103,3 +103,8 @@ export function buckets(period: Period, today: string, firstDate?: string | null
 }
 
 export const findBucket = (bs: Bucket[], d: string) => bs.find((b) => d >= b.start && d <= b.end);
+
+/** Per bron wanneer er is opgehaald. De oudste telt: loopt één bron achter, dan is niet alles bij. */
+export function lastFetched(stamps: Record<string, unknown>): string | null {
+  return Object.values(stamps).filter((x): x is string => typeof x === "string" && !Number.isNaN(Date.parse(x))).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+}
