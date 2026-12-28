@@ -19,7 +19,7 @@ export type NavData = {
   isDemo: boolean; today: string; weight: number | null;
   active: { id: string; name: string; startedAt: string; pausedAt: string | null; pausedSeconds: number } | null;
 };
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" || path.startsWith("/coach") : path === href || path.startsWith(`${href}/`) || (href === "/activiteiten" && path.startsWith("/training")));
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`) || (href === "/activiteiten" && path.startsWith("/training")) || (href === "/analyse" && path.startsWith("/coach")));
 
 export function elapsed(a: NonNullable<NavData["active"]>, now: number) { return ((a.pausedAt ? Date.parse(a.pausedAt) : now) - Date.parse(a.startedAt)) / 1000 - a.pausedSeconds; }
 

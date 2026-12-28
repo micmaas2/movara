@@ -2,7 +2,7 @@ import { ChevronRight, CircleArrowDown, CircleArrowUp, CircleMinus } from "lucid
 import Link from "next/link";
 import { PartChoice } from "@/components/filters";
 import { CardioPart, StrengthPart } from "@/components/muscle-attention";
-import { Card, PageHeader } from "@/components/ui";
+import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { fitnessLine } from "@/lib/domain/fitness";
 import { cardioSources, muscleAttention, muscleSources } from "@/lib/domain/muscle-attention";
 import { strengthTrends } from "@/lib/domain/strength-tests";
@@ -28,6 +28,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
       </Card>
       <PartChoice value={part} options={rows.map((r) => ({ value: r.key, label: r.label }))} />
       {part === "kracht" ? <StrengthPart data={a.strength} from={from.strength} trends={trends} /> : part === "cardio" ? <CardioPart line={line} goal={(await goals(ctx.profileId)).outcome.find((g) => g.kind === "vo2max") ?? null} data={a.cardio} from={from.cardio} sources={cardioSources(d.activities, ctx.today)} minutes={cardioMinutes(d.activities, ctx.today)} /> : await weightSection(ctx, q.periode)}
+      <div className="mt-6 text-center"><LinkButton href="/coach" variant="ghost">Vraag de coach<ChevronRight /></LinkButton></div>
     </>
   );
 }

@@ -34,7 +34,7 @@ export function averagePerWeek(rows: ActivityRow[], from: string, today: string)
   return rows.filter((r) => r.date >= start && r.date <= today).length / weeks;
 }
 
-/** Waar je was. Een bezoek aan de sportschool met minstens een kwartier cardio krijgt een eigen soort. */
+/** Waar je was. Een bezoek aan de gym met minstens een kwartier cardio krijgt een eigen soort. */
 export const PLACES = ["gym", "gymCardio", "run", "other"] as const;
 export type Place = (typeof PLACES)[number];
 /** Kracht, en alles wat uit COMMIT komt, dus ook alleen fietsen op een apparaat. */
@@ -44,7 +44,7 @@ export type Moment = ActivityRow & { place: Place };
 const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
 /**
  * Eén keer sporten kan uit meer activiteiten bestaan, zoals infietsen en daarna krachttraining. Wat binnen een half uur op
- * elkaar volgt is samen één sportmoment, in de sportschool binnen twee uur, en dat heet kracht als er kracht bij zat. Sets
+ * elkaar volgt is samen één sportmoment, in de gym binnen twee uur, en dat heet kracht als er kracht bij zat. Sets
  * die je zelf toevoegde horen bij de krachttraining van die dag, ook als je ze later invult.
  */
 export function moments(rows: ActivityRow[]): Moment[] {

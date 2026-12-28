@@ -11,13 +11,13 @@ import { gymPlan } from "@/lib/domain/plan";
 import { getContext } from "@/server/context";
 import { coachData, exerciseLibrary, hiddenInsights, looseSets } from "@/server/queries";
 
-export const metadata = { title: "Naar de sportschool" };
+export const metadata = { title: "Naar de gym" };
 /** Om op te kijken tijdens het trainen: per apparaat wat je doet. Er valt hier niets te starten. Een set buiten EGYM kun je wel toevoegen. */
 export default async function Gym() {
   const ctx = await getContext(), [d, hidden, library, sets] = await Promise.all([coachData(ctx), hiddenInsights(ctx.profileId), exerciseLibrary(ctx.profileId), looseSets(ctx.profileId)]), p = gymPlan(d, analyse(d).filter((i) => !hidden.has(i.key)), looseExercises(sets, ctx.today));
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader back={{ href: "/", label: "Home" }} title="Naar de sportschool" />
+      <PageHeader back={{ href: "/", label: "Home" }} title="Naar de gym" />
       {p.first && <div className="mb-4"><TipLine t={p.first} /></div>}
       <GymTabs
         strength={<>

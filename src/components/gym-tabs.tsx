@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { Choice } from "./client";
 
-/** Kracht en cardio achter Sportschool. Beide blijven bestaan, zodat een lopende timer doorgaat als je wisselt. */
+/** Kracht en cardio achter Gym. Beide blijven bestaan, zodat een lopende timer doorgaat als je wisselt. */
 export function GymTabs({ strength, cardio }: { strength: ReactNode; cardio: ReactNode }) {
   const [tab, setTab] = useState<"strength" | "cardio">("strength");
   return (

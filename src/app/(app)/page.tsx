@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight, Dumbbell, Settings, Utensils } from "lucide-react";
 import Link from "next/link";
-import { DayTip } from "@/components/day-tip";
 import { DemoButton } from "@/components/demo-button";
 import { FoodDay } from "@/components/food-day";
 import { Mark, Runner } from "@/components/icons";
@@ -10,21 +9,18 @@ import { Card, Empty, KeyValues, Lane, LinkButton, More } from "@/components/ui"
 import { WeekGoal } from "@/components/week-goal";
 import { addDays, isDay, isoWeek } from "@/lib/domain/dates";
 import { muscleAttention, WEEK_DAYS } from "@/lib/domain/muscle-attention";
-import { dayTip } from "@/lib/domain/day-tip";
-import { analyse } from "@/lib/domain/insights";
 import { quickFoods } from "@/lib/domain/quick-foods";
 import { lastWeek } from "@/lib/domain/week-goal";
 import { dateLong, dateRelative, dec, int } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { dayEntries, foodLibrary, mealList } from "@/server/nutrition";
-import { coachData, hiddenInsights, nutritionDays } from "@/server/queries";
+import { coachData, nutritionDays } from "@/server/queries";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ dag?: string }> }) {
   const ctx = await getContext(), { today, profileId } = ctx, q = await searchParams, date = isDay(q.dag) && q.dag <= today ? q.dag : today, href = (d: string) => (d === today ? "/" : `/?dag=${d}`);
-  const [d, days, foods, meals, entries, hidden] = await Promise.all([coachData(ctx), nutritionDays(ctx), foodLibrary(profileId, ctx.settings.quickFoods), mealList(profileId), dayEntries(profileId, date), hiddenInsights(profileId)]), acts = d.activities;
+  const [d, days, foods, meals, entries] = await Promise.all([coachData(ctx), nutritionDays(ctx), foodLibrary(profileId, ctx.settings.quickFoods), mealList(profileId), dayEntries(profileId, date)]), acts = d.activities;
   const goal = days.find((x) => x.date === date)?.goal ?? ctx.protein.grams, sum = (k: "protein" | "kcal" | "carbs" | "fat") => entries.reduce((n, e) => n + (e[k] ?? 0), 0), protein = sum("protein");
   const cals = ctx.settings.trackCalories, cg = ctx.settings.calorieGoal, fresh = !acts.length && !ctx.weight && !days.length;
-  const tip = dayTip(d, analyse(d).filter((i) => !hidden.has(i.key)));
   return (
     <>
       <header className="mb-5 flex items-center justify-between">
@@ -34,8 +30,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
       {fresh && <div className="mb-6"><Empty title="Begin met je eerste gegevens" text="Leg een activiteit vast of bekijk eerst hoe Movara eruitziet met demo-gegevens." action={<div className="flex flex-wrap justify-center gap-2"><LinkButton href="/activiteiten/nieuw" variant="primary">Activiteit toevoegen</LinkButton>{!ctx.isDemo && <DemoButton />}</div>} /></div>}
 
-      {!fresh && <nav aria-label="Waar op letten" className="mb-4 grid grid-cols-3 gap-2">{([["/sportschool", "Sportschool", <Dumbbell key="i" strokeWidth={1.75} />], ["/hardlopen", "Hardlopen", <Runner key="i" />], ["/voeding", "Voeding", <Utensils key="i" strokeWidth={1.75} />]] as const).map(([to, name, icon]) => <LinkButton key={to} href={to} size="lg" className="h-16 flex-col gap-1 px-1 text-sm">{icon}{name}</LinkButton>)}</nav>}
-      {!fresh && <DayTip tip={tip} />}
+      {!fresh && <nav aria-label="Waar op letten" className="mb-4 grid grid-cols-3 gap-2">{([["/sportschool", "Gym", <Dumbbell key="i" strokeWidth={1.75} />], ["/hardlopen", "Hardlopen", <Runner key="i" />], ["/voeding", "Voeding", <Utensils key="i" strokeWidth={1.75} />]] as const).map(([to, name, icon]) => <LinkButton key={to} href={to} size="lg" className="h-16 flex-col gap-1 px-1 text-sm">{icon}{name}</LinkButton>)}</nav>}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <FoodDay date={date} entries={entries} foods={foods} meals={meals} quick={quickFoods(ctx.settings.quickFoods, foods)} kcal={cals}>

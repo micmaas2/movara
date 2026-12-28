@@ -13,7 +13,7 @@ import { nutritionDays, sportActivities } from "@/server/queries";
 export const metadata = { title: "Voeding" };
 const hourIn = (tz: string) => Number(timeInZone(new Date(), tz).slice(0, 2));
 
-/** Om op te kijken, net als Sportschool en Hardlopen. Toevoegen doe je op Home; oude snelkoppelingen daarvoor komen hier nog langs. */
+/** Om op te kijken, net als Gym en Hardlopen. Toevoegen doe je op Home; oude snelkoppelingen daarvoor komen hier nog langs. */
 export default async function Food({ searchParams }: { searchParams: Promise<{ dag?: string; toevoegen?: string }> }) {
   const { dag, toevoegen } = await searchParams, q = new URLSearchParams({ ...(dag && { dag }), ...(toevoegen && { toevoegen }) });
   if (q.size) redirect(`/?${q}`);

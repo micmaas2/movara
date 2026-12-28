@@ -18,7 +18,7 @@ export default async function Coach() {
   const rest = att.filter((i) => !top.includes(i)), good = all.filter((i) => i.tone !== "attention"), card = (i: (typeof all)[number], act = true) => <InsightCard key={i.id} i={i} actions={act ? <InsightActions id={i.id} busy={busy(i)} /> : undefined} />;
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Coach" back={{ href: "/", label: "Home" }} /><CoachTabs />
+      <PageHeader title="Coach" back={{ href: "/analyse", label: "Analyse" }} /><CoachTabs />
       {!all.length ? <Empty title="Nog te weinig gegevens" text="De coach kijkt naar je training, voeding, gewicht en herstel. Na ongeveer vier weken registreren kan hij patronen zien." action={<LinkButton href="/coach/chat">Vragen bekijken</LinkButton>} /> : <>
         {open.length > 0 && <p className="mb-5 text-fg-2">Je werkt aan {open.length} {open.length === 1 ? "advies" : "adviezen"}. <Link href="/coach/adviezen" className="font-medium text-fg underline underline-offset-4">Bekijk voortgang</Link></p>}
         {top.length > 0 && <Section title={top.length === 1 ? "Belangrijkste verbeterpunt" : `${top.length === 2 ? "Twee" : "Drie"} belangrijkste verbeterpunten`}><div className="space-y-3">{top.map((i) => card(i))}</div></Section>}

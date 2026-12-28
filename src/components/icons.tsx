@@ -37,9 +37,9 @@ function Racket({ className, strokeWidth = 1.75 }: { className?: string; strokeW
 const ICONS: Record<string, LucideIcon | typeof Runner> = {
   strength: Dumbbell, home: House, run: Runner, mountain: Mountain, walk: Footprints, hike: Backpack, bike: Bike, swim: Waves, ball: Volleyball, racket: Racket, yoga: Flower2, group: Users, activity: Activity,
 };
-/** Waar je sportte, gelijk in kalender en grafiek. Sportschool met cardio is een tweede tint van dezelfde kleur. */
+/** Waar je sportte, gelijk in kalender en grafiek. Gym met cardio is een tweede tint van dezelfde kleur. */
 export const PLACE_COLOR: Record<Place, string> = { gym: "var(--c-strength)", gymCardio: "color-mix(in oklab, var(--c-strength) 58%, var(--fg))", run: "var(--c-run)", other: "var(--c-ride)" };
-export const PLACE_LABEL: Record<Place, string> = { gym: "Sportschool", gymCardio: "Sportschool met cardio", run: "Hardlopen", other: "Overig" };
+export const PLACE_LABEL: Record<Place, string> = { gym: "Gym", gymCardio: "Gym met cardio", run: "Hardlopen", other: "Overig" };
 export const catVar = (c: Category) => `var(--c-${c})`;
 
 export function SportIcon({ icon, category, className }: { icon: string; category: Category; className?: string }) {

@@ -10,7 +10,7 @@ const act = (category: ActivityRow["category"], date: string, min: number, kmh =
 const data = (o: Partial<CoachData>): CoachData => ({ today, goal: "muscle", activities: [], lifts: [], tests: [], protein: [], proteinGoal: 150, weights: [], sleep: [], recovery: [], ...o });
 const test = (slug: string, date: string, kg: number) => ({ exerciseId: slug, exerciseSlug: slug, exerciseName: slug, date, kg });
 
-describe("overzicht voor de sportschool", () => {
+describe("overzicht voor de gym", () => {
   const d = "2026-12-26", lifts = [
     lift("lat", d, 81, [6]), lift("row", d, 60, [10]), lift("ab", d, 67, [10]), lift("chest", d, 47, [10]),
     ...["2026-12-10", "2026-12-17", "2026-12-24"].map((x) => lift("curl", x, 42, [12])), lift("leg press", d, 100, [12, 10, 6]),

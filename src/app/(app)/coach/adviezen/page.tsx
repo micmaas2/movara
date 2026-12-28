@@ -21,7 +21,7 @@ export default async function Advice() {
         {!m && <p className="mt-3 text-sm text-fg-2">Bij dit advies hoort geen meetbaar cijfer.</p>}{(live || r.status === "evaluated") && <div className="mt-4"><AdviceActions id={r.id} open={live} /></div>}</Card>);
   };
   return (
-    <div className="mx-auto max-w-2xl"><PageHeader title="Coach" back={{ href: "/", label: "Home" }} /><CoachTabs />
+    <div className="mx-auto max-w-2xl"><PageHeader title="Coach" back={{ href: "/analyse", label: "Analyse" }} /><CoachTabs />
       {!all.length ? <Empty title="Nog geen adviezen" text="Kies bij een inzicht Dit ga ik doen. Movara onthoudt je beginwaarde en vergelijkt die na drie weken." action={<LinkButton href="/coach">Naar inzichten</LinkButton>} /> : <>{open.length > 0 && <Section title="Loopt nu"><div className="space-y-3">{open.map(card)}</div></Section>}{old.length > 0 && <Section title="Geschiedenis"><div className="space-y-3">{old.map(card)}</div></Section>}<p className="mt-6 text-sm text-fg-3">Een verbetering na een advies bewijst niet dat het advies de oorzaak was. Er verandert meestal meer tegelijk.</p></>}
     </div>
   );

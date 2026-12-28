@@ -55,7 +55,7 @@ function settled(lifts: LiftSession[], today: string) {
 }
 
 /**
- * Wat je in de sportschool per apparaat doet, in de volgorde van het rondje, met daarna de oefeningen die je zelf vastlegt (`mine`).
+ * Wat je in de gym per apparaat doet, in de volgorde van het rondje, met daarna de oefeningen die je zelf vastlegt (`mine`).
  * Hoe vaak volgt uit de spier (`setsPerTraining`): 2x waar de nadruk ligt, 1x om de rest bij te houden. 3x kan alleen bij je armen en
  * schouders, en pas als 2x al een paar weken goed gaat.
  */
@@ -106,8 +106,8 @@ export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), runs = d.activities.filter((a) => a.category === "run" && a.date <= d.today).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), l = runs[0];
   const all = tipsFor(d, "run").filter((t) => t.key.startsWith("run_")), limit = zoneShare(runs.slice(0, 5))?.easy ?? null, near = l && diffDays(d.today, l.date) < 42;
   const start: SportTip = { key: "run_start", title: "Begin rustig", why: runs.length ? "Je laatste loop is een tijd geleden." : "Je hebt nog geen loop in Movara staan.", step: "Wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", href: CARDIO };
-  // De loop is de rustige training van de week. De stevige zijn de blokken in de sportschool.
-  const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? "Rustig lopen is de basis van een betere conditie. De stevige training doe je op de fiets in de sportschool.", step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
+  // De loop is de rustige training van de week. De stevige zijn de blokken in de gym.
+  const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? "Rustig lopen is de basis van een betere conditie. De stevige training doe je op de fiets in de gym.", step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
   const less = all.find((t) => t.key === "run_less"), today = less ?? (near ? easy : start), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start"].includes(t.key));
   const pace = l?.distanceM ? `${km(l.distanceM)}, ${clock(l.durationS / (l.distanceM / 1000))} per kilometer` : l ? `${Math.round(l.durationS / 60)} minuten` : "";
   const shape = today.key === "run_start" ? runWalk() : steadyPlan(less ? 20 : 40), length = today.key === "run_start" ? "15 min" : less ? "Kort" : "30 tot 45 min";

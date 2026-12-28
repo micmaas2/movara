@@ -97,7 +97,7 @@ describe("activiteiten", () => {
     const rows = [at("12:46:00", 1000, "strength"), at("12:30:00", 900, "ride"), at("13:05:00", 600, "ride"), at("18:00:00", 1800, "run"), at("12:30:00", 900, "ride", "2026-12-18")], m = moments(rows);
     expect(m.map((x) => [x.date, x.category])).toEqual([["2026-12-18", "ride"], ["2026-12-19", "strength"], ["2026-12-19", "run"]]);
     expect(m.map((x) => x.place)).toEqual(["other", "gymCardio", "run"]); expect(monthTrend(rows, "2026-12-24", 1)[0].value).toMatchObject({ total: 3, gym: 0, gymCardio: 1, run: 1, other: 1 });
-    // Kort infietsen is nog geen cardio. Fietsen in de sportschool hoort bij het bezoek, ook met een uur ertussen of zonder kracht.
+    // Kort infietsen is nog geen cardio. Fietsen in de gym hoort bij het bezoek, ook met een uur ertussen of zonder kracht.
     const gym = (time: string, durationS: number, category: ActivityRow["category"], d?: string) => ({ ...at(time, durationS, category, d), source: "commit" }), places = (r: ActivityRow[]) => moments(r).map((x) => x.place);
     expect(places([gym("09:00:00", 300, "ride"), gym("09:10:00", 2400, "strength")])).toEqual(["gym"]); expect(places([gym("09:00:00", 1800, "strength"), gym("10:30:00", 1200, "ride")])).toEqual(["gymCardio"]);
     expect(places([gym("09:00:00", 1500, "ride")])).toEqual(["gymCardio"]); expect(places([gym("08:00:00", 1800, "strength"), gym("18:00:00", 1200, "ride")])).toEqual(["gym", "gymCardio"]);

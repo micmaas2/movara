@@ -54,7 +54,7 @@ const onDay = (day: Day, slug: string) => { const l = day.lifts.find((x) => x.ex
 const found = (parts: (string | null)[]) => { const p = parts.filter((x) => x !== null); return p.length ? and(p) : null; };
 const moved = (t: Top, now: Top) => `je ging op de ${t.name} van ${kg(t.weight)} naar ${kg(now.weight)}`;
 
-/** Per apparaat van de laatste vier weken wat eraan opvalt. De tips noemen het belangrijkste, het overzicht voor de sportschool alles. */
+/** Per apparaat van de laatste vier weken wat eraan opvalt. De tips noemen het belangrijkste, het overzicht voor de gym alles. */
 export function judge({ lifts, tests, today }: CoachData) {
   const recent = lifts.filter((l) => l.date > addDays(today, -28) && l.date <= today && workSets(l).length), by = new Map<string, Top[]>();
   for (const t of lifts.filter((l) => l.date > addDays(today, -70) && l.date <= today).map(top)) if (t) (by.get(t.slug) ?? by.set(t.slug, []).get(t.slug)!).push(t);
