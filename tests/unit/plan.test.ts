@@ -20,10 +20,6 @@ describe("overzicht voor de sportschool", () => {
     const now = (name: string) => p.machines.find((m) => m.name === name)!.now;
     expect(now("Lat")).toContain("in plaats van 81 kg"); expect(now("Chest")).toBe("2 sets van 10 met 47 kg"); expect(now("Leg press")).toBe("2 sets met 100 kg"); expect(now("Ab")).toBe("1 set van 10 met 67 kg");
   });
-  it("vat het advies in een paar woorden samen", () => {
-    const p = gymPlan(data({ lifts, tests }));
-    expect(p.machines.map((m) => m.short)).toEqual(["67 kg", "47 kg, 2 sets", expect.stringMatching(/kg, zwaarder$/), expect.stringMatching(/kg, lichter$/), "100 kg, 2 sets", "60 kg"]);
-  });
   it("houdt de volgorde van het rondje aan, ook voor wat je een tijd oversloeg", () => {
     const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
     const p = gymPlan(data({ lifts: ["adductor", ...round.slice(1).reverse()].map((s) => lift(s, d, 60, [10])).concat(lift(round[0], "2026-11-20", 40, [10]), lift("biceps", "2026-11-20", 20, [10])) }));

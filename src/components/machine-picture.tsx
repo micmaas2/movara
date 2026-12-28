@@ -1,8 +1,8 @@
 "use client";
-import { cn } from "@/lib/cn";
-import type { MachineAdvice } from "@/lib/domain/plan";
+import { MOVE_LABEL, type MachineAdvice } from "@/lib/domain/plan";
 import { FIGURES, small, type Frame, type Part } from "./machine-figure";
 import { Sheet } from "./client";
+import { Badge } from "./ui";
 
 const COLOR: Record<Part["kind"], string> = { frame: "color-mix(in srgb, var(--fg) 22%, var(--card))", pad: "var(--fg-3)", move: "var(--accent)", body: "var(--fg)" };
 /** Heen, even vasthouden en rustiger terug. */
@@ -40,12 +40,12 @@ export function MachineMotion({ slug }: { slug: string }) {
   );
 }
 
-/** Eén regel in het rondje. Een tik geeft de uitleg. */
+/** Eén apparaat met het advies. Een tik laat de beweging zien. */
 export function MachineRow({ m }: { m: MachineAdvice }) {
-  const same = m.move === "same";
   return (
-    <Sheet title={m.name} trigger={<button type="button" data-testid="apparaat" className="flex h-[58px] w-full items-center gap-3 px-3 text-left hover:bg-raised"><MachineIcon slug={m.id} className="size-11 shrink-0" /><span className="min-w-0 flex-1 truncate font-medium">{m.name}</span><span className={cn("shrink-0", same ? "text-fg-2" : "font-medium text-accent-text")}>{m.short}</span></button>}>
-      <p className="text-lg font-semibold">{m.now}</p><p className="mb-4 mt-1 text-fg-2">{m.why}</p>
+    <Sheet title={m.name} trigger={<button type="button" data-testid="apparaat" className="flex w-full gap-3 px-3 py-3 text-left hover:bg-raised"><MachineIcon slug={m.id} className="size-11 shrink-0" />
+      <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-3"><span className="font-semibold">{m.name}</span><Badge className={m.move === "same" ? "text-fg-2" : "text-accent-text"}>{MOVE_LABEL[m.move]}</Badge></span>
+        <span className="mt-0.5 block font-medium">{m.now}</span><span className="mt-0.5 block text-sm text-fg-2">{m.why}</span></span></button>}>
       <MachineMotion slug={m.id} />
     </Sheet>
   );

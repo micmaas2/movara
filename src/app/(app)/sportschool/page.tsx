@@ -1,4 +1,4 @@
-import { TipRows, TipText } from "@/components/plan";
+import { TipList, TipText } from "@/components/plan";
 import { MachineRow } from "@/components/machine-picture";
 import { Card, Empty, PageHeader, Rows, Section } from "@/components/ui";
 import { analyse } from "@/lib/domain/insights";
@@ -16,9 +16,9 @@ export default async function Gym() {
       {p.first && <Card><TipText t={p.first} /></Card>}
       <Section title="Kracht">
         {p.machines.length ? <Rows>{p.machines.map((m) => <MachineRow key={m.id} m={m} />)}</Rows> : <Empty title="Nog geen apparaten" text="Na een krachttraining met sets staat hier per apparaat wat je kunt aanpassen." />}
+        {p.strength.length > 0 && <div className="mt-4"><TipList tips={p.strength} /></div>}
       </Section>
-      <Section title="Daarna cardio"><TipRows tips={p.cardio} /></Section>
-      {p.strength.length > 0 && <Section title="Ook goed voor je kracht"><TipRows tips={p.strength} /></Section>}
+      <Section title="Cardio"><TipList tips={p.cardio} /></Section>
     </div>
   );
 }
