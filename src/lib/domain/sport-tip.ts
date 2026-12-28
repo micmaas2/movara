@@ -210,7 +210,7 @@ function tooMuch({ activities, today }: CoachData): SportTip | null {
 }
 
 /** De laatste dag met een training of activiteit, tot en met vandaag. */
-export const lastDay = (d: CoachData) => [...d.activities, ...d.lifts].reduce((m, x) => (x.date > m && x.date <= d.today ? x.date : m), "");
+export const lastDay = (d: CoachData) => [...d.activities, ...d.lifts.filter((l) => !l.loose)].reduce((m, x) => (x.date > m && x.date <= d.today ? x.date : m), "");
 /** De gegevens zoals ze aan het eind van die dag waren. */
 export function asOf(d: CoachData, date: string): CoachData {
   const cut = <T extends { date: string }>(x: T[]) => x.filter((y) => y.date <= date);

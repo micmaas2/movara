@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ActivityPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await getContext(), a = await activityDetail((await params).id);
   if (!a) notFound();
-  const m = a.metrics, unit = a.type.paceUnit as PaceUnit | null, p = pace(a.durationS, a.distanceM, unit), w = a.workout, category = a.type.category as Category;
+  const m = a.metrics, unit = a.type.paceUnit as PaceUnit | null, p = pace(a.durationS, a.distanceM, unit), w = a.workout, category = a.type.category as Category, loose = !!a.externalId?.startsWith("sets:");
   const [recs, all] = await Promise.all([records(ctx.profileId), sportActivities(ctx.profileId)]), prs = recs.filter((r) => r.activityId === a.id && r.previous !== null);
   const peers = all.filter((x) => x.typeId === a.typeId && x.id !== a.id && x.date < a.localDate && x.date >= addDays(a.localDate, -90)), done = (w?.exercises ?? []).filter((e) => !e.skipped && e.sets.some((x) => x.completed)), vol = done.reduce((n, e) => n + volume(e.sets.filter((x) => x.completed)), 0);
   const avg = peers.length >= 3 ? { d: totals(peers).seconds / peers.length, m: totals(peers).meters / peers.length } : null, avgPace = avg?.m ? pace(avg.d, avg.m, unit) : null;
@@ -30,7 +30,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
       <PageHeader back={{ href: a.localDate === ctx.today ? "/activiteiten" : `/activiteiten?dag=${a.localDate}`, label: "Activiteiten" }} title={a.title ?? a.type.name} sub={<span className="first-letter:uppercase inline-block">{dateLong(a.localDate)}, {timeInZone(a.startedAt, a.timezone)} uur</span>} actions={<><SportIcon icon={a.type.icon} category={category} /></>} />
       <Stats>
         {a.distanceM ? <Stat label="Afstand" value={km(a.distanceM)} note={m?.gpsOff ? "Schatting" : undefined} /> : null}
-        <Stat label="Duur" value={duration(a.durationS)} />
+        {!loose && <Stat label="Duur" value={duration(a.durationS)} />}
         {p !== null && unit && !m?.gpsOff && <Stat label={unit === "km_h" ? "Snelheid" : "Tempo"} value={paceText(p, unit)} />}
         {done.length > 0 && <><Stat label="Volume" value={int(vol)} unit="kg" /><Stat label="Werksets" value={done.reduce((n, e) => n + e.sets.filter((x) => x.completed && !x.isWarmup).length, 0)} /><Stat label="Oefeningen" value={done.length} /></>}
         {m?.avgHr ? <Stat label="Hartslag" value={m.avgHr} unit="bpm" note={m.maxHr ? `Maximaal ${m.maxHr}` : undefined} /> : null}
@@ -38,6 +38,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
         {m?.calories ? <Stat label="Calorieën" value={int(m.calories)} unit="kcal" note="Schatting van de bron" /> : null}
       </Stats>
       {m?.gpsOff && <p className="mt-3 text-sm text-fg-2">De gps van je horloge werkte niet goed. Afstand en tempo tellen daarom niet mee in je tips en records. Tijd en hartslag wel.</p>}
+      {loose && <p className="mt-3 text-sm text-fg-2">Deze sets tellen mee voor je spieren en je kracht, maar niet als aparte training.</p>}
       {!a.countsAsSport && <p className="mt-3 text-sm text-fg-2">Dit is dagelijkse beweging en telt niet als sportmoment. De ondergrens voor wandelingen stel je in bij <Link href="/instellingen" className="underline underline-offset-4">Instellingen</Link>.</p>}
 
       {prs.length > 0 && <Section title={prs.length === 1 ? "Persoonlijk record" : "Persoonlijke records"}><Rows>{prs.map((r) => <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3"><span><span className="block font-medium">{r.exerciseName ?? recordLabel(r.kind)}</span>{r.exerciseName && <span className="text-sm text-fg-2">{recordLabel(r.kind)}</span>}</span><span className="figure text-right">{recordValue(r.kind, r.value)}<span className="block text-sm font-normal text-fg-2">was {recordValue(r.kind, r.previous!)}</span></span></div>)}</Rows></Section>}

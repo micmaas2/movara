@@ -139,7 +139,7 @@ function protein(d: CoachData): Insight | null {
 
 function muscles(d: CoachData): Insight | null {
   const end = weekStart(d.today), recent = d.lifts.filter((l) => l.date >= addDays(end, -28) && l.date < end);
-  const sessions = new Set(recent.map((l) => l.workoutId)).size;
+  const sessions = new Set(recent.filter((l) => !l.loose).map((l) => l.workoutId)).size;
   if (sessions < 4) return null;
   const w = weeklyMuscleSets(d.lifts, d.today, 4);
   const behind = MUSCLE_IDS.filter((m) => w[m].sets < enoughSets(m)).sort((a, b) => +FOCUS.includes(b) - +FOCUS.includes(a) || w[a].sets - w[b].sets).slice(0, 3);
@@ -393,7 +393,7 @@ export function answer(id: string, d: CoachData): Answer | null {
   const w = weeklyMuscleSets(d.lifts, d.today, 4), sorted = [...MUSCLE_IDS].sort((a, b) => w[a].sets - w[b].sets);
   const none = (what: string) => `Daar kan ik nog niets over zeggen. ${what}`;
   const lead = (fine: string, missing: string, enough: boolean) => (attention.length ? attention[0].observation : enough ? fine : none(missing));
-  const enoughLifts = new Set(d.lifts.filter((l) => l.date > addDays(d.today, -28)).map((l) => l.workoutId)).size >= 4;
+  const enoughLifts = new Set(d.lifts.filter((l) => !l.loose && l.date > addDays(d.today, -28)).map((l) => l.workoutId)).size >= 4;
 
   switch (id) {
     case "achterblijvers": case "volume":

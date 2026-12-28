@@ -10,7 +10,7 @@ export const CARDIO_MIN_S = 15 * 60;
 export function weekCounts(rows: ActivityRow[], from: string, to: string): WeekGoal {
   const strength = new Set<string>(), cardio = new Map<string, number>();
   for (const r of rows) {
-    if (r.date < from || r.date > to) continue;
+    if (r.date < from || r.date > to || r.loose) continue;
     if (r.category === "strength") strength.add(r.date); else cardio.set(r.date, (cardio.get(r.date) ?? 0) + r.durationS);
   }
   return { strength: strength.size, cardio: [...cardio.values()].filter((s) => s >= CARDIO_MIN_S).length };

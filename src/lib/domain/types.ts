@@ -31,6 +31,7 @@ export type ActivityRow = {
   avgHr: number | null; vo2max?: number | null; hrZones?: { seconds: number[]; easy?: number; beats?: { from: number; seconds: number[] } } | null; splits?: { km: number; seconds: number; hr?: number }[] | null; /** De gps was onbetrouwbaar, dus afstand en tempo ook. */ gpsOff?: boolean | null; elevationM: number | null; source: string;
   /** Alleen bij krachttraining met sets. */
   volumeKg: number | null; setCount: number | null;
+  /** Sets die je zelf toevoegde. Dat is geen sportmoment, de oefeningen tellen wel mee. */ loose?: boolean;
 };
 
 export type SetRow = { weightKg: number; reps: number; rir: number | null; isWarmup: boolean };
@@ -42,5 +43,6 @@ export type LiftSession = {
   bodyweight: boolean; compound: boolean; incrementKg: number;
   primary: MuscleId[]; secondary: MuscleId[];
   repMin: number | null; repMax: number | null; targetRir: number | null;
+  /** Zelf toegevoegd, dus los van een training. */ loose?: boolean;
   sets: SetRow[];
 };

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, like, not, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, schema as s } from "@/db";
@@ -21,12 +21,15 @@ const setTotals = new QueryBuilder().select({
   .innerJoin(s.workoutSets, and(eq(s.workoutSets.workoutExerciseId, s.workoutExercises.id), eq(s.workoutSets.completed, true)))
   .groupBy(s.workouts.activityId).as("set_totals");
 
+/** Sets die je zelf toevoegde. Ze staan als activiteit in de database, maar zijn nergens een sportmoment. */
+const isLoose = sql<boolean>`coalesce(${s.activities.externalId}, '') like 'sets:%'`;
+
 const activityColumns = {
   id: s.activities.id, date: s.activities.localDate, startedAt: s.activities.startedAt, category: s.activityTypes.category,
   typeId: s.activityTypes.id, typeName: s.activityTypes.name, icon: s.activityTypes.icon, paceUnit: s.activityTypes.paceUnit,
   title: s.activities.title, durationS: s.activities.durationS, distanceM: s.activities.distanceM, avgHr: s.activityMetrics.avgHr,
   vo2max: s.activityMetrics.vo2max, hrZones: s.activityMetrics.hrZones, splits: s.activityMetrics.splits, gpsOff: s.activityMetrics.gpsOff,
-  elevationM: s.activityMetrics.elevationM, source: s.activitySources.kind, volumeKg: setTotals.volume, setCount: setTotals.sets,
+  elevationM: s.activityMetrics.elevationM, source: s.activitySources.kind, volumeKg: setTotals.volume, setCount: setTotals.sets, loose: isLoose,
 };
 const activityBase = (ex: Exec) => ex.select(activityColumns).from(s.activities)
   .innerJoin(s.activityTypes, eq(s.activityTypes.id, s.activities.typeId))
@@ -38,7 +41,7 @@ const toRow = (r: { startedAt: Date; category: string; paceUnit: string | null }
 
 /** Alle meetellende sportmomenten, nieuwste eerst. Basis voor elke statistiek. */
 export const sportActivities = cache(async (profileId: string): Promise<ActivityRow[]> =>
-  (await activityBase(db).where(and(eq(s.activities.profileId, profileId), isNull(s.activities.deletedAt), isNull(s.activities.duplicateOf), eq(s.activities.countsAsSport, true)))
+  (await activityBase(db).where(and(eq(s.activities.profileId, profileId), isNull(s.activities.deletedAt), isNull(s.activities.duplicateOf), eq(s.activities.countsAsSport, true), not(isLoose)))
     .orderBy(desc(s.activities.startedAt))).map(toRow));
 
 /** Alles wat zichtbaar is in de lijst, dus ook dagelijkse beweging. */
@@ -49,14 +52,14 @@ export async function listedActivities(profileId: string) {
     .leftJoin(s.activityMetrics, eq(s.activityMetrics.activityId, s.activities.id))
     .leftJoin(setTotals, eq(setTotals.activityId, s.activities.id))
     .where(and(eq(s.activities.profileId, profileId), isNull(s.activities.deletedAt)))
-    .orderBy(desc(s.activities.startedAt))).map((r) => ({ ...toRow(r), countsAsSport: r.countsAsSport, duplicateOf: r.duplicateOf }));
+    .orderBy(desc(s.activities.startedAt))).map((r) => ({ ...toRow(r), countsAsSport: r.countsAsSport && !r.loose, duplicateOf: r.duplicateOf }));
 }
 
 export async function liftSessions(profileId: string, ex: Exec = db): Promise<LiftSession[]> {
   const rows = await ex.select({
     weId: s.workoutExercises.id, workoutId: s.workouts.id, activityId: s.activities.id, date: s.activities.localDate,
     exerciseId: s.exercises.id, slug: s.exercises.slug, name: s.exercises.name, loadType: s.exercises.loadType, compound: s.exercises.isCompound,
-    increment: s.exercises.incrementKg, repMin: s.workoutExercises.repMin, repMax: s.workoutExercises.repMax, targetRir: s.workoutExercises.targetRir,
+    increment: s.exercises.incrementKg, repMin: s.workoutExercises.repMin, repMax: s.workoutExercises.repMax, targetRir: s.workoutExercises.targetRir, loose: isLoose,
     weightKg: s.workoutSets.weightKg, reps: s.workoutSets.reps, rir: s.workoutSets.rir, isWarmup: s.workoutSets.isWarmup,
   }).from(s.workoutSets)
     .innerJoin(s.workoutExercises, eq(s.workoutExercises.id, s.workoutSets.workoutExerciseId))
@@ -80,7 +83,7 @@ export async function liftSessions(profileId: string, ex: Exec = db): Promise<Li
       l = {
         workoutId: r.workoutId, activityId: r.activityId, date: r.date, exerciseId: r.exerciseId, exerciseSlug: r.slug, exerciseName: r.name,
         bodyweight: r.loadType === "bodyweight", compound: r.compound, incrementKg: r.increment, primary: by.get(r.exerciseId)?.primary ?? [], secondary: by.get(r.exerciseId)?.secondary ?? [],
-        repMin: r.repMin, repMax: r.repMax, targetRir: r.targetRir, sets: [],
+        repMin: r.repMin, repMax: r.repMax, targetRir: r.targetRir, loose: r.loose, sets: [],
       };
       out.set(key, l);
     }

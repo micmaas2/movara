@@ -22,7 +22,8 @@ const best = (l: LiftSession) => { const s = workSets(l), weight = Math.max(0, .
 
 function strength(d: CoachData, date: string): Report["results"][number] | null {
   const day = d.lifts.filter((l) => l.date === date && workSets(l).length);
-  if (!day.length) return null;
+  // Alleen losse sets is geen training, dus daar hoort geen verslag bij. Op een dag met training horen ze er gewoon bij.
+  if (day.every((l) => l.loose)) return null;
   const compared = day.flatMap((l) => {
     const old = d.lifts.filter((x) => x.exerciseId === l.exerciseId && x.date < date && workSets(x).length).sort((a, b) => b.date.localeCompare(a.date))[0];
     return old && !l.bodyweight ? [{ name: name(l.exerciseName), now: best(l), old: best(old) }] : [];

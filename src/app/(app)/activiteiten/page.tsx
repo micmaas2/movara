@@ -15,7 +15,7 @@ import { coachData, listedActivities } from "@/server/queries";
 export const metadata = { title: "Activiteiten" };
 export default async function Activities({ searchParams }: { searchParams: Promise<{ dag?: string }> }) {
   const ctx = await getContext(), { today } = ctx, q = await searchParams, day = isDay(q.dag) && q.dag <= today ? q.dag : today;
-  const all = await listedActivities(ctx.profileId), dups = all.filter((a) => a.duplicateOf), own = all.filter((a) => !a.duplicateOf), picked = own.filter((r) => r.date === day);
+  const all = await listedActivities(ctx.profileId), dups = all.filter((a) => a.duplicateOf), own = all.filter((a) => !a.duplicateOf), picked = own.filter((r) => r.date === day).sort((a, b) => Number(a.loose) - Number(b.loose));
   const heat = heatmap(own, today, day), latest = heat.to === today, href = (d: string) => (d >= today ? "/activiteiten" : `/activiteiten?dag=${d}`);
   const report = picked.length > 0 && trainingReport(await coachData(ctx), day);
   const weeks = goalWeeks(own.filter((a) => a.countsAsSport), today, ctx.weekGoal);
@@ -33,7 +33,7 @@ export default async function Activities({ searchParams }: { searchParams: Promi
         </ChartCard>
         <section aria-live="polite">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-lg first-letter:uppercase">{dateLong(day)}</h2><div className="flex gap-1"><LinkButton href={href(addDays(day, -1))} size="icon" variant="ghost" aria-label="Vorige dag" scroll={false}><ChevronLeft /></LinkButton><LinkButton href={href(addDays(day, 1))} size="icon" variant="ghost" aria-label="Volgende dag" scroll={false} className={day >= today ? "invisible" : ""}><ChevronRight /></LinkButton></div></div>
-          {picked.length ? <Rows>{picked.map((a) => <ActivityItem key={a.id} a={a} today={today} showDate={false} badge={a.countsAsSport ? undefined : "Dagelijks"} />)}</Rows> : <p className="text-fg-2">Geen activiteit op deze dag.</p>}
+          {picked.length ? <Rows>{picked.map((a) => <ActivityItem key={a.id} a={a} today={today} showDate={false} badge={a.countsAsSport || a.loose ? undefined : "Dagelijks"} />)}</Rows> : <p className="text-fg-2">Geen activiteit op deze dag.</p>}
           {report && <LinkButton href={`/verslag?dag=${day}`} className="mt-3 w-full">Verslag van deze dag</LinkButton>}
         </section>
       </div>

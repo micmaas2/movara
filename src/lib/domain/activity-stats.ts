@@ -45,12 +45,11 @@ const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
 /**
  * Eén keer sporten kan uit meer activiteiten bestaan, zoals infietsen en daarna krachttraining. Wat binnen een half uur op
  * elkaar volgt is samen één sportmoment, in de gym binnen twee uur, en dat heet kracht als er kracht bij zat. Sets
- * die je zelf toevoegde horen bij de krachttraining van die dag, ook als je ze later invult.
+ * die je zelf toevoegde zijn nooit een sportmoment, ook niet op een dag zonder training.
  */
 export function moments(rows: ActivityRow[]): Moment[] {
   const out: { row: ActivityRow; end: number; gym: boolean; cardioS: number }[] = [];
-  const gym = new Set(rows.filter((r) => r.category === "strength" && r.source !== "workout").map((r) => r.date));
-  for (const r of rows.filter((x) => x.source !== "workout" || x.category !== "strength" || !gym.has(x.date)).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+  for (const r of rows.filter((x) => !x.loose).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
     const start = Date.parse(r.startedAt), end = start + r.durationS * 1000, last = out.at(-1), here = inGym(r), strength = r.category === "strength", cardioS = strength ? 0 : r.durationS;
     if (last && last.row.date === r.date && start - last.end <= (here && last.gym ? GYM_GAP : GAP)) {
       if (strength) last.row = { ...last.row, category: "strength" };
@@ -90,6 +89,7 @@ export type HeatDay = { date: string; count: number; kinds: HeatKind[] };
  */
 export function heatmap(rows: (ActivityRow & { countsAsSport: boolean })[], today: string, day: string): { from: string; to: string; weeks: HeatDay[][]; months: { month: string; at: number }[]; perMonth: ({ month: string } & Record<HeatKind, number>)[] } {
   const span = HEAT_WEEKS * 7, latest = addDays(weekStart(today), 7 - span), back = day < latest ? Math.ceil(diffDays(latest, day) / span) : 0, from = addDays(latest, -back * span), last = addDays(from, span - 1), to = last < today ? last : today;
+  rows = rows.filter((r) => !r.loose);
   const byDay = new Map<string, HeatDay>(), perMonth = new Map<string, { month: string } & Record<HeatKind, number>>();
   const inside = between(rows, from, to) as typeof rows, work = inside.filter((r) => r.typeId === COMMUTE);
   for (const r of inside) { const d = byDay.get(r.date) ?? { date: r.date, count: 0, kinds: [] }; d.count++; byDay.set(r.date, d); }
