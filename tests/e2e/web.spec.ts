@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -134,6 +134,15 @@ test("COMMIT uit de repo wordt een training met sets, en alleen een vollediger v
   await press.click(); await page.getByRole("button", { name: "Toon als tabel" }).click(); await expect(page.getByRole("table")).toContainText("74 kg");
 });
 
+test("COMMIT geeft een training die doorloopt een nieuwe code, en die vervangt de kortere versie", async () => {
+  const time = (t: string) => `${iso(13)}T${t}:00Z`, set = { reps: { value: 10 }, weight: { value: 47, unit: "kg" } }, source = { code: "fitness_machine" };
+  const lift = (code: string, name: string, t: string, n: number) => ({ code, name, completedAt: time(t), source, attributes: { sets_of_reps_and_weight_or_duration_and_weight: Array(n).fill(set) } }), bike = { code: "e3", name: "Bike Ergometer", completedAt: time("12:00"), source, attributes: { duration: { value: 1200, unit: "sec" } } };
+  const put = (sha: string, code: string, t: string, exercises: unknown[]) => repo.set("inbox/commit.json", { sha, content: Buffer.from(JSON.stringify({ at: new Date().toISOString(), workouts: [{ code, completedAt: time(t), timezone: "Europe/Amsterdam", exercises }] })).toString("base64") }), before = count("workouts");
+  put("n1", "e2", "11:39", [lift("e1", "EGYM Chest Press", "11:26", 1), lift("e2", "EGYM Leg Press", "11:39", 1)]); await save(page); expect(count("workouts")).toBe(before + 1);
+  put("n2", "e3", "12:00", [lift("e1", "EGYM Chest Press", "11:26", 2), lift("e2", "EGYM Leg Press", "11:39", 1), bike]); await save(page); expect(count("workouts")).toBe(before + 1);
+  await page.goto(`/#/verslag?dag=${iso(13)}`); await expect(page.getByText("3 sets op 2 apparaten")).toBeVisible(); await expect(page.getByText("20 min", { exact: true })).toBeVisible();
+});
+
 test("back-upbestand, en eerder gemaakte foto's blijven bewaard", async ({ browser }) => {
   test.setTimeout(60_000);
   await page.goto("/#/lichaam"); await expect(page.getByRole("button", { name: "Maten", exact: true })).toBeVisible(); await expect(page.locator("main").getByText(/foto/i)).toHaveCount(0);
@@ -175,7 +184,9 @@ test("melding met verslag: aanzetten, versturen vanuit de repo, tonen en openen"
   expect(await send()).toContain("1 melding verstuurd"); expect(JSON.parse(read(got[0])).title).toBe("Meldingen staan aan"); expect(await send()).toContain("0 meldingen");
   const inbox = JSON.stringify({ at: new Date().toISOString(), activities: [{ activityId: 91, activityName: "Meldloop", startTimeGMT: `${iso(1)} 08:00:00`, duration: 2400, distance: 6000, averageHR: 150, activityType: { typeKey: "running" } }] });
   writeFileSync(path.join(dir, "inbox/garmin.json"), inbox); repo.set("inbox/garmin.json", { sha: "g9", content: Buffer.from(inbox).toString("base64") });
-  code = 500; expect(await send()).toContain("0 meldingen"); code = 201; expect(await send()).toContain("1 melding verstuurd"); expect(await send()).toContain("0 meldingen");
+  // Net nog een set gedaan: dan komt er nog niets over vandaag.
+  const now = new Date().toISOString(); writeFileSync(path.join(dir, "inbox/commit.json"), JSON.stringify({ workouts: [{ code: "b", completedAt: now, createdAt: now, exercises: [{ code: "b", name: "EGYM Leg Press", completedAt: now, createdAt: now, attributes: { sets_of_reps_and_weight_or_duration_and_weight: [{ reps: { value: 10 }, weight: { value: 60, unit: "kg" } }] } }] }] }));
+  code = 500; expect(await send()).toContain("0 meldingen"); code = 201; expect(await send()).toContain("1 melding verstuurd"); const again = await send(); expect(again).toContain("0 meldingen"); expect(again).toContain("Mogelijk nog aan het trainen"); rmSync(path.join(dir, "inbox/commit.json"));
   const message = read(got[1]); expect(JSON.parse(message)).toMatchObject({ title: expect.stringContaining("hardlopen"), body: expect.stringContaining("6 km in 40 min."), url: `#/verslag?dag=${iso(1)}` });
 
   const cdp = await ctx.newCDPSession(page), id = new Promise<string>((ok) => cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => { const r = e.registrations.find((x) => !x.isDeleted); if (r) ok(r.registrationId); })); await cdp.send("ServiceWorker.enable");
@@ -183,7 +194,8 @@ test("melding met verslag: aanzetten, versturen vanuit de repo, tonen en openen"
   const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title} ${n.body}`)); await expect.poll(async () => (await shown()).join()).toContain("6 km in 40 min.");
   // Wat de service worker bij een tik naar een open venster stuurt.
   await save(page); await page.evaluate((open) => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open } })), JSON.parse(message).url as string);
-  await expect(page.getByRole("heading", { name: "Je loop" })).toBeVisible(); await expect(page.getByText("6:40 per kilometer")).toBeVisible(); await expect(page.getByText("Let hier de volgende keer op")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Je loop" })).toBeVisible(); await expect(page.getByText("6:40", { exact: true })).toBeVisible();
+  await page.getByTestId("volgende").first().click(); await expect(page.getByRole("dialog").locator("p").first()).toBeVisible(); await page.getByRole("button", { name: "Sluiten" }).click();
 
   await page.goto("/#/instellingen/integraties"); await page.getByRole("switch", { name: "Verslag na een training" }).click(); await expect.poll(() => repo.has("meldingen/toestel.json")).toBe(false); push.close();
 });

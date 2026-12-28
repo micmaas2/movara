@@ -10,7 +10,7 @@ import type { MuscleId } from "./types";
  */
 export type Machine = { slug: string } | { slug: string; name: string; primary: MuscleId[]; secondary: MuscleId[] };
 export type IncomingSession = {
-  externalId: string; title: string; startedAt: Date; durationS: number; calories: number | null;
+  externalId: string; /** Codes van alle oefeningen. COMMIT noemt een training naar de laatste oefening, dus hij krijgt een nieuwe code zolang je doorgaat. */ codes: string[]; title: string; startedAt: Date; durationS: number; calories: number | null;
   exercises: { machine: Machine; sets: { weightKg: number; reps: number }[] }[]; raw: unknown;
 };
 
@@ -77,6 +77,11 @@ export function parseTest(m: Obj): IncomingTest | null {
   return label && at !== null && kg > 0 && m.source === "fitness_machine" ? { machine: machine(label), at: new Date(at), kg } : null;
 }
 
+/** Zo lang na de laatste set of rit kan een training nog doorgaan. Een blok van twintig minuten fietsen staat pas in COMMIT als het klaar is. */
+export const REST_MS = 25 * 60_000;
+/** Wanneer er voor het laatst iets bij COMMIT binnenkwam. Een tweede set houdt de tijd van de eerste, alleen `createdAt` schuift mee. */
+export const lastSeen = (workouts: Obj[]) => Math.max(0, ...workouts.flatMap((w) => { const zone = text(w.timezone) ?? "Europe/Amsterdam"; return [w, ...list(w.exercises)].flatMap((x) => [time(x.completedAt, zone) ?? 0, time(x.createdAt, zone) ?? 0]); }));
+
 const MAX = 4 * 3600, PER_SET = 75;
 export function parseCommit(w: Obj): { session: IncomingSession | null; cardio: IncomingActivity[] } {
   const none = { session: null, cardio: [] }, code = text(w.code), zone = text(w.timezone) ?? "Europe/Amsterdam", end = time(w.completedAt, zone) ?? time(w.createdAt, zone);
@@ -94,7 +99,7 @@ export function parseCommit(w: Obj): { session: IncomingSession | null; cardio: 
     const durationS = Math.min(MAX, Math.max(60, n * PER_SET, Math.round((last - first) / 1000))), kcal = Math.round(lifts.reduce((t, x) => t + x.kcal, 0));
     const by = new Map<string, IncomingSession["exercises"][number]>();
     for (const x of lifts) { const m = machine(x.label), at = by.get(m.slug); if (at) at.sets.push(...x.sets); else by.set(m.slug, { machine: m, sets: [...x.sets] }); }
-    session = { externalId: code, title: (text(w.workoutPlanLabel) ?? "COMMIT-training").slice(0, 80), startedAt: new Date(last - durationS * 1000), durationS, calories: kcal || null, exercises: [...by.values()], raw: w };
+    session = { externalId: code, codes: exercises.flatMap((x) => text(x.e.code) ?? []), title: (text(w.workoutPlanLabel) ?? "COMMIT-training").slice(0, 80), startedAt: new Date(last - durationS * 1000), durationS, calories: kcal || null, exercises: [...by.values()], raw: w };
   }
 
   const cardio = exercises.filter((x) => !x.sets.length).flatMap((x): IncomingActivity[] => {

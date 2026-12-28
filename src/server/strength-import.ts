@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { schema as s, type Tx } from "@/db";
 import type { IncomingSession, IncomingTest, Machine } from "@/lib/domain/commit-parse";
 import { dayInZone } from "@/lib/domain/dates";
@@ -22,6 +22,25 @@ async function exerciseId(tx: Tx, profileId: string, m: Machine) {
 }
 
 /**
+ * Haalt eerdere, kortere versies van dezelfde training weg. COMMIT geeft een training een nieuwe code als je na het ophalen
+ * nog een oefening deed. Geeft terug of de training mag worden opgeslagen: wat je zelf aanpaste of verwijderde blijft zoals het is.
+ */
+async function replaceEarlier(tx: Tx, source: string, i: IncomingSession): Promise<boolean> {
+  const codes = i.codes.filter((c) => c !== i.externalId);
+  if (!codes.length) return true;
+  const old = await tx.select({ id: s.activities.id, editedAt: s.activities.editedAt, deletedAt: s.activities.deletedAt, revision: s.workouts.revision, sets: count(s.workoutSets.id) }).from(s.activities)
+    .innerJoin(s.workouts, eq(s.workouts.activityId, s.activities.id)).leftJoin(s.workoutExercises, eq(s.workoutExercises.workoutId, s.workouts.id)).leftJoin(s.workoutSets, eq(s.workoutSets.workoutExerciseId, s.workoutExercises.id))
+    .where(and(eq(s.activities.sourceId, source), inArray(s.activities.externalId, codes), ne(s.activities.externalId, i.externalId))).groupBy(s.activities.id, s.workouts.id);
+  if (old.some((o) => o.editedAt || o.deletedAt || o.revision > 0 || o.sets > i.exercises.reduce((n, e) => n + e.sets.length, 0))) return false;
+  for (const o of old) {
+    // De nieuwe versie kan al bewaard zijn als dubbele van de oude.
+    await tx.update(s.activities).set({ duplicateOf: null }).where(eq(s.activities.duplicateOf, o.id));
+    await tx.delete(s.activities).where(eq(s.activities.id, o.id));
+  }
+  return true;
+}
+
+/**
  * Slaat krachttrainingen met sets van een andere app op als afgeronde trainingen. Veilig te herhalen. Wat de gebruiker
  * aanpaste of verwijderde blijft zo. EGYM geeft soms een onvolledige kopie terug, dus alleen een versie met meer sets vervangt de vorige.
  */
@@ -31,6 +50,7 @@ export async function importSessions(tx: Tx, ctx: Ctx, kind: string, items: Inco
   const source = await sourceId(tx, ctx.profileId, kind);
   const [type] = await tx.select().from(s.activityTypes).where(and(eq(s.activityTypes.slug, "krachttraining"), isNull(s.activityTypes.profileId)));
   for (const i of items) {
+    if (!(await replaceEarlier(tx, source, i))) { out.unchanged++; continue; }
     const id = stableId(`activiteit:${source}:${i.externalId}`), workoutId = stableId(`training:${source}:${i.externalId}`);
     const base = { title: i.title, startedAt: i.startedAt, timezone: ctx.tz, localDate: dayInZone(i.startedAt, ctx.tz), durationS: i.durationS };
     const training = { name: i.title, startedAt: i.startedAt, finishedAt: new Date(i.startedAt.getTime() + i.durationS * 1000) };

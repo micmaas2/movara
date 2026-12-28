@@ -9,9 +9,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: ophalen
 jobs:
   ophalen:
+    concurrency: ophalen
+    outputs:
+      bezig: ${{ steps.melden.outputs.bezig }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -34,11 +36,34 @@ jobs:
           test -d inbox || exit 0
           git add inbox
           git commit -m "Nieuwe gegevens opgehaald" || exit 0
-          git pull --rebase
+          git pull --rebase -X theirs
           git push
       # Pas na het bewaren, zodat het verslag er al staat als je op de melding tikt.
       - if: ${{ !cancelled() }}
+        id: melden
         run: node melden.mjs
         env:
+          COMMIT_EMAIL: ${{ secrets.COMMIT_EMAIL || secrets.COMMIT_U }}
+          COMMIT_PASSWORD: ${{ secrets.COMMIT_PASSWORD || secrets.COMMIT_P }}
+  # Alleen als je nog aan het trainen kunt zijn: wacht tot er een tijd niets bij kwam, haal opnieuw op en meld dan pas.
+  melden:
+    needs: ophalen
+    if: ${{ !cancelled() && needs.ophalen.outputs.bezig == 'true' }}
+    concurrency: melden
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          git config user.name "Movara"
+          git config user.email "actions@users.noreply.github.com"
+          node melden.mjs
+        env:
+          WACHTEN: "1"
           COMMIT_EMAIL: ${{ secrets.COMMIT_EMAIL || secrets.COMMIT_U }}
           COMMIT_PASSWORD: ${{ secrets.COMMIT_PASSWORD || secrets.COMMIT_P }}

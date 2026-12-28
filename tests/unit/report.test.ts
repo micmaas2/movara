@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
-import { fromInbox, lastReport, newReports } from "@/lib/domain/inbox";
+import { fromInbox, lastReport, newReports, stillBusy } from "@/lib/domain/inbox";
 import type { CoachData } from "@/lib/domain/insights";
 import { reportPush, trainingReport } from "@/lib/domain/report";
+import { reportView } from "@/lib/domain/report-view";
 import { followed } from "@/lib/domain/sport-tip";
 import type { ActivityRow, LiftSession } from "@/lib/domain/types";
 import { bewijs, versleutel } from "../../data-repo/webpush.mjs";
@@ -43,6 +44,37 @@ describe("verslag", () => {
   });
 });
 
+describe("verslag in beeld", () => {
+  const before = "2026-12-19", names = ["commit-seated-row", "chest-press-machine", "leg-press", "lat-pulldown"], old = names.map((s) => lift(s, before, 60, [10]));
+  it("zet elk apparaat in de vaste volgorde, met wat er veranderde", () => {
+    const s = reportView(data({ lifts: [...old, lift("commit-seated-row", today, 60, [10]), lift("chest-press-machine", today, 62, [10]), lift("leg-press", today, 55, [10]), lift("lat-pulldown", today, 60, [12]), lift("commit-back-extension", today, 80, [10])] }), today)!.strength!;
+    expect(s.rows.map((r) => [r.slug, r.trend, r.delta])).toEqual([["chest-press-machine", "up", "+2 kg"], ["commit-seated-row", "same", null], ["leg-press", "down", "−5 kg"], ["lat-pulldown", "up", "+2 keer"], ["commit-back-extension", "new", null]]);
+    expect(s).toMatchObject({ verdict: "Sterker dan vorige keer", up: 2, same: 1, down: 1, sets: 5 });
+  });
+  it("noemt meer gewicht met veel minder herhalingen geen vooruitgang", () => {
+    expect(reportView(data({ lifts: [...old, lift("chest-press-machine", today, 62, [6])] }), today)!.strength).toMatchObject({ verdict: "Iets minder dan vorige keer", rows: [{ trend: "down" }] });
+    expect(reportView(data({ lifts: [lift("chest-press-machine", today, 62, [6])] }), today)!.strength).toMatchObject({ verdict: "Je eerste keer", up: 0, down: 0 });
+  });
+  it("geeft hooguit drie dingen voor de volgende keer", () => {
+    const next = reportView(data({ lifts: ["2026-12-05", "2026-12-12", before, today].flatMap((d) => names.map((s) => lift(s, d, 60, [12]))) }), today)!.next;
+    expect(next).toHaveLength(3); expect(next[0]).toMatchObject({ move: "heavier", was: "was 60 kg" });
+  });
+  it("raadt geen extra set aan die je net al deed", () => {
+    const tests = [["2026-11-20", 100], ["2026-12-26", 80]].map(([date, kg]) => ({ exerciseId: "chest-press-machine", exerciseSlug: "chest-press-machine", exerciseName: "chest-press-machine", date, kg })) as CoachData["tests"];
+    const next = (sets: number[]) => reportView(data({ tests, lifts: [...["2026-12-05", "2026-12-12", before].map((d) => lift("chest-press-machine", d, 60, [8])), lift("chest-press-machine", today, 60, sets)] }), today)!.next.map((x) => x.move);
+    expect(next([8])).toContain("more_sets"); expect(next([8, 8])).not.toContain("more_sets");
+  });
+  it("laat van een loop de zwaarte en het tempo zien", () => {
+    const splits = [420, 400, 380, 400].map((seconds, i) => ({ km: i < 3 ? 1 : 0.4, seconds })), c = reportView(data({ activities: [run("2026-12-20"), run("2026-12-26", { durationS: 2280, vo2max: 46, hrZones: { seconds: [200, 1600, 300, 100, 0] }, splits })] }), "2026-12-26")!.cardio[0];
+    expect(c.verdict).toBe("Rustige loop"); expect(c.effort.map((e) => e.seconds)).toEqual([1800, 300, 100]); expect(c.splits).toHaveLength(3);
+    expect(c.stats).toContainEqual({ label: "Per kilometer", value: "6:20", delta: "0:20 sneller", better: true });
+  });
+  it("zwijgt over afstand en tempo als de gps niet klopte", () => {
+    const c = reportView(data({ activities: [run("2026-12-20"), run("2026-12-26", { gpsOff: true, splits: [1, 2, 3].map(() => ({ km: 1, seconds: 400 })) })] }), "2026-12-26")!.cardio[0];
+    expect(c).toMatchObject({ gpsOff: true, splits: [], stats: [{ label: "Hartslag" }] });
+  });
+});
+
 describe("verslag uit de opgehaalde bestanden", () => {
   const garmin = { activities: [{ activityId: 7, startTimeGMT: "2026-12-26 10:20:00", duration: 3200, distance: 7500, activityType: { typeKey: "running" } }, { activityId: 8, startTimeGMT: "2026-12-26 07:20:00", duration: 1500, distance: 9400, activityType: { typeKey: "e_bike_fitness" } }] };
   const set = { reps: { value: 10 }, weight: { value: 60, unit: "kg" } }, commit = { workouts: [{ code: "a", timezone: "Europe/Amsterdam", completedAt: "2026-12-27T12:00:00Z", exercises: [{ name: "EGYM Leg Press", completedAt: "2026-12-27T12:00:00Z", attributes: { sets_of_reps_and_weight_or_duration_and_weight: [set, set] } }] }] };
@@ -52,6 +84,11 @@ describe("verslag uit de opgehaalde bestanden", () => {
     expect(all[1]).toMatchObject({ title: "Verslag van zondag: kracht", url: "#/verslag?dag=2026-12-27" }); expect(all[1].body).toContain("1 oefening, 2 sets.");
     expect(newReports(d, { "2026-12-26": ["cardio"], "2026-12-27": ["strength"] }, "2026-12-25")).toEqual([]); expect(newReports(d, {}, "2026-12-28")).toEqual([]);
     expect(lastReport(d)?.date).toBe("2026-12-27"); expect(lastReport(fromInbox(null, null, "Europe/Amsterdam"))).toBeNull();
+  });
+  it("wacht zolang er nog iets bij kan komen, ook als een tweede set de tijd van de eerste houdt", () => {
+    const w = (at: string, created: string) => ({ workouts: [{ completedAt: at, createdAt: at, exercises: [{ completedAt: at, createdAt: created }] }] }), m = 60_000, now = Date.parse("2026-12-28T12:10:00Z");
+    expect(stillBusy(w("2026-12-28T11:39:00Z", "2026-12-28T11:39:06Z"), now)).toBe(0); expect(stillBusy(w("2026-12-28T11:39:00Z", "2026-12-28T12:05:00Z"), now)).toBe(20 * m);
+    expect(stillBusy(null, now)).toBe(0); expect(stillBusy(w("2026-12-30T11:39:00Z", "2026-12-30T11:39:00Z"), now)).toBe(0);
   });
   it("data-repo/verslag.mjs hoort bij deze regels (npm run build:verslag)", async () => {
     const root = path.resolve(import.meta.dirname, "../.."), r = await build({ entryPoints: [`${root}/src/lib/domain/inbox.ts`], absWorkingDir: root, bundle: true, format: "esm", platform: "node", target: "node22", alias: { "@": "./src" }, charset: "utf8", write: false });

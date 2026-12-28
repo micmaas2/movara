@@ -272,6 +272,11 @@ function parseTest(m) {
   const label2 = text(obj(m.exercise).label), at2 = time(m.createdAt, text(m.timezone) ?? "UTC"), kg2 = kilos(m.strength);
   return label2 && at2 !== null && kg2 > 0 && m.source === "fitness_machine" ? { machine: machine(label2), at: new Date(at2), kg: kg2 } : null;
 }
+var REST_MS = 25 * 6e4;
+var lastSeen = (workouts) => Math.max(0, ...workouts.flatMap((w) => {
+  const zone = text(w.timezone) ?? "Europe/Amsterdam";
+  return [w, ...list(w.exercises)].flatMap((x) => [time(x.completedAt, zone) ?? 0, time(x.createdAt, zone) ?? 0]);
+}));
 var MAX = 4 * 3600;
 var PER_SET = 75;
 function parseCommit(w) {
@@ -292,7 +297,7 @@ function parseCommit(w) {
       if (at2) at2.sets.push(...x.sets);
       else by.set(m.slug, { machine: m, sets: [...x.sets] });
     }
-    session = { externalId: code, title: (text(w.workoutPlanLabel) ?? "COMMIT-training").slice(0, 80), startedAt: new Date(last - durationS * 1e3), durationS, calories: kcal || null, exercises: [...by.values()], raw: w };
+    session = { externalId: code, codes: exercises.flatMap((x) => text(x.e.code) ?? []), title: (text(w.workoutPlanLabel) ?? "COMMIT-training").slice(0, 80), startedAt: new Date(last - durationS * 1e3), durationS, calories: kcal || null, exercises: [...by.values()], raw: w };
   }
   const cardio2 = exercises.filter((x) => !x.sets.length).flatMap((x) => {
     const durationS = seconds(x.a.duration), distanceM = meters(x.a.distance), hr = amount(x.a.average_heart_rate)?.n ?? 0;
@@ -745,7 +750,10 @@ function fromInbox(garmin, commit, tz, now = /* @__PURE__ */ new Date()) {
   }));
   return { today: dayInZone(now, tz), goal: "muscle", activities: trusted(activities).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
 }
-var lastStrengthEnd = (commit) => Math.max(0, ...rows(commit?.workouts).map(parseCommit).flatMap(({ session: s }) => s ? [s.startedAt.getTime() + s.durationS * 1e3] : []));
+function stillBusy(commit, now = Date.now()) {
+  const left = lastSeen(rows(commit?.workouts)) + REST_MS - now;
+  return left > 0 && left <= REST_MS ? left : 0;
+}
 var message = (r, parts) => ({ date: r.date, parts: r.parts, ...reportPush(r, parts.length === 1 ? parts[0] : void 0), url: `#/verslag?dag=${r.date}` });
 function newReports(d, sent, since) {
   const days2 = [...new Set([...d.activities, ...d.lifts].map((x) => x.date))].filter((x) => x >= since && x <= d.today).sort();
@@ -765,6 +773,6 @@ export {
   addDays,
   fromInbox,
   lastReport,
-  lastStrengthEnd,
-  newReports
+  newReports,
+  stillBusy
 };

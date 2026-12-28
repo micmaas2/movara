@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { canon, merge, type Doc, type Docs } from "@/lib/domain/merge";
 import { easyHr, toActivity, toRest, toSleep, type Obj } from "@/lib/domain/garmin-parse";
-import { parseCommit, parseTest } from "@/lib/domain/commit-parse";
+import { lastSeen, parseCommit, parseTest, REST_MS } from "@/lib/domain/commit-parse";
 import { dayInZone } from "@/lib/domain/dates";
 import { importActivities, type IncomingActivity } from "@/server/activities";
 import { loadContext, sourceId } from "@/server/context";
@@ -101,11 +101,11 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
   },
 };
 /** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen en de VO2 max. */
-const READ = { garmin: "sync:garmin:3", commit: "sync:commit:2" } as const;
-const ASK = "ophalen/verzoek.json", ASK_MS = 2 * 3_600_000;
-/** Vraagt de repo om nieuwe gegevens, hooguit één keer per twee uur over alle toestellen samen. Het schema van GitHub loopt vaak uren achter. */
+const READ = { garmin: "sync:garmin:3", commit: "sync:commit:3" } as const;
+const ASK = "ophalen/verzoek.json", ASK_MS = 2 * 3_600_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
+/** Vraagt de repo om nieuwe gegevens, hooguit één keer per twee uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
 async function askFetch(gh: ReturnType<typeof github>) {
-  const fresh = (t: string | null | undefined) => !!t && Date.now() - Date.parse(t) < ASK_MS;
+  const busy = Number(await getMeta(BUSY)), fresh = (t: string | null | undefined) => !!t && Date.now() - Date.parse(t) < (Date.parse(t) < busy ? ASK_BUSY_MS : ASK_MS);
   if (fresh(await getMeta("sync:gevraagd")) || !(await gh.list("inbox")).length) return;
   const old = await gh.read(ASK), at = old && String((JSON.parse(new TextDecoder().decode(old.bytes)) as { at?: string }).at);
   if (fresh(at)) { await setMeta("sync:gevraagd", at!); return; }
@@ -132,6 +132,7 @@ async function readInbox(gh: ReturnType<typeof github>) {
       await rebuildRecords(tx as never, ctx.profileId);
       await tx.update(s.activitySources).set(d.error ? { status: "error", lastError: d.error } : { status: "ok", lastError: null, lastSyncAt: new Date(d.at ?? Date.now()), lastResult }).where(eq(s.activitySources.id, source));
     });
+    if (kind === "commit") await setMeta(BUSY, String(lastSeen(rows(d.workouts)) + REST_MS));
     await setMeta(READ[kind], file.sha);
     any = true;
   }

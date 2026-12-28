@@ -12,7 +12,7 @@ export const MOVE_LABEL: Record<Move, string> = { lighter: "Lichter", heavier: "
 /** Hoe vaak je een apparaat vandaag doet, één set per keer. */
 export type Times = 1 | 2 | 3;
 /** `now` is wat je vandaag doet, `why` waarom. */
-export type MachineAdvice = { id: string; name: string; times: Times; move: Move; now: string; why: string };
+export type MachineAdvice = { id: string; name: string; times: Times; move: Move; now: string; why: string; /** Kort, naast wat het nu is: "63 kg" en "was 68 kg". */ next?: { value: string; was: string } };
 /** Een oefening buiten het rondje, die je zelf vastlegt. `advice` ontbreekt zolang je hem nog niet deed. */
 export type Extra = { slug: string; name: string; times: Times; mine: LooseExercise | null; advice: MachineAdvice | null };
 /** `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. */
@@ -25,7 +25,7 @@ const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg
 const EXTRAS: { muscle: MuscleId; slug: string; name: string }[] = [
   { muscle: "shoulders", slug: "shoulder-press-machine", name: "Shoulder press" }, { muscle: "biceps", slug: "dumbbell-curl", name: "Dumbbell curl" }, { muscle: "triceps", slug: "triceps-pushdown", name: "Triceps pushdown" },
 ];
-const place = (id: string) => (ROUND.indexOf(id) + 1 || ROUND.length + 1);
+export const place = (id: string) => (ROUND.indexOf(id) + 1 || ROUND.length + 1);
 /** Zakken je herhalingen binnen drie of meer sets ver weg, dan voegt de laatste set weinig toe. */
 function dropsOff(l: LiftSession | undefined) {
   const s = l ? workSets(l) : [], first = s[0], last = s.at(-1);
@@ -64,19 +64,19 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
   const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h)), known = [...j.all, ...skipped];
   const advise = (h: (typeof known)[number]): MachineAdvice => {
     const t = h.at(-1)!, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && l.date <= d.today), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
-    const as = (move: Move, now: string, why: string) => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, now, why }), usual = `${t.reps} ${t.reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
+    const as = (move: Move, now: string, why: string, value?: string, was = kg(t.weight)): MachineAdvice => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, now, why, ...(value && { next: { value, was: `was ${was}` } }) }), usual = `${t.reps} ${t.reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
     const heavy = j.heavy.find((x) => x.slug === t.slug), light = j.light.find((x) => x.slug === t.slug), back = j.back.find((x) => x.t.slug === t.slug), stuck = j.stuck.find((x) => x.slug === t.slug), weak = j.weak.find((x) => x.slug === t.slug);
     if (skipped.includes(h)) return as("same", usual, `Dit deed je al ${Math.floor(diffDays(d.today, t.date) / 7)} weken niet. Begin gerust iets lichter.`);
-    if (heavy) return as("lighter", `${kg(heavy.next)} in plaats van ${kg(t.weight)}`, `Vorige keer haalde je ${t.reps} herhalingen, op je andere apparaten ongeveer ${heavy.goal}.`);
+    if (heavy) return as("lighter", `${kg(heavy.next)} in plaats van ${kg(t.weight)}`, `Vorige keer haalde je ${t.reps} herhalingen, op je andere apparaten ongeveer ${heavy.goal}.`, kg(heavy.next));
     // Slecht hersteld: niets zwaarder of meer.
     if (first) return as("same", usual, "Vandaag liever niet zwaarder of meer.");
-    if (light) return as("heavier", `${kg(heavier(t))} in plaats van ${kg(t.weight)}`, `Je haalde ${light.times} keer op rij al je herhalingen.`);
-    if (back) return as("heavier", `${kg(fit((back.b.weight + t.weight) / 2, t))} in plaats van ${kg(t.weight)}`, `Op ${dateShort(back.b.date)} deed je ${back.b.reps} keer ${kg(back.b.weight)}. Had je een reden om te verlagen, laat het dan zo.`);
-    if (weak) return as(easy ? "same" : "more_sets", usual, `Je deed er meestal één set en je krachtmeting ging van ${kg(weak.from!.value)} naar ${kg(weak.now)}.`);
+    if (light) return as("heavier", `${kg(heavier(t))} in plaats van ${kg(t.weight)}`, `Je haalde ${light.times} keer op rij al je herhalingen.`, kg(heavier(t)));
+    if (back) return as("heavier", `${kg(fit((back.b.weight + t.weight) / 2, t))} in plaats van ${kg(t.weight)}`, `Op ${dateShort(back.b.date)} deed je ${back.b.reps} keer ${kg(back.b.weight)}. Had je een reden om te verlagen, laat het dan zo.`, kg(fit((back.b.weight + t.weight) / 2, t)));
+    if (weak) return as(easy ? "same" : "more_sets", usual, `Je deed er meestal één set en je krachtmeting ging van ${kg(weak.from!.value)} naar ${kg(weak.now)}.`, easy ? undefined : `${times}x`, "1x");
     if (three) return as("same", usual, "Twee sets gaan al een paar weken goed. Lukt de derde niet helemaal, dan is dat prima.");
     const drop = dropsOff(lifts.sort((a, b) => a.date.localeCompare(b.date)).at(-1));
     if (drop) return as("same", usual, `Bij ${drop.sets} sets zakte je van ${drop.first} naar ${drop.last} herhalingen. Minder sets is hier genoeg.`);
-    if (stuck) return as("approach", `15 herhalingen met ${kg(fit(t.weight * 0.85, t))}`, `Je kracht staat hier ${stuck.stalledWeeks} weken stil. Doe dit een paar weken en bouw dan weer op.`);
+    if (stuck) return as("approach", `15 herhalingen met ${kg(fit(t.weight * 0.85, t))}`, `Je kracht staat hier ${stuck.stalledWeeks} weken stil. Doe dit een paar weken en bouw dan weer op.`, `15 × ${kg(fit(t.weight * 0.85, t))}`, `${t.reps} × ${kg(t.weight)}`);
     return as("same", usual, t.reps < t.target ? `Haal eerst ${t.target} herhalingen, dan kan het zwaarder.` : "Haal je dit nog een paar keer, dan kan het zwaarder.");
   };
   const machines = known.filter((h) => !own.has(h.at(-1)!.id)).map(advise).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));

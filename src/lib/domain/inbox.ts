@@ -2,7 +2,7 @@ import { ACTIVITY_TYPES } from "@/db/reference/activity-types";
 import { EXERCISES } from "@/db/reference/exercises";
 import type { IncomingActivity } from "@/server/activities";
 import { isDuplicate, walkCounts } from "./activity-stats";
-import { parseCommit, parseTest, type Machine } from "./commit-parse";
+import { lastSeen, parseCommit, parseTest, REST_MS, type Machine } from "./commit-parse";
 import { dayInZone } from "./dates";
 import { trusted } from "./fitness";
 import { easyHr, toActivity, type Obj } from "./garmin-parse";
@@ -44,8 +44,8 @@ export function fromInbox(garmin: Garmin, commit: Commit, tz: string, now = new 
   return { today: dayInZone(now, tz), goal: "muscle", activities: trusted(activities).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
 }
 
-/** Wanneer de laatste krachttraining klaar was. EGYM geeft een training ook al terug terwijl je nog bezig bent. */
-export const lastStrengthEnd = (commit: Commit) => Math.max(0, ...rows(commit?.workouts).map(parseCommit).flatMap(({ session: s }) => (s ? [s.startedAt.getTime() + s.durationS * 1000] : [])));
+/** Hoeveel milliseconden een training nog kan doorgaan, of 0. EGYM geeft een training ook al terug terwijl je nog bezig bent. */
+export function stillBusy(commit: Commit, now = Date.now()): number { const left = lastSeen(rows(commit?.workouts)) + REST_MS - now; return left > 0 && left <= REST_MS ? left : 0; }
 
 export type Message = { date: string; parts: Part[]; title: string; body: string; url: string };
 const message = (r: Report, parts: Part[]): Message => ({ date: r.date, parts: r.parts, ...reportPush(r, parts.length === 1 ? parts[0] : undefined), url: `#/verslag?dag=${r.date}` });

@@ -127,3 +127,13 @@ export function Sparkline({ values, color = "var(--fg-3)", reversed, className }
   const lo = Math.min(...values), hi = Math.max(...values), r = hi - lo || 1, pts = values.map((v, i) => { const y = (v - lo) / r; return [2 + (i / (values.length - 1)) * 92, 3 + (reversed ? y : 1 - y) * 22]; });
   return <svg viewBox="0 0 98 28" className={cn("h-7 w-[98px]", className)} aria-hidden><polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><circle cx={pts.at(-1)![0]} cy={pts.at(-1)![1]} r="3" fill={color} /></svg>;
 }
+
+/** Tempo per kilometer rond je gemiddelde: omhoog is sneller. Zo is ook een klein verschil te zien, zonder een as die ergens halverwege begint. */
+export function PaceBars({ data }: { data: { km: number; pace: number }[] }) {
+  const avg = data.reduce((n, d) => n + d.pace, 0) / data.length, most = Math.max(avg * 0.05, ...data.map((d) => Math.abs(d.pace - avg))), every = Math.ceil(data.length / 8);
+  return (
+    <div role="img" aria-label="Staafdiagram van je tempo per kilometer. Gebruik de tabelweergave voor alle waarden." className="flex gap-1.5">{data.map((d, i) => { const up = d.pace <= avg, h = (Math.abs(d.pace - avg) / most) * 100, show = i % every === 0; return (
+      <div key={d.km} className="min-w-0 flex-1 text-center"><div className="relative h-20"><span className="absolute inset-x-[-3px] top-1/2 border-t border-line-strong" /><span className={cn("absolute inset-x-0 mx-auto min-h-0.5 max-w-7", up ? "bottom-1/2 rounded-t-[4px]" : "top-1/2 rounded-b-[4px]")} style={{ height: `${h / 2}%`, background: up ? "var(--c-run)" : "color-mix(in oklab, var(--c-run) 45%, var(--card))" }} /></div>
+        <p className="figure mt-1 text-2xs">{show ? fmt(d.pace, "pace").replace(/ .*/, "") : "\u00a0"}</p><p className="text-2xs text-fg-3">{show ? d.km : ""}</p></div>); })}</div>
+  );
+}

@@ -24,7 +24,7 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" ||
 export function elapsed(a: NonNullable<NavData["active"]>, now: number) { return ((a.pausedAt ? Date.parse(a.pausedAt) : now) - Date.parse(a.startedAt)) / 1000 - a.pausedSeconds; }
 
 export function Shell({ data, children }: { data: NavData; children: React.ReactNode }) {
-  const path = usePathname(), inSession = path.startsWith("/training/sessie"), reading = ["/sportschool", "/hardlopen", "/voeding"].includes(path);
+  const path = usePathname(), inSession = path.startsWith("/training/sessie"), reading = ["/sportschool", "/hardlopen", "/voeding", "/verslag"].includes(path);
   return (
     <div className="lg:pl-60">
       <a href="#inhoud" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-fg focus:px-3 focus:py-2 focus:text-bg">Naar inhoud</a>

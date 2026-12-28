@@ -1,51 +1,58 @@
 // Maakt een kort verslag van elke nieuwe training en stuurt dat als melding. Doet niets zolang meldingen in Movara uit staan.
 import { execFileSync } from "node:child_process";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { vorige } from "./bewaar.mjs";
-import { addDays, fromInbox, lastReport, lastStrengthEnd, newReports } from "./verslag.mjs";
+import { addDays, fromInbox, lastReport, newReports, stillBusy } from "./verslag.mjs";
 import { stuur } from "./webpush.mjs";
 
-const TOESTEL = "meldingen/toestel.json", STAND = "meldingen/stand.json", RUST = 10 * 60_000;
+const TOESTEL = "meldingen/toestel.json", STAND = "meldingen/stand.json", TEST = !!process.env.MELD_TEST, EINDE = Date.now() + 150 * 60_000;
 const lees = (f) => readFile(f, "utf8").then(JSON.parse).catch(() => null);
 const git = (...a) => execFileSync("git", a, { stdio: "ignore" });
 function vastleggen(tekst) {
-  if (process.env.MELD_TEST) return;
+  if (TEST) return;
   git("add", "-A", "inbox", "meldingen");
   try { git("diff", "--cached", "--quiet"); return; } catch { /* er is iets veranderd */ }
-  git("commit", "-m", tekst); git("pull", "--rebase"); git("push");
+  git("commit", "-m", tekst); git("pull", "--rebase", "-X", "theirs"); git("push");
 }
 
-const toestel = await lees(TOESTEL);
-if (!toestel?.abonnement) { console.log("Meldingen staan uit."); process.exit(0); }
-let commit = await vorige("commit");
-// Ben je net klaar of nog bezig, wacht dan even en haal nog één keer op. Anders mist het verslag je laatste apparaten.
-const wacht = lastStrengthEnd(commit) + RUST - Date.now();
-if (wacht > 0 && wacht <= RUST && !process.env.MELD_TEST) {
-  console.log(`Net een training gezien. Over ${Math.ceil(wacht / 60_000)} minuten nog een keer kijken.`);
-  await new Promise((ok) => setTimeout(ok, wacht));
+/** Verstuurt wat er nog niet gemeld is. `bezig`: de training van vandaag kan nog doorgaan, dus daar komt nu niets over. */
+async function meld(commit, bezig) {
+  const toestel = await lees(TOESTEL);
+  if (!toestel?.abonnement) { console.log("Meldingen staan uit."); return false; }
+  const alles = fromInbox(await vorige("garmin"), commit, toestel.tijdzone || "Europe/Amsterdam"), vanaf = addDays(alles.today, -3), klaar = [];
+  const data = bezig ? { ...alles, activities: alles.activities.filter((a) => a.date < alles.today), lifts: alles.lifts.filter((l) => l.date < alles.today) } : alles;
+  let stand = await lees(STAND), weg = false, n = 0;
+  if (stand?.toestel !== toestel.id) {
+    // Net aangezet: één melding als bewijs dat het werkt, met het laatste verslag als voorbeeld.
+    const r = lastReport(data), nu = Object.fromEntries(newReports(data, {}, vanaf).map((m) => [m.date, m.parts]));
+    klaar.push({ m: { title: "Meldingen staan aan", body: r ? `Zo ziet een verslag eruit.\n${r.body}` : "Na je volgende training krijg je hier een kort verslag.", url: r?.url ?? "#/" }, na: { toestel: toestel.id, gemeld: nu } });
+  } else for (const m of newReports(data, stand.gemeld, vanaf)) klaar.push({ m, na: { ...stand, gemeld: { ...stand.gemeld, [m.date]: m.parts } } });
+
+  for (const { m, na } of klaar) {
+    const uit = await stuur(toestel, { title: m.title, body: m.body, url: m.url }).catch((e) => { console.log(`Melden lukte niet: ${e.name}.`); return "fout"; });
+    if (uit === "weg") { weg = true; break; }
+    if (uit === "fout") break;
+    n++; stand = { ...na, gemeld: { ...stand?.gemeld, ...na.gemeld } };
+  }
+  if (stand) { stand.gemeld = Object.fromEntries(Object.entries(stand.gemeld).filter(([d]) => d >= addDays(data.today, -14))); if (n) await writeFile(STAND, JSON.stringify(stand, null, 1)); }
+  // Je telefoon kent dit adres niet meer. Movara meldt zich opnieuw aan zodra je de app opent.
+  if (weg) await rm(TOESTEL);
+  console.log(`${n} ${n === 1 ? "melding" : "meldingen"} verstuurd.`);
+  vastleggen("Meldingen bijgewerkt");
+  return !weg;
+}
+
+let commit = await vorige("commit"), rest = stillBusy(commit), door = await meld(commit, rest > 0);
+// Wachten kost minuten, dus dat doet een tweede taak, en alleen als het nodig is.
+if (door && rest > 0 && process.env.GITHUB_OUTPUT && !process.env.WACHTEN) { await appendFile(process.env.GITHUB_OUTPUT, "bezig=true\n"); door = false; }
+// Net een set of een rit gezien: wacht tot er een tijd niets bij kwam. Pas dan is de training klaar en klopt het verslag.
+while (door && rest > 0) {
+  console.log(`Mogelijk nog aan het trainen. Over ${Math.ceil(rest / 60_000)} minuten opnieuw kijken.`);
+  if (TEST) break;
+  await new Promise((ok) => setTimeout(ok, rest + 5000));
+  git("pull", "--rebase");
   try { execFileSync("node", ["commit.mjs"], { stdio: "inherit" }); } catch { console.log("Opnieuw ophalen lukte niet, het verslag gaat uit van wat er al was."); }
   vastleggen("Nieuwe gegevens opgehaald");
-  commit = await vorige("commit");
+  commit = await vorige("commit"); rest = Date.now() < EINDE ? stillBusy(commit) : 0;
+  if (rest === 0) door = await meld(commit, false);
 }
-
-const data = fromInbox(await vorige("garmin"), commit, toestel.tijdzone || "Europe/Amsterdam"), vanaf = addDays(data.today, -3);
-let stand = await lees(STAND), weg = false;
-const klaar = [];
-if (stand?.toestel !== toestel.id) {
-  // Net aangezet: één melding als bewijs dat het werkt, met het laatste verslag als voorbeeld.
-  const r = lastReport(data), nu = Object.fromEntries(newReports(data, {}, vanaf).map((m) => [m.date, m.parts]));
-  klaar.push({ m: { title: "Meldingen staan aan", body: r ? `Zo ziet een verslag eruit.\n${r.body}` : "Na je volgende training krijg je hier een kort verslag.", url: r?.url ?? "#/" }, na: { toestel: toestel.id, gemeld: nu } });
-} else for (const m of newReports(data, stand.gemeld, vanaf)) klaar.push({ m, na: { ...stand, gemeld: { ...stand.gemeld, [m.date]: m.parts } } });
-
-let n = 0;
-for (const { m, na } of klaar) {
-  const uit = await stuur(toestel, { title: m.title, body: m.body, url: m.url }).catch((e) => { console.log(`Melden lukte niet: ${e.name}.`); return "fout"; });
-  if (uit === "weg") { weg = true; break; }
-  if (uit === "fout") break;
-  n++; stand = { ...na, gemeld: { ...stand?.gemeld, ...na.gemeld } };
-}
-if (stand) { stand.gemeld = Object.fromEntries(Object.entries(stand.gemeld).filter(([d]) => d >= addDays(data.today, -14))); if (n) await writeFile(STAND, JSON.stringify(stand, null, 1)); }
-// Je telefoon kent dit adres niet meer. Movara meldt zich opnieuw aan zodra je de app opent.
-if (weg) await rm(TOESTEL);
-console.log(`${n} ${n === 1 ? "melding" : "meldingen"} verstuurd.`);
-vastleggen("Meldingen bijgewerkt");
