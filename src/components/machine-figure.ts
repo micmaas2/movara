@@ -35,7 +35,13 @@ const floor = frame(4, [18, FLOOR + 5], [186, FLOOR + 5]);
 const seat = (hip: P, back?: number): Part[] => [frame(7, [hip[0] - 2, hip[1] + 16], [hip[0] - 2, FLOOR + 3]), pad(8, [hip[0] - 12, hip[1] + 13], [hip[0] + 18, hip[1] + 13]), ...(back === undefined ? [] : [pad(8, from([hip[0] - 14, hip[1] + 2], back, 2), from([hip[0] - 14, hip[1] + 2], back, 50))])];
 /** De kast waar de weerstand in zit. */
 const tower = (x: number, top = 40): Part => frame(17, [x, top], [x, FLOOR - 5]);
-const screen = (x: number, y: number): Part[] => [frame(4, [x, y], [x + 6, FLOOR + 3]), pad(6, [x - 3, y - 9], [x + 1, y + 9])];
+const screen = (x: number, y: number): Part[] => [frame(4, [x, y], [x + 6, FLOOR + 3]), frame(6, [x - 3, y - 9], [x + 1, y + 9])];
+
+/** Het kleine plaatje: alleen iemand, de zitting en het deel dat beweegt, vierkant om het lichaam heen. */
+export function small(slug: string): { parts: Frame; box: string } {
+  const parts = FIGURES[slug].draw(1).filter((p) => p.kind !== "frame"), x = parts.filter((p) => p.kind === "body").flatMap((p) => [...p.d.matchAll(/[ML](-?[\d.]+)/g)].map((m) => +m[1]));
+  return { parts, box: `${((Math.min(...x) + Math.max(...x)) / 2 - 68).toFixed(0)} 16 136 136` };
+}
 
 type Draw = (t: number) => Frame;
 const flat = (hip: P): P => [hip[0] + 34, FLOOR - 5];

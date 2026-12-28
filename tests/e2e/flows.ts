@@ -155,7 +155,7 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
     test("weekdoel op Home, en sporttips die niet over het weekdoel gaan", async () => {
       // Twee krachttrainingen vandaag zijn samen één keer. De rit van gisteren en de loop van vandaag zijn twee keer cardio.
       await go("/"); await expect(page.getByRole("button", { name: "Weekdoel aanpassen. Kracht 1 van 2, Cardio 2 van 1" })).toBeVisible(); const tip = page.getByTestId("tip"); await expect(tip).toContainText("Goed bezig, je ging hardlopen"); await page.getByRole("button", { name: "Andere tip" }).click(); await expect(tip).toContainText("Ga eens vaker hardlopen"); await expect(tip).not.toContainText("1 van 2");
-      await page.getByRole("link", { name: "Sportschool" }).click(); await expect(page.getByRole("heading", { name: "Naar de sportschool" })).toBeVisible(); await expect(page.getByText("Nog geen apparaten")).toBeVisible(); await expect(page.getByRole("heading", { name: "Cardio" })).toBeVisible();
+      await page.getByRole("link", { name: "Sportschool" }).click(); await expect(page.getByRole("heading", { name: "Naar de sportschool" })).toBeVisible(); await expect(page.getByText("Nog geen apparaten")).toBeVisible(); await expect(page.getByRole("heading", { name: "Daarna cardio" })).toBeVisible();
       await go("/"); await page.getByRole("link", { name: "Hardlopen", exact: true }).click(); await expect(page.getByTestId("loop")).toContainText("Laatste loop"); await go("/");
       await page.getByRole("button", { name: /^Weekdoel aanpassen/ }).click(); await sheet().getByRole("radiogroup", { name: "Kracht" }).getByRole("radio", { name: "1", exact: true }).click(); await sheet().getByRole("radiogroup", { name: "Cardio" }).getByRole("radio", { name: "3", exact: true }).click(); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet()).toHaveCount(0);
       await expect(page.getByRole("button", { name: /Kracht 1 van 1, Cardio 2 van 3$/ })).toBeVisible();
@@ -185,7 +185,7 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       const card = page.locator("details").first(); await card.locator("summary").click(); await card.getByRole("button", { name: "Dit ga ik doen" }).click(); await expect(page.getByText(/Je werkt aan/)).toBeVisible();
       await go("/coach/adviezen"); await expect(page.getByText("Loopt nu")).toBeVisible(); await page.getByRole("button", { name: "Stoppen" }).first().click(); await expect(page.getByText("Loopt nu")).toHaveCount(0);
       await go("/sportschool"); await expect(page.getByTestId("apparaat").first()).toBeVisible();
-      await page.getByRole("button", { name: /^Zo werkt de/ }).first().click(); await expect(sheet().locator("animate").first()).toBeAttached(); await page.keyboard.press("Escape"); await expect(sheet()).toHaveCount(0);
+      await page.getByTestId("apparaat").first().click(); await expect(sheet().locator("animate").first()).toBeAttached(); await page.keyboard.press("Escape"); await expect(sheet()).toHaveCount(0);
       await o.inDemo?.();
       await go("/instellingen/gegevens"); await page.getByRole("main").getByRole("button", { name: "Naar mijn gegevens" }).click(); await expect(page.getByText("Demo-gegevens.")).toHaveCount(0);
       await go(`/activiteiten?dag=${iso(1)}`); await expect(page.locator('main a[href*="/activiteiten/"][href*="-"]:not([href*="nieuw"])')).toHaveCount(1);
