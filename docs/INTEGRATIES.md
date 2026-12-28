@@ -17,7 +17,7 @@ Stand van december 2026. Bronnen staan onderaan.
 `data-repo/.github/workflows/ophalen.yml` haalt op in twee gevallen:
 
 - De app vraagt erom. Bij het openen schrijft `web/sync.ts` `ophalen/verzoek.json`, hooguit één keer per twee uur, en leest kort daarna het resultaat.
-- Het schema: Garmin overdag om de twee uur, COMMIT vijf keer per dag. GitHub start een schema soms uren te laat (op 27 december 2026 zeven uur), dus de app rekent er niet op.
+- Het schema: overdag elk uur, ongeveer een halve minuut rekentijd per keer. GitHub start een schema soms uren te laat (op 27 december 2026 zeven uur), dus de app rekent er niet op.
 
 Eén keer duurt ongeveer 20 seconden en telt als één minuut. Een privé-repo heeft er 2000 per maand gratis; dit zijn er hooguit ongeveer 550. Is er niets nieuws, dan verandert het bestand niet en leest de app het niet opnieuw in.
 
@@ -39,6 +39,17 @@ Uitgezocht op 28 december 2026 voor de Robi S11, nog niet gebouwd.
 - Google Fit en Fitbit vallen af als tussenstap: de Fitbit Web API is sinds 2 november 2026 uit. Een koppeling van Fitdays met Health Connect is niet gevonden.
 - https://github.com/AboveColin/fitdays leest de metingen uit de cloud van Fitdays, zoals `commit.mjs` dat bij EGYM doet. Er zijn drie clouds (Fitdays, Fitdays+ en Fitdays 2.0). Welke geldt, hangt af van het account.
 - Bij Fitdays 2.0 staat een account één sessie toe: inloggen door de repo logt de app op de telefoon uit, en andersom. De vernieuwsleutel wisselt bij elk gebruik en moet dus bewaard worden. Volgens de maker is inloggen met een Europees account nog niet getest.
+
+## Meldingen
+
+Na een nieuwe training stuurt de privé-repo een kort verslag als pushmelding, ook als Movara dicht is.
+
+- De app maakt op je telefoon een adres en een sleutelpaar (Web Push) en zet die in `meldingen/toestel.json` in de privé-repo. Er is één toestel tegelijk.
+- `data-repo/melden.mjs` draait na elk ophalen. `data-repo/webpush.mjs` versleutelt de tekst voor het toestel (RFC 8291), dus de meldingsdienst van de browser kan hem niet lezen. In het bericht en de aanmelding staan geen naam, adres of repo.
+- Het verslag komt uit dezelfde regels als in de app (`src/lib/domain/report.ts` en `inbox.ts`). Na een wijziging in `src/lib/domain`: `npm run build:verslag` en daarna `data-repo/` naar de privé-repo. Een test bewaakt dat het bestand klopt.
+- `meldingen/stand.json` onthoudt per dag wat gemeld is. Een dag telt vanaf een training met sets of een kwartier cardio, en tot drie dagen terug.
+- EGYM geeft een training al terug terwijl je nog bezig bent. Was je minder dan tien minuten geleden klaar, dan wacht het script en haalt het opnieuw op.
+- Wanneer de melding komt, hangt af van het ophalen. Open je de app, dan duurt het een paar minuten. Anders wacht hij op het schema van GitHub, en dat kan uren schelen.
 
 ## Garmin
 

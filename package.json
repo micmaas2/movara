@@ -17,6 +17,7 @@
     "setup": "npm run db:migrate && npm run db:demo",
     "build:web": "vite build",
     "build:demo": "VITE_DEMO=1 vite build",
+    "build:verslag": "esbuild src/lib/domain/inbox.ts --bundle --format=esm --platform=node --target=node22 --alias:@=./src --charset=utf8 --outfile=data-repo/verslag.mjs",
     "dev:web": "vite",
     "test:web": "playwright test -c playwright.web.config.ts"
   },

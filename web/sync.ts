@@ -181,10 +181,15 @@ export async function sourceState(kind: "garmin" | "commit") {
   return g ? { ...g, day: g.lastSyncAt && dayInZone(g.lastSyncAt, c.tz) } : null;
 }
 
+/** De gekoppelde privé-repo, of null. */
+export const repoClient = () => { const cfg = config(); return cfg && github(cfg); };
+/** Wat er na het bewaren nog moet gebeuren als de app opent, zoals meldingen opnieuw aanmelden. */
+export const onOpen: ((gh: ReturnType<typeof github>) => Promise<void>)[] = [];
+
 /** Bij openen en terugkomen: ophalen, bewaren en de repo om nieuwe gegevens vragen. Tijdens gebruik: elke minuut als er iets veranderde. */
 export function autoSync() {
   const quiet = () => syncNow().catch(() => {});
-  const tick = async (always: boolean) => { await saveCopy().catch((e) => console.warn("[kopie]", e)); if (config() && navigator.onLine && (always || changes.n !== seen)) await quiet(); const cfg = config(); if (always && cfg && navigator.onLine) await askFetch(github(cfg)).catch(() => {}); };
+  const tick = async (always: boolean) => { await saveCopy().catch((e) => console.warn("[kopie]", e)); if (config() && navigator.onLine && (always || changes.n !== seen)) await quiet(); const cfg = config(); if (always && cfg && navigator.onLine) { for (const f of onOpen) await f(github(cfg)).catch(() => {}); await askFetch(github(cfg)).catch(() => {}); } };
   void tick(true);
   document.addEventListener("visibilitychange", () => void tick(document.visibilityState === "visible"));
   addEventListener("online", () => void tick(false));

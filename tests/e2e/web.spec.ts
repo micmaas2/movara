@@ -1,3 +1,10 @@
+import { execFile } from "node:child_process";
+import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { flows, iso } from "./flows";
 
@@ -147,3 +154,34 @@ test("AI-sleutel blijft op het toestel", async () => {
 f.coach();
 
 test("wissen gaat ook door naar de repo", async () => { await save(page); expect(count("activities")).toBe(0); expect(count("user_profiles")).toBe(1); expect([...repo.keys()].filter((k) => k.startsWith("fotos/"))).toHaveLength(0); });
+
+test("melding met verslag: aanzetten, versturen vanuit de repo, tonen en openen", async () => {
+  // De meldingsdienst van de browser is nagebootst. De rest is echt: aanmelden, verslag maken, versleutelen, service worker en pagina.
+  const phone = createECDH("prime256v1"); phone.generateKeys();
+  const auth = randomBytes(16), got: Buffer[] = []; let code = 201;
+  const push = createServer((q, r) => { const b: Buffer[] = []; q.on("data", (x: Buffer) => b.push(x)).on("end", () => { if (code === 201) got.push(Buffer.concat(b)); r.writeHead(code).end(); }); }); await new Promise<void>((ok) => push.listen(0, ok));
+  const endpoint = `http://localhost:${(push.address() as { port: number }).port}/toestel`;
+  const read = (b: Buffer) => { const key = b.subarray(21, 86), hk = (a: Buffer, salt: Buffer, info: Buffer | string, n: number) => Buffer.from(hkdfSync("sha256", a, salt, info, n)), ikm = hk(phone.computeSecret(key), auth, Buffer.concat([Buffer.from("WebPush: info\0"), phone.getPublicKey(), key]), 32), salt = b.subarray(0, 16); const d = createDecipheriv("aes-128-gcm", hk(ikm, salt, "Content-Encoding: aes128gcm\0", 16), hk(ikm, salt, "Content-Encoding: nonce\0", 12)); d.setAuthTag(b.subarray(-16)); return Buffer.concat([d.update(b.subarray(86, -16)), d.final()]).subarray(0, -1).toString(); };
+  await ctx.grantPermissions(["notifications"], { origin: "http://localhost:3201" });
+  await page.goto("/#/instellingen/integraties");
+  await page.evaluate(({ endpoint, p, a }) => { const raw = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer; let sub: object | null = null; PushManager.prototype.getSubscription = async () => sub as never; PushManager.prototype.subscribe = async () => (sub = { endpoint, getKey: (k: string) => raw(k === "auth" ? a : p), unsubscribe: async () => { sub = null; return true; } }) as never; }, { endpoint, p: phone.getPublicKey("base64"), a: auth.toString("base64") });
+  await page.getByRole("switch", { name: "Verslag na een training" }).click(); await expect.poll(() => repo.has("meldingen/toestel.json")).toBe(true); await expect(page.getByText(/krijg je een eerste melding/)).toBeVisible();
+
+  const dir = mkdtempSync(path.join(tmpdir(), "movara-")), text = (f: string) => Buffer.from(repo.get(f)!.content, "base64").toString(); for (const d of ["inbox", "meldingen"]) mkdirSync(path.join(dir, d));
+  writeFileSync(path.join(dir, "meldingen/toestel.json"), text("meldingen/toestel.json"));
+  const send = async () => (await promisify(execFile)("node", [path.resolve("data-repo/melden.mjs")], { cwd: dir, env: { ...process.env, MELD_TEST: "1" } })).stdout;
+  expect(await send()).toContain("1 melding verstuurd"); expect(JSON.parse(read(got[0])).title).toBe("Meldingen staan aan"); expect(await send()).toContain("0 meldingen");
+  const inbox = JSON.stringify({ at: new Date().toISOString(), activities: [{ activityId: 91, activityName: "Meldloop", startTimeGMT: `${iso(1)} 08:00:00`, duration: 2400, distance: 6000, averageHR: 150, activityType: { typeKey: "running" } }] });
+  writeFileSync(path.join(dir, "inbox/garmin.json"), inbox); repo.set("inbox/garmin.json", { sha: "g9", content: Buffer.from(inbox).toString("base64") });
+  code = 500; expect(await send()).toContain("0 meldingen"); code = 201; expect(await send()).toContain("1 melding verstuurd"); expect(await send()).toContain("0 meldingen");
+  const message = read(got[1]); expect(JSON.parse(message)).toMatchObject({ title: expect.stringContaining("hardlopen"), body: expect.stringContaining("6 km in 40 min."), url: `#/verslag?dag=${iso(1)}` });
+
+  const cdp = await ctx.newCDPSession(page), id = new Promise<string>((ok) => cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => { const r = e.registrations.find((x) => !x.isDeleted); if (r) ok(r.registrationId); })); await cdp.send("ServiceWorker.enable");
+  await cdp.send("ServiceWorker.deliverPushMessage", { origin: "http://localhost:3201", registrationId: await id, data: message });
+  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title} ${n.body}`)); await expect.poll(async () => (await shown()).join()).toContain("6 km in 40 min.");
+  // Wat de service worker bij een tik naar een open venster stuurt.
+  await save(page); await page.evaluate((open) => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open } })), JSON.parse(message).url as string);
+  await expect(page.getByRole("heading", { name: "Je loop" })).toBeVisible(); await expect(page.getByText("6:40 per kilometer")).toBeVisible(); await expect(page.getByText("Let hier de volgende keer op")).toBeVisible();
+
+  await page.goto("/#/instellingen/integraties"); await page.getByRole("switch", { name: "Verslag na een training" }).click(); await expect.poll(() => repo.has("meldingen/toestel.json")).toBe(false); push.close();
+});

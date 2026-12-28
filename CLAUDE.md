@@ -10,4 +10,5 @@ Persoonlijke sportapp, één gebruiker, mobiel eerst. Interface en documentatie 
 - Teksten: zinnen met een gewone hoofdletter, geen uitroeptekens, geen emoji. Verbanden heten "mogelijk".
 - Grafieken komen uit `src/components/charts.tsx`: nooit twee y-assen, altijd een tabelweergave.
 - Er zijn twee vormen uit dezelfde code: zonder server op GitHub Pages (`web/`, dit gebruikt de eigenaar) en met Next.js. Zie docs/ARCHITECTUUR.md voor de regels daarvan. Deze repo is openbaar: nooit persoonlijke gegevens of sleutels.
+- Wijzig je iets in `src/lib/domain`, draai dan `npm run build:verslag` en zet `data-repo/` ook in de privé-repo. De pushmelding gebruikt dat bestand.
 - Voor oplevering: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build && npm run test:e2e`. En `npm run build:web && npm run test:web`.

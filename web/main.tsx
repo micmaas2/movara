@@ -3,6 +3,7 @@ import { Button } from "@/components/ui";
 import { setDemoMode } from "@/server/actions/settings";
 import { App } from "./app";
 import { claim, openDb } from "./db";
+import { navigate } from "./router";
 import { autoSync, restoreCopy } from "./sync";
 import "./web.css";
 
@@ -13,6 +14,9 @@ addEventListener("vite:preloadError", (e) => { e.preventDefault(); location.relo
 if ("serviceWorker" in navigator && import.meta.env.PROD && !import.meta.env.VITE_DEMO) addEventListener("load", () => {
   navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then((r) => document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void r.update().catch(() => {}); }), (e) => console.warn("[sw]", e));
 });
+
+// Een tik op een melding terwijl de app al open staat.
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const to = (e.data as { open?: string } | null)?.open; if (to?.startsWith("#/")) navigate(to.slice(1)); });
 
 const root = createRoot(document.getElementById("root")!);
 const Message = ({ title, text, action, run }: { title: string; text: string; action: string; run: () => void }) => <div className="mx-auto max-w-md px-6 py-24 text-center"><h1 className="display text-2xl">{title}</h1><p className="mt-2 text-fg-2">{text}</p><Button variant="primary" className="mt-5" onClick={run}>{action}</Button></div>;

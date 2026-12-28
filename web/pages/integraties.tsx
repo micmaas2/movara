@@ -10,6 +10,7 @@ import { SOURCE_LABEL } from "@/lib/labels";
 import { getContext, type Ctx } from "@/server/context";
 import { listedActivities } from "@/server/queries";
 import { anthropicKey, setAnthropicKey } from "../keys";
+import { PushSwitch } from "../meldingen";
 import { refresh } from "../router";
 import { sourceState } from "../sync";
 
@@ -41,6 +42,7 @@ export default async function Integrations() {
   const ctx = await getContext(), [acts, g, c] = await Promise.all([listedActivities(ctx.profileId), sourceState("garmin"), sourceState("commit")]), ai = !!anthropicKey();
   return (
     <div className="mx-auto max-w-2xl"><PageHeader title="Integraties" /><SettingsTabs />
+      <Section title="Meldingen"><Card>{ctx.isDemo ? <p className="text-fg-2">Meldingen werken alleen buiten de demo.</p> : <PushSwitch />}</Card></Section>
       <Section title="Bestanden"><Card className="space-y-3"><p className="text-fg-2">GPX en TCX, met route, splits en hartslag. Hetzelfde bestand twee keer inlezen levert geen dubbele activiteit op.</p>{ctx.isDemo ? <p className="text-sm text-fg-2">Bestanden inlezen kan alleen buiten de demo.</p> : <ImportFiles />}</Card></Section>
       <Source title="Garmin Connect" g={g} ctx={ctx}><p className="text-fg-2">Garmin laat een app zonder server niet rechtstreeks ophalen. Je privé-repo kan het wel, en Movara leest het resultaat bij het openen.</p><ol className="list-decimal space-y-1.5 pl-5 text-fg-2"><li>Koppel eerst je privé-repo bij Gegevens.</li><li>Maak in Garmin Connect een persoonlijke sleutel aan op <a className={link} href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer">connect.garmin.com</a>.</li><li>Zet hem in die repo op GitHub bij Settings, Secrets and variables, Actions, als GARMIN_PERSONAL_API_KEY.</li></ol></Source>
       <Source title="COMMIT" g={c} ctx={ctx}><p className="text-fg-2">Je trainingen op de apparaten van je sportschool, met sets en gewichten. Je privé-repo haalt ze op met je eigen login.</p><ol className="list-decimal space-y-1.5 pl-5 text-fg-2"><li>Koppel eerst je privé-repo bij Gegevens.</li><li>Zet in die repo op GitHub bij Settings, Secrets and variables, Actions twee geheimen: COMMIT_EMAIL en COMMIT_PASSWORD.</li><li>Start daar bij Actions een keer COMMIT ophalen. Daarna gaat het vanzelf.</li></ol><p className="text-sm text-fg-3">Dit is geen officiële koppeling. EGYM, de maker van COMMIT, kan hem laten stoppen.</p></Source>

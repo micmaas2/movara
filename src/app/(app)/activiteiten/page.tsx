@@ -6,16 +6,18 @@ import { Heatmap } from "@/components/heatmap";
 import { Empty, LinkButton, PageHeader, Rows, Stat, Stats } from "@/components/ui";
 import { HEAT_WEEKS, heatmap, monthTrend } from "@/lib/domain/activity-stats";
 import { addDays, isDay } from "@/lib/domain/dates";
+import { trainingReport } from "@/lib/domain/report";
 import { goalWeeks } from "@/lib/domain/week-goal";
 import { dateLong, dec, monthLong, monthShort } from "@/lib/format";
 import { getContext } from "@/server/context";
-import { listedActivities } from "@/server/queries";
+import { coachData, listedActivities } from "@/server/queries";
 
 export const metadata = { title: "Activiteiten" };
 export default async function Activities({ searchParams }: { searchParams: Promise<{ dag?: string }> }) {
   const ctx = await getContext(), { today } = ctx, q = await searchParams, day = isDay(q.dag) && q.dag <= today ? q.dag : today;
   const all = await listedActivities(ctx.profileId), dups = all.filter((a) => a.duplicateOf), own = all.filter((a) => !a.duplicateOf), picked = own.filter((r) => r.date === day);
   const heat = heatmap(own, today, day), latest = heat.to === today, href = (d: string) => (d >= today ? "/activiteiten" : `/activiteiten?dag=${d}`);
+  const report = picked.length > 0 && trainingReport(await coachData(ctx), day);
   const weeks = goalWeeks(own.filter((a) => a.countsAsSport), today, ctx.weekGoal);
   const trend = monthTrend(own.filter((a) => a.countsAsSport), today, 6), [previous, current] = trend.slice(-2), val = (n: number | undefined) => (n === undefined ? "–" : dec(n));
   return (
@@ -31,6 +33,7 @@ export default async function Activities({ searchParams }: { searchParams: Promi
         <section aria-live="polite">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-lg first-letter:uppercase">{dateLong(day)}</h2><div className="flex gap-1"><LinkButton href={href(addDays(day, -1))} size="icon" variant="ghost" aria-label="Vorige dag" scroll={false}><ChevronLeft /></LinkButton><LinkButton href={href(addDays(day, 1))} size="icon" variant="ghost" aria-label="Volgende dag" scroll={false} className={day >= today ? "invisible" : ""}><ChevronRight /></LinkButton></div></div>
           {picked.length ? <Rows>{picked.map((a) => <ActivityItem key={a.id} a={a} today={today} showDate={false} badge={a.countsAsSport ? undefined : "Dagelijks"} />)}</Rows> : <p className="text-fg-2">Geen activiteit op deze dag.</p>}
+          {report && <LinkButton href={`/verslag?dag=${day}`} className="mt-3 w-full">Verslag van deze dag</LinkButton>}
         </section>
       </div>
       {own.length > 0 && <section className="mt-8">

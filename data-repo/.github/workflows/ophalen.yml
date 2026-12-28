@@ -1,13 +1,11 @@
 name: Ophalen
-# Haalt Garmin en COMMIT op. Overdag om de twee uur, en als de app erom vraagt met ophalen/verzoek.json.
-# COMMIT is geen officiële koppeling en gaat volgens het schema daarom maar vijf keer per dag.
-# GitHub start een schema vaak later dan het hier staat.
+# Haalt Garmin en COMMIT op en stuurt een melding met een kort verslag als er een nieuwe training is.
+# Overdag elk uur, en als de app erom vraagt met ophalen/verzoek.json. GitHub slaat een schema soms over of start uren later.
 on:
   schedule:
-    - cron: "23 3,8,12,16,20 * * *"
-    - cron: "23 6,10,14,18 * * *"
+    - cron: "23 6-21 * * *"
   push:
-    paths: ["ophalen/**"]
+    paths: ["ophalen/**", "meldingen/toestel.json"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,7 +13,7 @@ concurrency: ophalen
 jobs:
   ophalen:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,17 +22,23 @@ jobs:
       - run: node garmin.mjs
         env:
           GARMIN_PERSONAL_API_KEY: ${{ secrets.GARMIN_PERSONAL_API_KEY }}
-      - if: ${{ !cancelled() && github.event.schedule != '23 6,10,14,18 * * *' }}
+      - if: ${{ !cancelled() }}
         run: node commit.mjs
         env:
           COMMIT_EMAIL: ${{ secrets.COMMIT_EMAIL || secrets.COMMIT_U }}
           COMMIT_PASSWORD: ${{ secrets.COMMIT_PASSWORD || secrets.COMMIT_P }}
       - if: ${{ !cancelled() }}
         run: |
-          test -d inbox || exit 0
           git config user.name "Movara"
           git config user.email "actions@users.noreply.github.com"
+          test -d inbox || exit 0
           git add inbox
           git commit -m "Nieuwe gegevens opgehaald" || exit 0
           git pull --rebase
           git push
+      # Pas na het bewaren, zodat het verslag er al staat als je op de melding tikt.
+      - if: ${{ !cancelled() }}
+        run: node melden.mjs
+        env:
+          COMMIT_EMAIL: ${{ secrets.COMMIT_EMAIL || secrets.COMMIT_U }}
+          COMMIT_PASSWORD: ${{ secrets.COMMIT_PASSWORD || secrets.COMMIT_P }}

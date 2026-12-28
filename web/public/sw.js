@@ -21,3 +21,20 @@ self.addEventListener("fetch", (e) => {
   const key = e.request.mode === "navigate" ? "./index.html" : e.request;
   e.respondWith(fetch(e.request, { cache: "no-cache" }).catch(async () => (await caches.match(key, { ignoreVary: true })) ?? Response.error()));
 });
+// Een verslag van de privé-repo. De tekst komt versleuteld binnen en staat verder nergens.
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* dan de algemene tekst */ }
+  e.waitUntil(self.registration.showNotification(m.title || "Nieuw verslag in Movara", { body: m.body || "Tik om het te lezen.", icon: "./icon-192.png", lang: "nl", tag: m.url || "movara", renotify: true, data: { url: m.url } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  // Alleen een pagina binnen de app.
+  const hash = String(e.notification.data?.url ?? ""), url = new URL(/^#\/[\w/?=&-]*$/.test(hash) ? hash : "#/", self.registration.scope).href;
+  e.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (!open) { await self.clients.openWindow(url); return; }
+    await open.focus();
+    open.postMessage({ open: hash });
+  })());
+});
