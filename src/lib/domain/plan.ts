@@ -16,9 +16,14 @@ export type Times = 1 | 2 | 3;
 /** `now` is wat je vandaag doet, `why` waarom. */
 export type MachineAdvice = { id: string; name: string; times: Times; move: Move; /** Wat er verandert in een of twee woorden, of null als het zo kan blijven. */ label: string | null; now: string; why: string; /** Kort, naast wat het nu is: "63 kg" en "was 68 kg". */ next?: { value: string; was: string } };
 /** Een oefening buiten het rondje, die je zelf vastlegt. `advice` ontbreekt zolang je hem nog niet deed. */
-export type Extra = { slug: string; name: string; times: Times; mine: LooseExercise | null; advice: MachineAdvice | null };
-/** `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. */
-export type GymPlan = { first: SportTip | null; how: string; machines: MachineAdvice[]; extras: Extra[]; strength: SportTip[]; cardio: SportTip[] };
+export type Extra = { slug: string; name: string; times: Times; mine: LooseExercise | null; advice: MachineAdvice | null; /** Vandaag al zo vaak gedaan als het advies. */ done: boolean };
+/** Waar je bent: voor of tijdens het rondje, of erna, als alleen je armen en schouders nog overblijven. */
+export type Phase = "round" | "after";
+/**
+ * `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. Is `roundDone` waar, dan gaan de apparaten over de
+ * volgende keer. `extras` is het advies voor vandaag, `own` wat je er zelf bij doet.
+ */
+export type GymPlan = { first: SportTip | null; phase: Phase; roundDone: boolean; how: string; machines: MachineAdvice[]; extras: Extra[]; own: Extra[]; strength: SportTip[]; cardio: SportTip[] };
 
 const CARDIO = "/analyse?deel=cardio";
 /** De volgorde van het rondje langs de apparaten. Wat hier niet in staat, komt daarna. */
@@ -34,20 +39,20 @@ function dropsOff(l: LiftSession | undefined) {
   return s.length >= 3 && first.weightKg === last!.weightKg && last!.reps <= first.reps * 0.6 ? { sets: s.length, first: first.reps, last: last!.reps } : null;
 }
 
-/** De laatste dag waarop je echt het rondje deed. */
-function lastRound(d: CoachData) {
+const ROUND_HOW = "Doe eerst het hele rondje en daarna de apparaten met 2x nog een keer. Zo ligt de nadruk op je armen en schouders.";
+/** De laatste dag, tot en met `until`, waarop je echt het rondje deed. */
+function lastRound(d: CoachData, until: string) {
   const by = new Map<string, Set<string>>();
-  for (const l of d.lifts) if (ROUND.includes(l.exerciseSlug) && l.date <= d.today && workSets(l).length) by.set(l.date, (by.get(l.date) ?? new Set()).add(l.exerciseSlug));
+  for (const l of d.lifts) if (ROUND.includes(l.exerciseSlug) && l.date <= until && workSets(l).length) by.set(l.date, (by.get(l.date) ?? new Set()).add(l.exerciseSlug));
   return [...by].filter(([, m]) => m.size >= 5).map(([date]) => date).sort().at(-1) ?? null;
 }
-/** Rustig aan: alles één keer. Deed je het rondje vandaag al, dan gaat het overzicht over de volgende keer. */
+/** Rustig aan: alles één keer. Het rondje van vandaag telt hier niet mee. */
 function pace(d: CoachData, tired: boolean): { easy: boolean; how: string } {
-  const last = lastRound(d), ago = last ? diffDays(d.today, last) : null, plan = "Doe eerst het hele rondje en daarna de apparaten met 2x nog een keer. Zo ligt de nadruk op je armen en schouders.";
-  if (ago === 0) return { easy: false, how: `Vandaag heb je het rondje al gedaan, dit is voor de volgende keer. ${plan}` };
+  const last = lastRound(d, addDays(d.today, -1)), ago = last ? diffDays(d.today, last) : null;
   if (tired) return { easy: true, how: "Je herstel vraagt om een lichte training, dus vandaag alles 1x." };
   if (ago === 1) return { easy: true, how: "Je trainde gisteren ook al kracht, dus vandaag alles 1x. Een dag wachten mag ook." };
   if (ago !== null && ago >= 21) return { easy: true, how: `Je laatste krachttraining is ${Math.floor(ago / 7)} weken geleden. Begin met alles 1x en bouw daarna weer op.` };
-  return { easy: false, how: plan };
+  return { easy: false, how: ROUND_HOW };
 }
 /** Twee sets gaan al een paar weken goed: vier keer op rij, over minstens twee weken. */
 function settled(lifts: LiftSession[], today: string) {
@@ -61,12 +66,14 @@ function settled(lifts: LiftSession[], today: string) {
  * schouders, en pas als 2x al een paar weken goed gaat.
  */
 export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercise[] = []): GymPlan {
-  const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), { easy, how } = pace(d, !!first), own = new Set(mine.map((m) => m.exerciseId));
+  const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), roundDone = lastRound(d, d.today) === d.today, now = pace(d, !!first), own = new Set(mine.map((m) => m.exerciseId));
+  // Na het rondje gaan de apparaten over de volgende keer, je eigen oefeningen nog steeds over vandaag.
+  const later = roundDone ? { easy: false, how: ROUND_HOW } : now;
   // Van het rondje ook wat je een paar weken oversloeg.
   const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h)), known = [...j.all, ...skipped];
   const advise = (h: (typeof known)[number]): MachineAdvice => {
-    const t = h.at(-1)!, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && l.date <= d.today), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
-    const as = (move: Move, now: string, why: string, value?: string, was = kg(t.weight), label = move === "same" ? null : MOVE_LABEL[move]): MachineAdvice => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, label, now, why, ...(value && { next: { value, was: `was ${was}` } }) }), reps = own.has(t.id) ? t.reps : Math.min(t.reps, MAX_REPS), usual = `${reps} ${reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
+    const t = h.at(-1)!, mineToo = own.has(t.id), { easy } = mineToo ? now : later, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && (mineToo ? l.date < d.today : l.date <= d.today)), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
+    const as = (move: Move, now: string, why: string, value?: string, was = kg(t.weight), label = move === "same" ? null : MOVE_LABEL[move]): MachineAdvice => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, label, now, why, ...(value && { next: { value, was: `was ${was}` } }) }), reps = mineToo ? t.reps : Math.min(t.reps, MAX_REPS), usual = `${reps} ${reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
     const heavy = j.heavy.find((x) => x.slug === t.slug), light = j.light.find((x) => x.slug === t.slug), back = j.back.find((x) => x.t.slug === t.slug), stuck = j.stuck.find((x) => x.slug === t.slug), weak = j.weak.find((x) => x.slug === t.slug);
     if (skipped.includes(h)) return as("same", usual, `Dit deed je al ${Math.floor(diffDays(d.today, t.date) / 7)} weken niet. Begin gerust iets lichter.`);
     if (heavy) return as("lighter", `${kg(heavy.next)} in plaats van ${kg(t.weight)}`, `Vorige keer haalde je ${t.reps} herhalingen, op je andere apparaten ongeveer ${heavy.goal}.`, kg(heavy.next));
@@ -88,17 +95,19 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
   };
   const machines = known.filter((h) => !own.has(h.at(-1)!.id)).map(advise).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
   // Je eigen oefeningen, per spier de laatst gedane vooraan. Zonder eigen oefening staat er een voorstel, tenzij EGYM die spier al heeft.
-  const ours = mine.map((m): Extra & { muscle?: MuscleId } => { const h = known.find((x) => x.at(-1)!.id === m.exerciseId), l = d.lifts.find((x) => x.exerciseId === m.exerciseId), advice = h ? advise(h) : null, primary = l?.primary ?? []; return { slug: l?.exerciseSlug ?? "", name: m.name, times: advice?.times ?? (easy ? 1 : setsPerTraining(primary)), mine: m, advice, muscle: primary[0] }; });
+  const ours = mine.map((m): Extra & { muscle?: MuscleId } => { const h = known.find((x) => x.at(-1)!.id === m.exerciseId), l = d.lifts.find((x) => x.exerciseId === m.exerciseId), advice = h ? advise(h) : null, primary = l?.primary ?? []; return { slug: l?.exerciseSlug ?? "", name: m.name, times: advice?.times ?? (now.easy ? 1 : setsPerTraining(primary)), mine: m, /* Na je eerste set van vandaag gaat dit advies al over de volgende keer. */ advice: m.today.length ? null : advice, done: false, muscle: primary[0] }; });
   const egym = new Set(j.all.filter((h) => !own.has(h.at(-1)!.id)).map((h) => h.at(-1)!.primary[0])), chosen = new Set<Extra>();
-  const wanted = EXTRAS.flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: easy ? 1 : 2, mine: null, advice: null }]; });
-  const extras: Extra[] = [...wanted, ...ours.filter((x) => !chosen.has(x))].map(({ slug, name, times, mine, advice }) => ({ slug, name, times, mine, advice }));
+  const wanted = EXTRAS.flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: now.easy ? 1 : 2, mine: null, advice: null, done: false }]; });
+  const tidy = ({ slug, name, times, mine, advice }: Extra): Extra => ({ slug, name, times, mine, advice, done: (mine?.today.length ?? 0) >= times }), extras = wanted.map(tidy), extra = ours.filter((x) => !chosen.has(x)).map(tidy);
+  // Trainingen uit COMMIT komen soms later binnen. Een eigen set voor je armen of schouders telt daarom ook als "na het rondje".
+  const phase: Phase = roundDone || extras.some((e) => e.mine?.today.length) ? "after" : "round";
   // Hoeveel sets per spier staat al bij de apparaten, dus hier alleen wat daar nog bij komt.
   const general = tipsFor(d, "strength").filter((t) => ["tempo", "too_fast", "lean_gain", "fat_gain"].includes(t.key) || (!first && (t.key === "reps" || (t.key.startsWith("add:") && !EXTRAS.some((e) => t.key === `add:${e.muscle}`)))));
   // Na de kracht, in dezelfde keer: korte blokken voor je conditie. Bij slecht herstel alleen rustig.
   const cardio: SportTip = first
     ? { key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Doe het na je kracht en laat de blokken vandaag zitten.", step: "Je moet er hele zinnen bij kunnen praten.", href: CARDIO }
     : { key: "ride_blocks", title: "Fiets na je kracht in korte blokken", why: "Dit verbetert je conditie in weinig tijd. Doe het na de apparaten, dan zijn je benen daar nog fris voor.", step: `${BLOCKS} Gaat dat goed, doe er dan de volgende keer acht.`, href: CARDIO };
-  return { first, how, machines, extras, strength: general, cardio: [cardio] };
+  return { first, phase, roundDone, how: later.how, machines, extras, own: extra, strength: general, cardio: [cardio] };
 }
 
 export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null; /** De loop van vandaag als tijdlijn. */ shape: Segment[]; /** Kort, zoals "30 tot 45 min". */ length: string; /** Gemiddelde hartslag van je laatste loop, om naast `limit` te zetten. */ lastHr: number | null };

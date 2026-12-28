@@ -36,7 +36,7 @@ describe("overzicht voor de gym", () => {
   const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"], ago = (n: number) => new Date(Date.UTC(2026, 11, 28 - n)).toISOString().slice(0, 10), round = (n: number, sets = 1) => ROUND.map((s) => lift(s, ago(n), 60, Array(sets).fill(10)));
   it("zegt per apparaat hoe vaak, met de nadruk op armen en schouders", () => {
     const times = (o: Partial<CoachData>) => gymPlan(data(o)).machines.map((m) => m.times).join(""), one = [...round(4), ...round(9)], split = "21211211";
-    expect(times({ lifts: one })).toBe(split); expect(times({ lifts: [...round(0), ...one] })).toBe(split); expect(gymPlan(data({ lifts: [...round(0), ...one] })).how).toContain("Vandaag heb je het rondje al gedaan");
+    expect(times({ lifts: one })).toBe(split); expect(times({ lifts: [...round(0), ...one] })).toBe(split); expect(gymPlan(data({ lifts: [...round(0), ...one] }))).toMatchObject({ phase: "after", roundDone: true });
     // Ook na weken met overal twee sets komt er in het rondje geen derde bij.
     expect(times({ lifts: [3, 7, 12, 18].flatMap((n) => round(n, 2)) })).toBe(split);
     for (const o of [{ lifts: [...round(1), ...one] }, { lifts: round(25) }, { lifts: one, sleep: [{ date: today, minutes: 300, quality: null }] }]) expect(times(o)).toBe("11111111");
@@ -53,6 +53,17 @@ describe("overzicht voor de gym", () => {
     expect(gymPlan(data({ lifts: [3, 7, 12, 18].map((n) => press(n, 2)) }), [], [mine(slug)]).extras[0].times).toBe(3);
     // Doet EGYM je biceps al, dan staat er geen tweede bicepsoefening, en is het apparaat 2x.
     const egym = gymPlan(data({ lifts: [lift("commit-biceps-curl", ago(4), 20, [10])] })); expect(egym.extras).toHaveLength(2); expect(egym.machines[0].times).toBe(2);
+  });
+  it("zet na het rondje je armen en schouders voorop, met een vinkje als het genoeg is", () => {
+    const slug = "shoulder-press-machine", sets = (id: string, n: number, name = id) => ({ exerciseId: id, name, perHand: false, weightKg: 20, reps: 10, today: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, date: today, exerciseId: id, name, equipment: "Machine", weightKg: 20, reps: 10 })) }), press = (n: number, c: number) => lift(slug, ago(n), 20, Array(c).fill(10));
+    expect(gymPlan(data({ lifts: round(4) }))).toMatchObject({ phase: "round", roundDone: false });
+    // COMMIT is nog niet binnen, maar je eigen set telt al.
+    const one = gymPlan(data({ lifts: [...round(4), press(0, 1)] }), [], [sets(slug, 1)]); expect(one).toMatchObject({ phase: "after", roundDone: false }); expect(one.extras.map((e) => e.done)).toEqual([false, false, false]);
+    const two = gymPlan(data({ lifts: [...round(0), press(0, 2)] }), [], [sets(slug, 2)]); expect(two.extras.map((e) => e.done)).toEqual([true, false, false]); expect(two.extras[0].advice).toBeNull();
+    // Trainde je gisteren ook, dan blijft het vandaag bij één set, en gaat alleen het rondje over de volgende keer.
+    const again = gymPlan(data({ lifts: [...round(0), ...round(1)] })); expect(again.extras.map((e) => e.times)).toEqual([1, 1, 1]); expect(again.machines[0].times).toBe(2);
+    // Wat geen advies is staat apart, en zet het overzicht niet om.
+    const own = gymPlan(data({ lifts: [...round(4), lift("hip-thrust", ago(0), 20, [10])] }), [], [sets("hip-thrust", 1)]); expect(own.phase).toBe("round"); expect(own.extras).toHaveLength(3); expect(own.own.map((e) => e.name)).toEqual(["hip-thrust"]);
   });
   it("houdt de volgorde van het rondje aan, ook voor wat je een tijd oversloeg", () => {
     const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];

@@ -1,10 +1,10 @@
 "use client";
-import { ChevronLeft, Plus, Search, X } from "lucide-react";
+import { Check, ChevronLeft, Plus, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cleanName, perHand, type LooseExercise } from "@/lib/domain/loose-sets";
 import { addDays } from "@/lib/domain/dates";
-import type { Extra } from "@/lib/domain/plan";
+import type { Extra, Phase, Times } from "@/lib/domain/plan";
 import { inputNum, kg, parseNum } from "@/lib/format";
 import { addSet, removeSet } from "@/server/actions/training";
 import type { LibraryExercise } from "@/server/queries";
@@ -17,25 +17,29 @@ type Last = Record<string, { weightKg: number; reps: number }>;
 type Pick = { id: string; name: string; hand: boolean };
 const line = (x: { reps: number; weightKg: number }, hand: boolean) => (x.weightKg ? `${x.reps} keer ${kg(x.weightKg)}${hand ? " per hand" : ""}` : `${x.reps} keer`);
 
-/** Oefeningen buiten EGYM, na het rondje. Een set vastleggen is één tik, de eerste keer vul je het gewicht in. */
-export function LooseSets({ today, extras, last, library }: { today: string; extras: Extra[]; last: Last; library: LibraryExercise[] }) {
+/** Oefeningen buiten EGYM, na het rondje: eerst het advies, daaronder wat je er zelf bij doet. Een set vastleggen is één tik, de eerste keer vul je het gewicht in. */
+export function LooseSets({ today, phase, extras, own, last, library }: { today: string; phase: Phase; extras: Extra[]; own: Extra[]; last: Last; library: LibraryExercise[] }) {
   const [open, setOpen] = useState(false), [pick, setPick] = useState<Pick | null>(null), add = useAction(addSet), del = useAction(removeSet, { success: "Set weggehaald" });
   const start = (p: Pick | null) => { setPick(p); setOpen(true); };
   const form = (e: Extra) => { const x = library.find((l) => (e.mine ? l.id === e.mine.exerciseId : l.slug === e.slug)); start(x ? { id: x.id, name: e.name, hand: perHand(x.equipment) } : null); };
   const again = (m: LooseExercise) => add.run({ exerciseId: m.exerciseId, date: today, weightKg: m.weightKg, reps: m.reps }, (d) => { toast.success(`${m.name}, ${line(m, m.perHand)}`, { action: { label: "Ongedaan maken", onClick: () => del.run({ id: d.id }) } }); });
-  return (
-    <Card className="mt-4" data-testid="losse-sets">
-      <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Na het rondje</h2><p className="text-sm text-fg-2">Voor je armen en schouders. Tik op + na elke set.</p></div><Button onClick={() => start(null)}>Andere</Button></div>
-      <ul className="mt-2 divide-y border-t">{extras.map((e) => { const m = e.mine; return (
+  const item = (e: Extra, advised: boolean) => { const m = e.mine; return (
         <li key={m?.exerciseId ?? e.slug} data-testid="extra" className="py-3 last:pb-0">
           <div className="flex items-center gap-3">
             {FIGURES[e.slug] && <Sheet title={e.name} trigger={<button type="button" aria-label={`Bekijk ${e.name}`} className="-m-1 shrink-0 p-1"><MachineIcon slug={e.slug} className="size-11" /></button>}><MachineMotion slug={e.slug} /></Sheet>}
-            <button type="button" onClick={() => form(e)} className="min-h-11 min-w-0 flex-1 text-left"><span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{e.name}</span>{e.advice && <MoveBadge m={e.advice} />}</span><span className="block text-sm text-fg-2">{m ? line(m, m.perHand) : "Kies een gewicht dat je net 10 keer haalt"}</span>{e.advice && (e.advice.move !== "same" || e.times === 3) && <span className="mt-0.5 block text-sm text-fg-2">{e.advice.move !== "same" && `${e.advice.now}. `}{e.advice.why}</span>}</button>
-            <TimesMark n={e.times} />
+            <button type="button" onClick={() => form(e)} className="min-h-11 min-w-0 flex-1 text-left"><span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{e.name}</span>{e.advice && <MoveBadge m={e.advice} />}</span><span className="block text-sm text-fg-2">{m ? line(m, m.perHand) : "Kies een gewicht dat je net 10 keer haalt"}</span>{e.advice && (e.advice.move !== "same" || (advised && e.times === 3)) && <span className="mt-0.5 block text-sm text-fg-2">{e.advice.move !== "same" && `${e.advice.now}. `}{e.advice.why}</span>}</button>
+            {advised && (e.done ? <span role="img" aria-label="Klaar" className="flex w-10 shrink-0 justify-end text-good"><Check className="size-6" strokeWidth={2.5} /></span> : /* Hoe vaak nog. */ <TimesMark n={(e.times - (m?.today.length ?? 0)) as Times} />)}
             <Button size="icon" disabled={add.pending} aria-label={m ? `Nog een set ${m.name}, ${line(m, m.perHand)}` : `Set ${e.name} toevoegen`} onClick={() => (m ? again(m) : form(e))}><Plus /></Button>
           </div>
           {m && m.today.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="text-fg-2">Vandaag</span>{m.today.map((s) => <button key={s.id} type="button" disabled={del.pending} aria-label={`Haal ${line(s, m.perHand)} weg`} onClick={() => del.run({ id: s.id })} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-raised px-2.5">{s.weightKg ? `${s.reps} × ${kg(s.weightKg)}` : `${s.reps} ×`}<X className="size-3.5 text-fg-3" /></button>)}</div>}
-        </li>); })}</ul>
+        </li>); };
+  const ready = phase === "after" && extras.length > 0 && extras.every((e) => e.done);
+  const [title, sub] = ready ? ["Klaar voor vandaag", "Je armen en schouders zijn ook gedaan."] : phase === "after" ? ["Nu nog: armen en schouders", "Tik op + na elke set."] : ["Na het rondje", "Voor je armen en schouders. Tik op + na elke set."];
+  return (
+    <Card data-testid="losse-sets">
+      <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">{title}</h2><p className="text-sm text-fg-2">{sub}</p></div><Button onClick={() => start(null)}>Andere</Button></div>
+      {extras.length > 0 && <ul className="mt-2 divide-y border-t">{extras.map((e) => item(e, true))}</ul>}
+      {own.length > 0 && <><h3 className="mt-4 text-sm font-semibold text-fg-2">Zelf toegevoegd</h3><ul data-testid="zelf" className="mt-1 divide-y border-t">{own.map((e) => item(e, false))}</ul></>}
       <Sheet open={open} onOpenChange={setOpen} title={pick ? pick.name : "Welke oefening"}>
         {pick ? <SetForm key={pick.id} pick={pick} today={today} last={last[pick.id]} back={() => setPick(null)} done={() => setOpen(false)} /> : <PickExercise library={library} onPick={(e) => setPick({ id: e.id, name: cleanName(e.name), hand: perHand(e.equipment) })} />}
       </Sheet>

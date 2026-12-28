@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { BlockTimer } from "@/components/block-timer";
 import { GymTabs } from "@/components/gym-tabs";
 import { EasyRide } from "@/components/run-plan";
@@ -13,21 +14,26 @@ import { getContext } from "@/server/context";
 import { coachData, exerciseLibrary, hiddenInsights, looseSets } from "@/server/queries";
 
 export const metadata = { title: "Naar de gym" };
-/** Om op te kijken tijdens het trainen: per apparaat wat je doet. Er valt hier niets te starten. Een set buiten EGYM kun je wel toevoegen. */
+/** Om op te kijken tijdens het trainen: per apparaat wat je doet, en na het rondje eerst je armen en schouders. Er valt hier niets te starten. Een set buiten EGYM kun je wel toevoegen. */
 export default async function Gym() {
   const ctx = await getContext(), [d, hidden, library, sets] = await Promise.all([coachData(ctx), hiddenInsights(ctx.profileId), exerciseLibrary(ctx.profileId), looseSets(ctx.profileId)]), p = gymPlan(d, analyse(d).filter((i) => !hidden.has(i.key)), looseExercises(sets, ctx.today));
   const next = nextUp(d, ctx.weekGoal);
+  // Met een vaste key houdt het blok met losse sets zijn stand als de volgorde na je eerste set omdraait.
+  const machines = <div key="apparaten" className="space-y-4"><p data-testid="uitleg" className="text-fg-2">{p.how}</p>
+    {p.machines.length ? <Rows>{p.machines.map((m) => <MachineRow key={m.id} m={m} />)}</Rows> : <Empty title="Nog geen apparaten" text="Na een krachttraining met sets staat hier per apparaat wat je kunt aanpassen." />}</div>;
+  const loose = <LooseSets key="los" today={ctx.today} phase={p.phase} extras={p.extras} own={p.own} last={lastSets(d.lifts)} library={library} />, tips = p.strength.length > 0 && <TipList key="tips" tips={p.strength} />;
+  const later = (
+    <details key="later" data-testid="ingeklapt" className="group">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border bg-card px-4 font-semibold hover:bg-raised [&::-webkit-details-marker]:hidden">{p.roundDone ? "Volgende keer" : "Het rondje"}<ChevronDown aria-hidden className="size-5 shrink-0 text-fg-3 transition-transform group-open:rotate-180" /></summary>
+      <div className="mt-4 space-y-4">{machines}{tips}</div>
+    </details>
+  );
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader back={{ href: "/", label: "Home" }} title="Naar de gym" sub={next.key === "gym" ? `Volgende. ${next.reason}.` : undefined} />
       {p.first && <div className="mb-4"><TipLine t={p.first} /></div>}
       <GymTabs
-        strength={<>
-        <p data-testid="uitleg" className="mb-4 text-fg-2">{p.how}</p>
-        {p.machines.length ? <Rows>{p.machines.map((m) => <MachineRow key={m.id} m={m} />)}</Rows> : <Empty title="Nog geen apparaten" text="Na een krachttraining met sets staat hier per apparaat wat je kunt aanpassen." />}
-        <LooseSets today={ctx.today} extras={p.extras} last={lastSets(d.lifts)} library={library} />
-        {p.strength.length > 0 && <div className="mt-4"><TipList tips={p.strength} /></div>}
-        </>}
+        strength={<div className="space-y-4">{p.phase === "round" ? [machines, loose, tips] : [loose, p.machines.length > 0 && later]}</div>}
         cardio={p.cardio.map((t) => (t.key === "ride_blocks" ? <BlockTimer key={t.key} tip={t} /> : <EasyRide key={t.key} t={t} />))}
       />
     </div>
