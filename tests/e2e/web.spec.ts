@@ -80,12 +80,16 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   await save(page); await save(page); await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
   await page.goto("/#/instellingen/integraties"); await expect(page.getByText(/1 nieuw, 0 bijgewerkt/)).toBeVisible();
   // VO2 max en kilometers die later binnenkomen, komen bij de activiteit die er al staat.
-  const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46 }], details: { 77: { vo2: 45.8, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };
+  const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46, averageHR: 144, hrTimeInZone_2: 300, hrTimeInZone_3: 1140, hrTimeInZone_4: 360 }], zones: [{ sport: "DEFAULT", zone3Floor: 135 }], details: { 77: { vo2: 45.8, beats: { from: 130, seconds: Array(30).fill(60) }, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };
   repo.set("inbox/garmin.json", { sha: "g2", content: Buffer.from(JSON.stringify(more)).toString("base64") }); await save(page);
   await page.goto("/#/analyse?deel=cardio"); const line = page.getByRole("heading", { name: "Je conditie" }); await expect(line).toBeVisible(); await expect(page.getByText("45,8").first()).toBeVisible();
   await page.getByRole("button", { name: "Doel stellen" }).click(); await page.getByRole("dialog").getByLabel("VO2 max").fill("47"); await page.getByRole("dialog").getByLabel("Vóór").fill("2030-04-01"); await page.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click();
   await expect(page.getByText("Doel: 47 vóór 1 apr")).toBeVisible(); await expect(page.getByText("Nog 1,2 erbij")).toBeVisible();
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
+  // Je eigen grens voor rustig lopen gaat voor op die van Garmin, ook in het verslag.
+  const easy = async (n: string) => { await page.goto("/#/hardlopen"); await page.getByRole("button", { name: /^Rustig, onder/ }).click(); await page.getByRole("dialog").getByLabel("Rustig onder").fill(n); await page.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click(); await expect(page.getByRole("button", { name: `Rustig, onder ${n}. Grens aanpassen` })).toBeVisible(); };
+  await page.goto(`/#/verslag?dag=${iso(9)}`); await expect(page.getByRole("img", { name: /^Rustig 5 min/ })).toBeVisible(); await easy("145"); await page.goto(`/#/verslag?dag=${iso(9)}`); await expect(page.getByRole("img", { name: /^Rustig 15 min/ })).toBeVisible();
+  await page.goto("/#/hardlopen"); await page.getByRole("button", { name: /^Rustig, onder 145/ }).click(); await page.getByRole("button", { name: "Zones van Garmin volgen" }).click(); await expect(page.getByRole("button", { name: /^Rustig, onder 135/ })).toBeVisible();
   // Bij het openen vraagt de app de repo om nieuwe gegevens, maar niet elke keer opnieuw.
   await expect.poll(() => repo.has("ophalen/verzoek.json")).toBe(true); const asked = repo.get("ophalen/verzoek.json")!.sha;
   await page.reload(); await save(page); expect(repo.get("ophalen/verzoek.json")!.sha).toBe(asked);

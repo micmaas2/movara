@@ -104,7 +104,7 @@ export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip
 /** Eén advies voor de loop van vandaag. De andere tips passen daar vaak niet bij, zoals rustiger en harder, en zijn voor een andere keer. */
 export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), runs = d.activities.filter((a) => a.category === "run" && a.date <= d.today).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), l = runs[0];
-  const all = tipsFor(d, "run").filter((t) => t.key.startsWith("run_")), limit = zoneShare(runs.slice(0, 5))?.easy ?? null, near = l && diffDays(d.today, l.date) < 42;
+  const all = tipsFor(d, "run").filter((t) => t.key.startsWith("run_")), limit = d.easyHr ? d.easyHr - 1 : zoneShare(runs.slice(0, 5))?.easy ?? null, near = l && diffDays(d.today, l.date) < 42;
   const start: SportTip = { key: "run_start", title: "Begin rustig", why: runs.length ? "Je laatste loop is een tijd geleden." : "Je hebt nog geen loop in Movara staan.", step: "Wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", href: CARDIO };
   // De loop is de rustige training van de week. De stevige zijn de blokken in de gym.
   const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? "Rustig lopen is de basis van een betere conditie. De stevige training doe je op de fiets in de gym.", step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };

@@ -4,7 +4,7 @@ import type { IncomingActivity } from "@/server/activities";
 import { isDuplicate, walkCounts } from "./activity-stats";
 import { lastSeen, parseCommit, parseTest, REST_MS, type Machine } from "./commit-parse";
 import { dayInZone } from "./dates";
-import { trusted } from "./fitness";
+import { trusted, withEasy } from "./fitness";
 import { easyHr, toActivity, type Obj } from "./garmin-parse";
 import type { CoachData } from "./insights";
 import { reportPush, trainingReport, type Part, type Report } from "./report";
@@ -26,7 +26,7 @@ function exercise(m: Machine) {
   return { exerciseId: m.slug, exerciseSlug: m.slug, exerciseName: "name" in m ? m.name : (e?.name ?? m.slug), primary: "name" in m ? m.primary : (e?.primary ?? []), secondary: "name" in m ? m.secondary : (e?.secondary ?? []), compound: e?.compound ?? false, incrementKg: e?.increment ?? 2.5, bodyweight: e?.bodyweight ?? false };
 }
 
-export function fromInbox(garmin: Garmin, commit: Commit, tz: string, now = new Date()): CoachData {
+export function fromInbox(garmin: Garmin, commit: Commit, tz: string, now = new Date(), easyUnder: number | null = null): CoachData {
   const easy = easyHr(rows(garmin?.zones)), parsed = rows(commit?.workouts).map(parseCommit), sessions = parsed.flatMap((x) => (x.session ? [x.session] : []));
   const incoming = [...rows(garmin?.activities).map((a) => toActivity(a, garmin?.details?.[String(a.activityId)], easy)).filter((x): x is IncomingActivity => x !== null), ...parsed.flatMap((x) => x.cardio)];
   const activities: ActivityRow[] = [], kept: { id: string; category: ActivityRow["category"]; startedAt: Date; durationS: number; distanceM: number | null }[] = [];
@@ -41,7 +41,7 @@ export function fromInbox(garmin: Garmin, commit: Commit, tz: string, now = new 
   })));
   // Twee metingen op één dag: de laatste telt.
   const tests = new Map(rows(commit?.strength).map(parseTest).filter((t) => t !== null).sort((a, b) => a.at.getTime() - b.at.getTime()).map((t) => { const e = exercise(t.machine), date = dayInZone(t.at, tz); return [`${e.exerciseId}:${date}`, { exerciseId: e.exerciseId, exerciseSlug: e.exerciseSlug, exerciseName: e.exerciseName, date, kg: t.kg }] as const; }));
-  return { today: dayInZone(now, tz), goal: "muscle", activities: trusted(activities).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
+  return { today: dayInZone(now, tz), goal: "muscle", easyHr: easyUnder, activities: withEasy(trusted(activities), easyUnder).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
 }
 
 /** Hoeveel milliseconden een training nog kan doorgaan, of 0. EGYM geeft een training ook al terug terwijl je nog bezig bent. */

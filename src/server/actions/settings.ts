@@ -56,6 +56,12 @@ export const saveWeekGoal = action(z.object({ strength: times, cardio: times }).
   await db.update(s.userSettings).set({ weekStrength: g.strength, weekCardio: g.cardio }).where(eq(s.userSettings.profileId, ctx.profileId));
 });
 
+const EASY = "Kies een hartslag tussen 90 en 200.";
+/** Leeg: weer de zones van Garmin. */
+export const saveEasyHr = action(z.object({ easyHr: z.number().int(EASY).min(90, EASY).max(200, EASY).nullable() }), async (i, ctx) => {
+  await db.update(s.userSettings).set(i).where(eq(s.userSettings.profileId, ctx.profileId));
+});
+
 export const addRecurringGoal = action(z.object({ category: z.enum(CATEGORIES).nullable(), metric: z.enum(["count", "distance_km", "hours"]), period: z.enum(["week", "month", "year"]), target: z.number("Vul een doel in.").gt(0, "Vul een doel in.").max(100_000) }), async (i, ctx) => {
   if (i.metric === "distance_km" && i.category === "strength") throw new UserError("Afstand past niet bij krachttraining.");
   await db.insert(s.activityGoals).values({ ...i, profileId: ctx.profileId });

@@ -2,6 +2,7 @@ import { Clock3, HeartPulse, MessageCircle } from "lucide-react";
 import { steadyPlan } from "@/lib/domain/blocks";
 import type { RunPlan } from "@/lib/domain/plan";
 import type { SportTip } from "@/lib/domain/sport-tip";
+import { EasyLimit } from "./easy-limit";
 import { Explain, Facts, Timeline } from "./timeline";
 import { Card } from "./ui";
 
@@ -12,23 +13,23 @@ export const EasyRide = ({ t }: { t: SportTip }) => <Card><Head t={t} /><Timelin
 
 const LOW = 100;
 /** Tot welke hartslag het rustig is, met je laatste loop ernaast. */
-function HeartBar({ limit, last }: { limit: number; last: number | null }) {
+function HeartBar({ limit, last, own }: { limit: number; last: number | null; own: boolean }) {
   const high = Math.max(limit + 40, (last ?? 0) + 10), at = (n: number) => `${Math.max(0, Math.min(100, ((n - LOW) / (high - LOW)) * 100))}%`, over = last !== null && last > limit;
   return (
-    <div role="img" aria-label={`Rustig is onder ${limit + 1} slagen per minuut.${last ? ` Je laatste loop was gemiddeld ${last}.` : ""}`}>
-      <div className="flex justify-between text-sm"><span className="font-medium">Rustig, onder {limit + 1}</span><span className="text-fg-2">Te snel</span></div>
-      <div className="relative mt-1.5 flex h-3 gap-0.5"><span className="rounded-l-[4px] bg-good" style={{ width: at(limit) }} /><span className="flex-1 rounded-r-[4px] bg-track" />{last !== null && <span className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-fg ring-2 ring-card" style={{ left: at(last) }} />}</div>
+    <div>
+      <div className="flex items-center justify-between text-sm"><EasyLimit limit={limit + 1} own={own} /><span className="text-fg-2">Te snel</span></div>
+      <div role="img" aria-label={`Rustig is onder ${limit + 1} slagen per minuut.${last ? ` Je laatste loop was gemiddeld ${last}.` : ""}`} className="relative flex h-3 gap-0.5"><span className="rounded-l-[4px] bg-good" style={{ width: at(limit) }} /><span className="flex-1 rounded-r-[4px] bg-track" />{last !== null && <span className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-fg ring-2 ring-card" style={{ left: at(last) }} />}</div>
       {last !== null && <div className="relative mt-2 h-5 text-sm"><span className="absolute whitespace-nowrap text-fg-2" style={over ? { right: `calc(100% - ${at(last)} - 1.5rem)` } : { left: `max(0px, calc(${at(last)} - 1.5rem))` }}>Vorige loop <span className="figure font-medium text-fg">{last}</span></span></div>}
     </div>
   );
 }
 /** De loop van vandaag in beeld. */
-export function RunToday({ p }: { p: RunPlan }) {
+export function RunToday({ p, own }: { p: RunPlan; /** Je stelde de grens zelf in. */ own: boolean }) {
   const start = p.today.key === "run_start";
   return (
     <Card data-testid="loop"><Head t={p.today} />
       {start && <div className="mb-4"><Timeline plan={p.shape} label="Tijdlijn van 15 minuten: steeds één minuut hardlopen en één minuut wandelen" legend={[{ kind: "easy", text: "Hardlopen, 1 min" }, { kind: "cool", text: "Wandelen, 1 min" }]} /></div>}
-      {!start && p.limit !== null && <div className="mb-4"><HeartBar limit={p.limit} last={p.lastHr} /></div>}
+      {!start && p.limit !== null && <div className="mb-4"><HeartBar limit={p.limit} last={p.lastHr} own={own} /></div>}
       <Facts items={[{ icon: Clock3, value: p.length, label: "Duur" }, ...(p.limit !== null && !start ? [{ icon: HeartPulse, value: `< ${p.limit + 1}`, label: "Hartslag" }] : []), { icon: MessageCircle, value: "Praten lukt", label: "Tempo" }]} />
     </Card>
   );

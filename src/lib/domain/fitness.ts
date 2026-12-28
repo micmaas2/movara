@@ -22,6 +22,21 @@ export function fitnessChange(rows: ActivityRow[], today: string): { from: numbe
   return { from: a, now: b, change: b - a };
 }
 
+/**
+ * Je eigen grens voor rustig lopen gaat voor op de zones van Garmin. Zone 1 en 2 lopen dan door tot die grens, en wat daarvan
+ * in zone 3 viel schuift mee. Kan dat voor een loop niet precies, dan vervallen de zones: liever niets dan een andere grens.
+ */
+export function withEasy(rows: ActivityRow[], under: number | null | undefined): ActivityRow[] {
+  return !under ? rows : rows.map((a) => {
+    const z = a.hrZones, b = z?.beats;
+    if (a.category !== "run" || !z || z.easy === under - 1) return a;
+    const beats = b?.seconds.reduce((x, y) => x + y, 0) ?? 0;
+    if (!b || !beats || z.seconds.length !== 5) return { ...a, hrZones: null };
+    const total = z.seconds.reduce((x, y) => x + y, 0), easy = Math.round((total * b.seconds.reduce((n, s, i) => (b.from + i < under ? n + s : n), 0)) / beats), hard = Math.min(total - easy, z.seconds[3] + z.seconds[4]), top = Math.min(hard, z.seconds[4]), low = Math.min(easy, z.seconds[0]);
+    return { ...a, hrZones: { ...z, easy: under - 1, seconds: [low, easy - low, total - easy - hard, hard - top, top] } };
+  });
+}
+
 /** Welk deel van de tijd je boven je rustige zone zat (zone 3 en hoger) en hoeveel daarvan echt hard was (zone 4 en 5). Null onder de twintig minuten. */
 export function zoneShare(rows: ActivityRow[]): { above: number; hard: number; easy: number | null; count: number } | null {
   const zoned = rows.filter((a) => a.hrZones?.seconds.length === 5), sum = (from: number) => zoned.reduce((n, a) => n + a.hrZones!.seconds.slice(from).reduce((x, y) => x + y, 0), 0), all = sum(0);

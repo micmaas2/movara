@@ -35,7 +35,9 @@ function zip(data: Buffer) {
   return Buffer.concat([a, name, z, c, name, e]);
 }
 it("leest kilometers zonder de pauze, hartslag en VO2 max uit het bestand van het horloge", () => {
-  const { splits, vo2, gps } = readFit(unzip(zip(fit())));
+  const { splits, vo2, gps, beats } = readFit(unzip(zip(fit())));
+  // De pauze van 100 seconden telt niet mee.
+  expect(beats).toMatchObject({ from: 140, seconds: { length: 21, 0: 250, 1: 0, 20: 350 } });
   expect(gps).toBeNull(); expect(vo2).toBe(46.3); expect(splits).toEqual([{ km: 1, seconds: 250, hr: 140 }, { km: 1, seconds: 250, hr: 160 }, { km: 0.4, seconds: 100, hr: 160 }]);
   expect(() => readFit(Buffer.from("dit is geen bestand van een horloge"))).toThrow();
 });

@@ -66,14 +66,23 @@ function quality(places, moving, begin, end, meters) {
   return { missing: Math.round(missing + Math.max(0, moving(end) - moving(places.at(-1).t))), jumps };
 }
 
+/** Hoeveel seconden elke hartslag voorkwam, zonder pauzes. `seconds[0]` hoort bij `from`. Zo is elke grens later precies na te rekenen. */
+function spread(pulse, moving) {
+  const by = new Map();
+  for (let i = 1; i < pulse.length; i++) { const s = Math.min(30, moving(pulse[i].t) - moving(pulse[i - 1].t)), hr = pulse[i - 1].hr; if (s > 0 && hr >= 25 && hr <= 250) by.set(hr, (by.get(hr) ?? 0) + s); }
+  if (!by.size) return null;
+  const from = Math.min(...by.keys());
+  return { from, seconds: Array.from({ length: Math.max(...by.keys()) - from + 1 }, (_, i) => by.get(from + i) ?? 0) };
+}
+
 const RECORD = 20, EVENT = 21, VO2 = 140;
-/** Tempo en hartslag per kilometer zonder pauzes, en de VO2 max met decimalen. Dat laatste veld is niet officieel beschreven. */
+/** Tempo en hartslag per kilometer zonder pauzes, de tijd per hartslag, en de VO2 max met decimalen. Dat laatste veld is niet officieel beschreven. */
 export function readFit(b) {
-  const points = [], gaps = [], places = [];
+  const points = [], gaps = [], places = [], pulse = [];
   let begin = null, end = null;
   let stopped = null, vo2 = null;
   for (const [num, v] of messages(b)) {
-    if (num === RECORD && v[253] !== undefined) { begin ??= v[253]; end = v[253]; if (v[0] !== undefined && v[1] !== undefined) places.push({ t: v[253], lat: v[0], lon: v[1] }); }
+    if (num === RECORD && v[253] !== undefined) { begin ??= v[253]; end = v[253]; if (v[0] !== undefined && v[1] !== undefined) places.push({ t: v[253], lat: v[0], lon: v[1] }); if (v[3]) pulse.push({ t: v[253], hr: v[3] }); }
     if (num === RECORD && v[253] !== undefined && v[5] !== undefined) points.push({ t: v[253], d: v[5] / 100, hr: v[3] });
     else if (num === EVENT && v[0] === 0) { if (v[1] === 0) { if (stopped !== null) gaps.push([stopped, v[253]]); stopped = null; } else if ([1, 4].includes(v[1])) stopped ??= v[253]; }
     else if (num === VO2 && v[7] > 0) { const x = (v[7] * 3.5) / 65536; if (x >= 10 && x < 100) vo2 = Math.round(x * 10) / 10; }
@@ -88,5 +97,5 @@ export function readFit(b) {
   }
   const last = points.at(-1);
   if (last && last.d - mark >= 100) push(Math.round((last.d - mark) / 10) / 100, moving(last.t));
-  return { splits, vo2, gps: quality(places, moving, begin, end, last?.d ?? 0) };
+  return { splits, vo2, gps: quality(places, moving, begin, end, last?.d ?? 0), beats: spread(pulse, moving) };
 }

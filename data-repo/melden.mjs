@@ -19,7 +19,8 @@ function vastleggen(tekst) {
 async function meld(commit, bezig) {
   const toestel = await lees(TOESTEL);
   if (!toestel?.abonnement) { console.log("Meldingen staan uit."); return false; }
-  const alles = fromInbox(await vorige("garmin"), commit, toestel.tijdzone || "Europe/Amsterdam"), vanaf = addDays(alles.today, -3), klaar = [];
+  const eigen = Object.entries((await lees("data/movara.json"))?.docs ?? {}).find(([k]) => k.startsWith("user_settings/"))?.[1]?.row?.easy_hr ?? null;
+  const alles = fromInbox(await vorige("garmin"), commit, toestel.tijdzone || "Europe/Amsterdam", new Date(), eigen), vanaf = addDays(alles.today, -3), klaar = [];
   const data = bezig ? { ...alles, activities: alles.activities.filter((a) => a.date < alles.today), lifts: alles.lifts.filter((l) => l.date < alles.today) } : alles;
   let stand = await lees(STAND), weg = false, n = 0;
   if (stand?.toestel !== toestel.id) {

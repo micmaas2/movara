@@ -101,7 +101,7 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
   },
 };
 /** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen en de VO2 max. */
-const READ = { garmin: "sync:garmin:3", commit: "sync:commit:3" } as const;
+const READ = { garmin: "sync:garmin:4", commit: "sync:commit:3" } as const;
 const ASK = "ophalen/verzoek.json", ASK_MS = 2 * 3_600_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
 /** Vraagt de repo om nieuwe gegevens, hooguit één keer per twee uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
 async function askFetch(gh: ReturnType<typeof github>) {

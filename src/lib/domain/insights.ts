@@ -7,6 +7,8 @@ import { GOAL_LABEL, MUSCLE_IDS, MUSCLE_LABEL, type ActivityRow, type Goal, type
 
 export type CoachData = {
   today: string; goal: Goal;
+  /** Je eigen grens voor rustig lopen: onder deze hartslag. */
+  easyHr?: number | null;
   activities: ActivityRow[]; lifts: LiftSession[]; tests: StrengthTest[];
   protein: { date: string; grams: number; goal: number }[];
   proteinGoal: number;

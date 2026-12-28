@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitnessChange, fitnessLine, pacing, trusted, zoneShare } from "@/lib/domain/fitness";
+import { fitnessChange, fitnessLine, pacing, trusted, withEasy, zoneShare } from "@/lib/domain/fitness";
 import { easyHr, toActivity, toRest } from "@/lib/domain/garmin-parse";
 import { tipsFor } from "@/lib/domain/sport-tip";
 import type { CoachData } from "@/lib/domain/insights";
@@ -18,6 +18,15 @@ describe("conditie", () => {
   it("telt tijd boven de rustige zone, maar niet uit een paar minuten", () => {
     expect(zoneShare([run("2026-12-20", { hrZones: { seconds: [0, 600, 1200, 600, 0], easy: 134 } })])).toEqual({ above: 0.75, hard: 0.25, easy: 134, count: 1 });
     expect(zoneShare([run("2026-12-20", { hrZones: { seconds: [0, 60, 60, 0, 0] } })])).toBeNull(); expect(zoneShare([run("2026-12-20")])).toBeNull();
+  });
+  it("laat je eigen grens voorgaan op de zones van Garmin", () => {
+    // Van 130 tot en met 159, elk een minuut. Garmin: rustig tot en met 134, zone 4 vanaf 154.
+    const row = run("2026-12-26", { hrZones: { seconds: [0, 300, 1140, 360, 0], easy: 134, beats: { from: 130, seconds: Array(30).fill(60) } } }), own = (n: number | null, r = row) => withEasy([r], n)[0].hrZones;
+    expect(own(null)).toBe(row.hrZones); expect(own(145)).toMatchObject({ easy: 144, seconds: [0, 900, 540, 360, 0] }); expect(zoneShare(withEasy([row], 145))).toMatchObject({ above: 0.5, hard: 0.2, easy: 144 });
+    // Ligt je grens in zone 4, dan blijft het totaal kloppen.
+    expect(own(156)!.seconds).toEqual([0, 1560, 0, 240, 0]);
+    // Zonder tijd per hartslag is er geen eerlijk antwoord. Fietsen heeft een andere grens.
+    expect(own(145, { ...row, hrZones: { seconds: [0, 300, 1140, 360, 0], easy: 134 } })).toBeNull(); expect(own(145, { ...row, category: "ride" })).toBe(row.hrZones);
   });
   it("ziet te snel beginnen, inzakken en een snelle laatste kilometer", () => {
     const kind = (...s: number[]) => pacing(run("2026-12-20", { splits: splits(...s) }))?.kind;

@@ -57,6 +57,8 @@ export const userSettings = pgTable("user_settings", {
   /** Weekdoel: zo vaak kracht en cardio per week. */
   weekStrength: smallint("week_strength").notNull().default(2),
   weekCardio: smallint("week_cardio").notNull().default(1),
+  /** Onder deze hartslag loop je rustig. Leeg betekent: de zones van Garmin. */
+  easyHr: smallint("easy_hr"),
   /** Snelknoppen op Home. Leeg betekent: de beginstand uit `quick-foods.ts`. */
   quickFoods: jsonb("quick_foods").$type<QuickFood[]>(),
   updatedAt: updatedAt(),
@@ -160,8 +162,8 @@ export const activities = pgTable("activities", {
 
 export type Split = { km: number; seconds: number; hr?: number };
 
-/** Seconden per hartslagzone (1 tot en met 5). `easy` is de hoogste hartslag van zone 2, als die bekend is. */
-export type HrZones = { seconds: number[]; easy?: number };
+/** Seconden per hartslagzone (1 tot en met 5). `easy` is de hoogste hartslag van zone 2, als die bekend is. `beats` is de tijd per hartslag, vanaf `from`. */
+export type HrZones = { seconds: number[]; easy?: number; beats?: { from: number; seconds: number[] } };
 
 /** Gemeten waarden, 1-op-1 met een activiteit. Tempo en snelheid worden berekend. */
 export const activityMetrics = pgTable("activity_metrics", {

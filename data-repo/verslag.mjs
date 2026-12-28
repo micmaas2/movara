@@ -318,6 +318,16 @@ function parseCommit(w) {
 // src/lib/domain/fitness.ts
 var trusted = (rows2) => rows2.map((a) => a.gpsOff ? { ...a, distanceM: null, splits: null } : a);
 var mean = (n2) => n2.reduce((a, b) => a + b, 0) / n2.length;
+function withEasy(rows2, under) {
+  return !under ? rows2 : rows2.map((a) => {
+    const z = a.hrZones, b = z?.beats;
+    if (a.category !== "run" || !z || z.easy === under - 1) return a;
+    const beats = b?.seconds.reduce((x, y) => x + y, 0) ?? 0;
+    if (!b || !beats || z.seconds.length !== 5) return { ...a, hrZones: null };
+    const total = z.seconds.reduce((x, y) => x + y, 0), easy = Math.round(total * b.seconds.reduce((n2, s, i) => b.from + i < under ? n2 + s : n2, 0) / beats), hard = Math.min(total - easy, z.seconds[3] + z.seconds[4]), top2 = Math.min(hard, z.seconds[4]), low = Math.min(easy, z.seconds[0]);
+    return { ...a, hrZones: { ...z, easy: under - 1, seconds: [low, easy - low, total - easy - hard, hard - top2, top2] } };
+  });
+}
 function zoneShare(rows2) {
   const zoned = rows2.filter((a) => a.hrZones?.seconds.length === 5), sum = (from) => zoned.reduce((n2, a) => n2 + a.hrZones.seconds.slice(from).reduce((x, y) => x + y, 0), 0), all = sum(0);
   return all >= 1200 ? { above: sum(2) / all, hard: sum(3) / all, easy: zoned.findLast((a) => a.hrZones.easy)?.hrZones.easy ?? null, count: zoned.length } : null;
@@ -367,7 +377,7 @@ function toActivity(o, detail, easy) {
     raw: o,
     // Een bestand kan ook een oude VO2 max herhalen, zoals bij fietsen. Alleen als Garmin er bij de activiteit zelf een noemt, telt hij.
     vo2max: vo2 && vo2 >= 10 && vo2 < 100 ? detail?.vo2 && Math.abs(detail.vo2 - vo2) <= 1.5 ? detail.vo2 : vo2 : null,
-    hrZones: zones.some((x) => x > 0) ? { seconds: zones, ...easy && { easy } } : null,
+    hrZones: zones.some((x) => x > 0) ? { seconds: zones, ...easy && { easy }, ...run && detail?.beats && { beats: detail.beats } } : null,
     splits: run && detail?.splits?.length ? detail.splits : null,
     gpsOff: run && gpsOff(detail) || null
   };
@@ -740,7 +750,7 @@ function exercise(m) {
   const e = "name" in m ? null : LIBRARY.get(m.slug);
   return { exerciseId: m.slug, exerciseSlug: m.slug, exerciseName: "name" in m ? m.name : e?.name ?? m.slug, primary: "name" in m ? m.primary : e?.primary ?? [], secondary: "name" in m ? m.secondary : e?.secondary ?? [], compound: e?.compound ?? false, incrementKg: e?.increment ?? 2.5, bodyweight: e?.bodyweight ?? false };
 }
-function fromInbox(garmin, commit, tz, now = /* @__PURE__ */ new Date()) {
+function fromInbox(garmin, commit, tz, now = /* @__PURE__ */ new Date(), easyUnder = null) {
   const easy = easyHr(rows(garmin?.zones)), parsed = rows(commit?.workouts).map(parseCommit), sessions = parsed.flatMap((x) => x.session ? [x.session] : []);
   const incoming = [...rows(garmin?.activities).map((a) => toActivity(a, garmin?.details?.[String(a.activityId)], easy)).filter((x) => x !== null), ...parsed.flatMap((x) => x.cardio)];
   const activities = [], kept = [];
@@ -764,7 +774,7 @@ function fromInbox(garmin, commit, tz, now = /* @__PURE__ */ new Date()) {
     const e = exercise(t.machine), date = dayInZone(t.at, tz);
     return [`${e.exerciseId}:${date}`, { exerciseId: e.exerciseId, exerciseSlug: e.exerciseSlug, exerciseName: e.exerciseName, date, kg: t.kg }];
   }));
-  return { today: dayInZone(now, tz), goal: "muscle", activities: trusted(activities).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
+  return { today: dayInZone(now, tz), goal: "muscle", easyHr: easyUnder, activities: withEasy(trusted(activities), easyUnder).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), lifts, tests: [...tests.values()], protein: [], proteinGoal: 0, weights: [], sleep: [], recovery: [] };
 }
 function stillBusy(commit, now = Date.now()) {
   const left = lastSeen(rows(commit?.workouts)) + REST_MS - now;
