@@ -1,8 +1,8 @@
-import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Dumbbell, Settings } from "lucide-react";
 import Link from "next/link";
 import { DemoButton } from "@/components/demo-button";
 import { FoodDay } from "@/components/food-day";
-import { Mark } from "@/components/icons";
+import { Mark, Runner } from "@/components/icons";
 import { MuscleWeek } from "@/components/muscle-week";
 import { ProteinGoal } from "@/components/protein-goal";
 import { SportTip } from "@/components/sport-tip";
@@ -33,6 +33,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       </header>
 
       {fresh && <div className="mb-6"><Empty title="Begin met je eerste gegevens" text="Leg een activiteit vast of bekijk eerst hoe Movara eruitziet met demo-gegevens." action={<div className="flex flex-wrap justify-center gap-2"><LinkButton href="/activiteiten/nieuw" variant="primary">Activiteit toevoegen</LinkButton>{!ctx.isDemo && <DemoButton />}</div>} /></div>}
+
+      {!fresh && <nav aria-label="Ik ga trainen" className="mb-4 grid grid-cols-2 gap-2"><LinkButton href="/sportschool" size="lg" className="px-2"><Dumbbell strokeWidth={1.75} />Sportschool</LinkButton><LinkButton href="/hardlopen" size="lg" className="px-2"><Runner />Hardlopen</LinkButton></nav>}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <FoodDay date={date} entries={entries} foods={foods} meals={meals} quick={quickFoods(ctx.settings.quickFoods, foods)} kcal={cals}>

@@ -19,7 +19,7 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-function Runner({ className, strokeWidth = 1.75 }: { className?: string; strokeWidth?: number }) {
+export function Runner({ className, strokeWidth = 1.75 }: { className?: string; strokeWidth?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
       <circle cx="15.5" cy="4" r="1.8" /><path d="M7 10.5 9.5 7.5l4 .8 2.3 3.2H19" /><path d="m13.5 8.3-2.5 5 3.5 2.7L14 21" /><path d="M10.7 14.3 9 17.5H4.5" />

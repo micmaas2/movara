@@ -417,7 +417,7 @@ function top(l) {
   const sets = workSets(l);
   if (!sets.length || l.bodyweight) return null;
   const weight = Math.max(...sets.map((s) => s.weightKg)), main = sets.filter((s) => s.weightKg === weight), rirs = main.flatMap((s) => s.rir === null ? [] : [s.rir]);
-  return weight > 0 ? { slug: l.exerciseSlug, id: l.exerciseId, name: label(l.exerciseName), date: l.date, weight, reps: Math.min(...main.map((s) => s.reps)), target: l.repMax ?? 10, sets: sets.length, step: l.incrementKg, rir: rirs.length ? Math.min(...rirs) : null, planned: l.repMin !== null } : null;
+  return weight > 0 ? { slug: l.exerciseSlug, id: l.exerciseId, name: label(l.exerciseName), date: l.date, weight, reps: Math.min(...main.map((s) => s.reps)), first: main[0].reps, target: l.repMax ?? 10, sets: sets.length, step: l.incrementKg, rir: rirs.length ? Math.min(...rirs) : null, planned: l.repMin !== null } : null;
 }
 var fit = (n2, t) => {
   const s = t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1;
@@ -438,16 +438,34 @@ var found = (parts) => {
   return p.length ? and(p) : null;
 };
 var moved = (t, now) => `je ging op de ${t.name} van ${kg(t.weight)} naar ${kg(now.weight)}`;
-function strengthTips({ lifts, tests, today }) {
-  const recent = lifts.filter((l) => l.date > addDays(today, -28) && l.date <= today && workSets(l).length);
-  if (!recent.length) return [];
-  const out = [], by = /* @__PURE__ */ new Map();
+function judge({ lifts, tests, today }) {
+  const recent = lifts.filter((l) => l.date > addDays(today, -28) && l.date <= today && workSets(l).length), by = /* @__PURE__ */ new Map();
   for (const t of lifts.filter((l) => l.date > addDays(today, -70) && l.date <= today).map(top)) if (t) (by.get(t.slug) ?? by.set(t.slug, []).get(t.slug)).push(t);
   const all = [...by.values()].map((h) => h.sort((a, b) => a.date.localeCompare(b.date))).filter((h) => h.at(-1).date > addDays(today, -28));
   const heavy = all.flatMap((h) => {
     const t = h.at(-1), same = all.flatMap((x) => x.filter((y) => y.date === t.date && y.slug !== t.slug && !y.planned)), goal = !t.planned && same.length >= 3 ? median2(same.map((y) => y.reps)) : 0;
-    return goal && t.reps <= goal - 3 && t.reps <= 8 ? [{ ...t, goal: Math.round(goal), next: fit(t.weight * (1 + t.reps / 30) / (1 + goal / 30), t) }] : [];
-  }).filter((t) => t.next < t.weight).sort((a, b) => b.date.localeCompare(a.date) || a.reps - b.reps).slice(0, 2);
+    return goal && t.first < goal && t.reps <= goal - 3 && t.reps <= 8 ? [{ ...t, goal: Math.round(goal), next: fit(t.weight * (1 + t.reps / 30) / (1 + goal / 30), t) }] : [];
+  }).filter((t) => t.next < t.weight).sort((a, b) => b.date.localeCompare(a.date) || a.reps - b.reps), used = new Set(heavy.map((t) => t.slug));
+  const light = all.flatMap((h) => {
+    const t = h.at(-1), i = h.findLastIndex((x) => x.weight !== t.weight || x.reps < t.target || x.rir !== null && x.rir < 1), run = h.slice(i + 1);
+    return !used.has(t.slug) && run.length >= 3 && diffDays(t.date, run[0].date) >= 10 ? [{ ...t, times: run.length }] : [];
+  }).sort((a, b) => b.times - a.times || b.weight - a.weight);
+  for (const t of light) used.add(t.slug);
+  const back = all.flatMap((h) => {
+    const t = h.at(-1), b = h.filter((x) => x.reps >= t.reps && x.weight >= t.weight * 1.1).sort((x, y) => y.weight - x.weight || y.date.localeCompare(x.date))[0];
+    return b && !used.has(t.slug) ? [{ t, b }] : [];
+  }).sort((x, y) => y.b.weight / y.t.weight - x.b.weight / x.t.weight);
+  const sets = (id) => {
+    const n2 = recent.filter((l) => l.exerciseId === id).map((l) => workSets(l).length);
+    return n2.length ? n2.reduce((a, b) => a + b, 0) / n2.length : 0;
+  };
+  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7);
+  const stuck = strengthTrends(tests, today).filter((t) => t.stalledWeeks !== null && sets(t.id) > 0 && !used.has(t.slug) && !weak.some((w) => w.id === t.id)).sort((a, b) => b.stalledWeeks - a.stalledWeeks);
+  return { recent, by, all, heavy, light, back, weak, stuck };
+}
+function strengthTips(d) {
+  const j = judge(d), { recent, by } = j, heavy = j.heavy.slice(0, 2), light = j.light.slice(0, 2), back = j.back[0], weak = j.weak.at(-1), stuck = j.stuck[0], out = [];
+  if (!recent.length) return out;
   if (heavy.length) out.push({
     key: "lighter",
     title: `Zet de ${and(heavy.map((t) => t.name))} iets lichter`,
@@ -459,11 +477,6 @@ function strengthTips({ lifts, tests, today }) {
       return now && now.weight < t.weight && now.reps > t.reps ? `je haalde ${now.reps} herhalingen op de ${t.name} met ${kg(now.weight)}` : null;
     }))
   });
-  const used = new Set(heavy.map((t) => t.slug));
-  const light = all.flatMap((h) => {
-    const t = h.at(-1), i = h.findLastIndex((x) => x.weight !== t.weight || x.reps < t.target || x.rir !== null && x.rir < 1), run = h.slice(i + 1);
-    return !used.has(t.slug) && run.length >= 3 && diffDays(t.date, run[0].date) >= 10 ? [{ ...t, times: run.length }] : [];
-  }).sort((a, b) => b.times - a.times || b.weight - a.weight).slice(0, 2);
   if (light.length) out.push({
     key: "heavier",
     title: `Zet de ${and(light.map((t) => t.name))} wat zwaarder`,
@@ -475,11 +488,6 @@ function strengthTips({ lifts, tests, today }) {
       return now && now.weight > t.weight ? moved(t, now) : null;
     }))
   });
-  for (const t of light) used.add(t.slug);
-  const back = all.flatMap((h) => {
-    const t = h.at(-1), b = h.filter((x) => x.reps >= t.reps && x.weight >= t.weight * 1.1).sort((x, y) => y.weight - x.weight || y.date.localeCompare(x.date))[0];
-    return b && !used.has(t.slug) ? [{ t, b }] : [];
-  }).sort((x, y) => y.b.weight / y.t.weight - x.b.weight / x.t.weight)[0];
   if (back) out.push({
     key: "back_up",
     title: `Er kan meer op de ${back.t.name}`,
@@ -491,11 +499,6 @@ function strengthTips({ lifts, tests, today }) {
       return now && now.weight > back.t.weight * 1.05 && now.reps >= Math.min(8, back.t.reps - 2) ? moved(back.t, now) : null;
     }
   });
-  const sets = (id) => {
-    const n2 = recent.filter((l) => l.exerciseId === id).map((l) => workSets(l).length);
-    return n2.length ? n2.reduce((a, b) => a + b, 0) / n2.length : 0;
-  };
-  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7).at(-1);
   if (weak) out.push({
     key: "second_set",
     title: `Doe een tweede set op de ${label(weak.name)}`,
@@ -507,7 +510,6 @@ function strengthTips({ lifts, tests, today }) {
       return n2 >= 2 ? `je deed ${n2} sets op de ${label(weak.name)}` : null;
     }
   });
-  const stuck = strengthTrends(tests, today).filter((t) => t.stalledWeeks !== null && t.id !== weak?.id && sets(t.id) > 0 && !used.has(t.slug)).sort((a, b) => b.stalledWeeks - a.stalledWeeks)[0];
   if (stuck) out.push({
     key: "stuck",
     title: `Pak de ${label(stuck.name)} eens anders aan`,
@@ -584,7 +586,7 @@ function cardioTips({ activities, today }) {
     }
     if (speed) out.push({ key: "ride_harder", title: "Fiets eens in blokken", href: CARDIO, why: `Je fietst steeds rond de ${Math.round(speed * 3.6)} km/u. Afwisselen in tempo is een sterkere prikkel voor je conditie.`, step: "Fiets vijf minuten in. Doe dan vijf keer één minuut stevig en twee minuten rustig." });
   }
-  if (runs.length <= 6) out.push(runs.length ? { key: "run_more", title: "Ga eens vaker hardlopen", href: CARDIO, why: `Je liep de laatste zes weken ${runs.length} keer hard.`, step: "Kies liever twee korte loopjes dan één lange. Dan wennen je benen er sneller aan.", done: (day) => day.runs.length && diffDays(day.runs[0].date, last.date) <= 10 ? "je liep twee keer in anderhalve week" : null } : { key: "run_start", title: rides.length ? "Ga eens hardlopen in plaats van fietsen" : "Ga eens hardlopen", href: CARDIO, why: "Dat deed je de laatste zes weken niet. Je belast er je kuiten en je conditie anders mee.", step: "Begin op de loopband: wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", done: (day) => day.runs.length ? "je ging hardlopen" : null });
+  if (runs.length <= 6) out.push(runs.length ? { key: "run_more", title: "Ga eens vaker hardlopen", href: CARDIO, why: `Je ging de laatste zes weken ${runs.length} keer hardlopen.`, step: "Kies liever twee korte loopjes dan één lange. Dan wennen je benen er sneller aan.", done: (day) => day.runs.length && diffDays(day.runs[0].date, last.date) <= 10 ? "je liep twee keer in anderhalve week" : null } : { key: "run_start", title: rides.length ? "Ga eens hardlopen in plaats van fietsen" : "Ga eens hardlopen", href: CARDIO, why: "Dat deed je de laatste zes weken niet. Je belast er je kuiten en je conditie anders mee.", step: "Begin op de loopband: wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", done: (day) => day.runs.length ? "je ging hardlopen" : null });
   if (runs.length >= 3) {
     const far = runs.flatMap((a) => a.distanceM ? [a.distanceM] : []), speed = steady(runs);
     if (far.length >= 3 && Math.max(...far) <= median2(far) * 1.3) out.push({ key: "run_longer", title: "Maak één loopje langer", href: CARDIO, why: `Je loopjes zijn allemaal ongeveer ${km(median2(far))}.`, step: `Loop er één van ${km(Math.max(...far) * 1.1)} en doe die rustiger dan je andere.`, done: (day) => {

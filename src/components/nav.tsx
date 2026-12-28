@@ -24,7 +24,7 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" ||
 export function elapsed(a: NonNullable<NavData["active"]>, now: number) { return ((a.pausedAt ? Date.parse(a.pausedAt) : now) - Date.parse(a.startedAt)) / 1000 - a.pausedSeconds; }
 
 export function Shell({ data, children }: { data: NavData; children: React.ReactNode }) {
-  const path = usePathname(), inSession = path.startsWith("/training/sessie");
+  const path = usePathname(), inSession = path.startsWith("/training/sessie"), reading = path === "/sportschool" || path === "/hardlopen";
   return (
     <div className="lg:pl-60">
       <a href="#inhoud" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-fg focus:px-3 focus:py-2 focus:text-bg">Naar inhoud</a>
@@ -40,7 +40,7 @@ export function Shell({ data, children }: { data: NavData; children: React.React
         <div className="fixed inset-x-0 bottom-0 z-30 lg:left-60">
           {data.active && <ActiveBar active={data.active} />}
           <div className="relative lg:hidden">
-            {!data.active && <QuickActions data={data} />}
+            {!data.active && !reading && <QuickActions data={data} />}
             <nav aria-label="Hoofdmenu" className="pb-safe grid grid-cols-3 border-t bg-card">
               {ITEMS.map(({ href, label, icon: I }) => { const on = isActive(path, href); return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cn("flex h-[60px] flex-col items-center justify-center gap-1 text-2xs font-medium text-fg-3", on && "text-fg")}><I className={cn("size-[22px]", on && "text-accent")} strokeWidth={1.75} />{label}</Link>; })}
             </nav>
