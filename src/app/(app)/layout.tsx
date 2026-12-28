@@ -6,7 +6,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await getContext(), active = await activeWorkout(ctx.profileId);
   return (
     <Shell data={{
-      isDemo: ctx.isDemo, today: ctx.today, weight: ctx.weight?.kg ?? null,
+      isDemo: ctx.isDemo,
       active: active && { ...active, startedAt: active.startedAt.toISOString(), pausedAt: active.pausedAt?.toISOString() ?? null },
     }}>{children}</Shell>
   );

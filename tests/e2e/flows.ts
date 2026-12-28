@@ -55,7 +55,16 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       await addActivity("Krachttraining", iso(), "45:00", undefined, "00:05"); await addActivity("Krachttraining", iso(), "40:00", undefined, "04:00");
       for (const p of ["/", "/activiteiten"]) { await go(p); await expect(page.locator("main h1").first()).toBeVisible(); await expect(page.locator("main")).not.toContainText(/schema|start training/i); }
       await expect(page.locator('main a[href*="/activiteiten/"][href*="-"]:not([href*="nieuw"])')).toHaveCount(3);
-      await page.getByRole("button", { name: "Iets toevoegen" }).click(); await expect(sheet().getByRole("button", { name: "Activiteit" })).toBeVisible(); await expect(sheet()).not.toContainText(/start/i); await page.keyboard.press("Escape");
+      // Geen zwevende knop. Een pagina die past scrollt niet, een langere stopt vlak onder de inhoud.
+      const size = page.viewportSize()!, room = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      if (size.width < 1024) {
+        await go("/"); await expect(page.getByRole("button", { name: /toevoegen$/i }).and(page.locator(".fixed *"))).toHaveCount(0);
+        await expect(page.getByText("Afgelopen 7 dagen")).toBeVisible();
+        await expect.poll(() => page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); return innerHeight - 60 - document.querySelector("main")!.lastElementChild!.getBoundingClientRect().bottom; })).toBeLessThan(24);
+        await page.setViewportSize({ ...size, height: 700 }); await go("/doelen"); await expect(page.locator("main h1").first()).toBeVisible(); await expect.poll(room).toBe(0); await page.setViewportSize(size);
+      }
+      // Slaap en herstel stond alleen achter die knop, en staat nu bij Gewicht.
+      await go("/analyse?deel=gewicht"); await page.getByRole("button", { name: "Slaap", exact: true }).click(); await expect(sheet().getByText("Slaap en herstel")).toBeVisible(); await page.keyboard.press("Escape");
     });
 
     test("eiwit wordt opgeteld", async () => {
