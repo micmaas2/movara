@@ -14,7 +14,7 @@ import { muscleAttention, WEEK_DAYS } from "@/lib/domain/muscle-attention";
 import { nextUp } from "@/lib/domain/next-up";
 import { quickFoods } from "@/lib/domain/quick-foods";
 import { lastWeek } from "@/lib/domain/week-goal";
-import { dateLong, dateRelative, dec, int } from "@/lib/format";
+import { dateDay, dateLong, dateRelative, dec, int } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { dayEntries, foodLibrary, mealList } from "@/server/nutrition";
 import { coachData, nutritionDays } from "@/server/queries";
@@ -28,7 +28,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   return (
     <>
       <header className="mb-5 flex items-center justify-between">
-        <div className="flex items-center gap-3"><Mark className="size-8 text-accent lg:hidden" /><div><h1 className="display text-xl leading-tight sm:text-2xl first-letter:uppercase">{dateLong(today)}</h1><p className="text-sm text-fg-2">Week {isoWeek(today).week}</p></div></div>
+        <div className="flex items-center gap-3"><Mark className="size-8 text-accent lg:hidden" /><div><h1 className="display text-xl leading-tight sm:text-2xl first-letter:uppercase">{dateDay(today)}</h1><p className="text-sm text-fg-2">Week {isoWeek(today).week}</p></div></div>
         <div className="flex items-center gap-2">{!ctx.isDemo && <Updated today={today} tz={ctx.tz} />}<Link href="/instellingen" aria-label="Instellingen" className="-mr-2 grid size-11 place-items-center rounded-[10px] text-fg-2 hover:bg-raised lg:hidden"><Settings className="size-[22px]" strokeWidth={1.75} /></Link></div>
       </header>
 

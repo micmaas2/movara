@@ -27,6 +27,8 @@ const at = (d: string) => new Date(`${d}T12:00:00Z`);
 const df = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("nl-NL", { timeZone: "UTC", ...o });
 export const dateLong = (d: string) => df({ weekday: "long", day: "numeric", month: "long" }).format(at(d));
 export const dateFull = (d: string) => df({ day: "numeric", month: "long", year: "numeric" }).format(at(d));
+/** Dag van de week met een korte maand, voor waar weinig ruimte is. */
+export const dateDay = (d: string) => df({ weekday: "long", day: "numeric", month: "short" }).format(at(d)).replace(".", "");
 export const dateShort = (d: string) => df({ day: "numeric", month: "short" }).format(at(d));
 export const monthShort = (d: string) => df({ month: "short" }).format(at(d));
 export const monthLong = (d: string) => df({ month: "long", year: "numeric" }).format(at(d));
