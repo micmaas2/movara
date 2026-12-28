@@ -89,27 +89,27 @@ describe("activiteiten", () => {
     const day = (d: string, category: ActivityRow["category"] = "run") => act(d, { category }), t = monthTrend([day("2026-12-01"), day("2026-12-14", "strength"), day("2026-12-20"), day("2026-11-17"), day("2026-11-30", "strength")], "2026-12-14", 3);
     expect(t.map((x) => x.month)).toEqual(["2026-10-01", "2026-11-01", "2026-12-01"]);
     // Oktober is van voor de eerste activiteit, november telt vanaf de 17e (twee weken), december tot en met de 14e.
-    expect(t[0].value).toBeNull(); expect(t[1].value).toEqual({ total: 1, gym: 0.5, gymCardio: 0, run: 0.5, other: 0 }); expect(t[2].value).toEqual({ total: 1, gym: 0.5, gymCardio: 0, run: 0.5, other: 0 });
+    expect(t[0].value).toBeNull(); expect(t[1].value).toEqual({ total: 1, gym: 0.5, gymCardio: 0, cardio: 0.5 }); expect(t[2].value).toEqual({ total: 1, gym: 0.5, gymCardio: 0, cardio: 0.5 });
     expect(monthTrend([], "2026-12-14", 1)[0].value).toBeNull();
   });
   it("telt infietsen en kracht vlak na elkaar als één sportmoment", () => {
     const at = (time: string, durationS: number, category: ActivityRow["category"], d = "2026-12-19") => act(d, { startedAt: `${d}T${time}Z`, durationS, category });
     const rows = [at("12:46:00", 1000, "strength"), at("12:30:00", 900, "ride"), at("13:05:00", 600, "ride"), at("18:00:00", 1800, "run"), at("12:30:00", 900, "ride", "2026-12-18")], m = moments(rows);
     expect(m.map((x) => [x.date, x.category])).toEqual([["2026-12-18", "ride"], ["2026-12-19", "strength"], ["2026-12-19", "run"]]);
-    expect(m.map((x) => x.place)).toEqual(["other", "gymCardio", "run"]); expect(monthTrend(rows, "2026-12-24", 1)[0].value).toMatchObject({ total: 3, gym: 0, gymCardio: 1, run: 1, other: 1 });
-    // Kort infietsen is nog geen cardio. Fietsen in de gym hoort bij het bezoek, ook met een uur ertussen of zonder kracht.
+    expect(m.map((x) => x.place)).toEqual(["cardio", "gymCardio", "cardio"]); expect(monthTrend(rows, "2026-12-24", 1)[0].value).toMatchObject({ total: 3, gym: 0, gymCardio: 1, cardio: 2 });
+    // Kort infietsen is nog geen cardio. Fietsen in de gym hoort bij het bezoek, ook met een uur ertussen. Zonder kracht is het cardio.
     const gym = (time: string, durationS: number, category: ActivityRow["category"], d?: string) => ({ ...at(time, durationS, category, d), source: "commit" }), places = (r: ActivityRow[]) => moments(r).map((x) => x.place);
     expect(places([gym("09:00:00", 300, "ride"), gym("09:10:00", 2400, "strength")])).toEqual(["gym"]); expect(places([gym("09:00:00", 1800, "strength"), gym("10:30:00", 1200, "ride")])).toEqual(["gymCardio"]);
-    expect(places([gym("09:00:00", 1500, "ride")])).toEqual(["gymCardio"]); expect(places([gym("08:00:00", 1800, "strength"), gym("18:00:00", 1200, "ride")])).toEqual(["gym", "gymCardio"]);
+    expect(moments([gym("09:00:00", 1500, "ride")])[0]).toMatchObject({ place: "cardio", gym: true }); expect(places([gym("08:00:00", 1800, "strength"), gym("18:00:00", 1200, "ride")])).toEqual(["gym", "cardio"]);
   });
   it("zet elke dag in de heatmap, met dezelfde soorten als de trend en fietsen naar werk apart", () => {
     const day = (d: string, o: Partial<ActivityRow> = {}, countsAsSport = true) => ({ ...act(d, o), countsAsSport }), work = { typeId: stableId("sport:woon-werk-elektrisch"), category: "ride" as const };
     const rows = [day("2026-12-26"), day("2026-12-26", { category: "strength", startedAt: "2026-12-26T19:00:00Z" }), day("2026-12-24", work, false), day("2026-12-24", work, false), day("2026-12-23", { category: "walk" }, false), day("2025-12-01")], h = heatmap(rows, "2026-12-26", "2026-12-26"), at = (d: string) => h.weeks.flat().find((x) => x.date === d)!;
     expect([h.from, h.to, h.weeks.length, h.weeks.at(-1)![0].date]).toEqual(["2026-06-29", "2026-12-26", 26, "2026-12-21"]);
-    expect(at("2026-12-26").kinds).toEqual(["run", "gym"]); expect(at("2026-12-24")).toMatchObject({ count: 2, kinds: ["commute"] }); expect(at("2026-12-23")).toMatchObject({ count: 1, kinds: [] });
-    expect(h.perMonth).toEqual([{ month: "2026-12-01", gym: 1, gymCardio: 0, run: 1, other: 0, commute: 2 }]);
+    expect(at("2026-12-26").kinds).toEqual(["cardio", "gym"]); expect(at("2026-12-24")).toMatchObject({ count: 2, kinds: ["commute"] }); expect(at("2026-12-23")).toMatchObject({ count: 1, kinds: [] });
+    expect(h.perMonth).toEqual([{ month: "2026-12-01", gym: 1, gymCardio: 0, cardio: 1, commute: 2 }]);
     // Een oudere dag schuift het venster in hele halve jaren terug.
-    const old = heatmap(rows, "2026-12-26", "2025-12-01"); expect(old.from <= "2025-12-01" && old.to >= "2025-12-01").toBe(true); expect(old.weeks.flat().find((x) => x.date === "2025-12-01")!.kinds).toEqual(["run"]);
+    const old = heatmap(rows, "2026-12-26", "2025-12-01"); expect(old.from <= "2025-12-01" && old.to >= "2025-12-01").toBe(true); expect(old.weeks.flat().find((x) => x.date === "2025-12-01")!.kinds).toEqual(["cardio"]);
     expect(heatmap(rows, "2026-12-26", "2026-06-28").to).toBe("2026-06-28");
   });
   it("herkent dubbelen op overlap en afstand", () => {

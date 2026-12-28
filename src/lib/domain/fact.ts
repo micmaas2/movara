@@ -22,7 +22,7 @@ function candidates(all: CoachData, date: string): Fact[] {
   const dates = [...new Set(before.map((m) => m.date))].sort(), first = dates[0], last = dates.at(-1)!, recent = dates.filter((x) => diffDays(date, x) <= HALF_YEAR), known = diffDays(date, first) >= HALF_YEAR;
 
   // Een rond aantal, per vijftig.
-  const gym = (m: (typeof sport)[number]) => m.place === "gym" || m.place === "gymCardio", was = before.filter(gym).length, now = was + today.filter(gym).length, round = Math.floor(now / 50) * 50, start = before.find(gym)?.date ?? date;
+  const gym = (m: (typeof sport)[number]) => m.gym, was = before.filter(gym).length, now = was + today.filter(gym).length, round = Math.floor(now / 50) * 50, start = before.find(gym)?.date ?? date;
   if (round > was) out.push({ key: "count", text: `Je ${round}e keer in de gym sinds ${diffDays(date, start) < 330 ? monthLong(start).split(" ")[0] : monthLong(start)}` });
 
   // Een krachtmeting die duidelijk boven alle eerdere uitkomt. Setgewichten zeggen dat niet, want EGYM wisselt van methode.

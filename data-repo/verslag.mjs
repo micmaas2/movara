@@ -169,7 +169,7 @@ var CATEGORY_LABEL = {
 };
 
 // src/lib/domain/activity-stats.ts
-var PLACES = ["gym", "gymCardio", "run", "other"];
+var PLACES = ["gym", "gymCardio", "cardio"];
 var GAP = 30 * 6e4;
 var GYM_GAP = 2 * 36e5;
 var HEAT_KINDS = [...PLACES, "commute"];

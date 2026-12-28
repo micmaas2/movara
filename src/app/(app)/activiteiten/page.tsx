@@ -20,14 +20,14 @@ export default async function Activities({ searchParams }: { searchParams: Promi
   const report = picked.length > 0 && trainingReport(await coachData(ctx), day);
   const weeks = goalWeeks(own.filter((a) => a.countsAsSport), today, ctx.weekGoal);
   const trend = monthTrend(own.filter((a) => a.countsAsSport), today, 6), [previous, current] = trend.slice(-2), val = (n: number | null | undefined) => (n == null ? "–" : dec(n));
-  const heatOther = heat.perMonth.some((m) => m.other), work = heat.perMonth.some((m) => m.commute), trendOther = trend.some((t) => t.value?.other);
+  const work = heat.perMonth.some((m) => m.commute);
   return (
     <>
       <PageHeader title="Activiteiten" sub={weeks.total > 1 ? `Weekdoel gehaald in ${weeks.met} van de laatste ${weeks.total} weken` : undefined} actions={<LinkButton href={`/activiteiten/nieuw?datum=${day}`} size="icon" variant="ghost" aria-label="Activiteit toevoegen"><Plus /></LinkButton>} />
       {dups.length > 0 && <DuplicateReview items={dups.map((d) => ({ dup: d, original: own.find((o) => o.id === d.duplicateOf) ?? null }))} today={today} />}
       {!own.length && <div className="mb-6"><Empty title="Nog geen activiteiten" text="Voeg een activiteit met de hand toe, importeer een GPX- of TCX-bestand of koppel een bron." action={<><LinkButton href="/activiteiten/nieuw" variant="primary">Toevoegen</LinkButton><LinkButton href="/instellingen/integraties">Bron koppelen</LinkButton></>} /></div>}
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr] lg:items-start">
-        <ChartCard title={latest ? "Afgelopen half jaar" : `${monthLong(heat.from)} tot en met ${monthLong(heat.to)}`} table={{ head: ["", "Gym", "met cardio", "Hardlopen", ...(heatOther ? ["Overig"] : []), ...(work ? ["Naar werk"] : [])], rows: heat.perMonth.map((m) => [monthShort(m.month), `${m.gym + m.gymCardio}×`, `${m.gymCardio}×`, `${m.run}×`, ...(heatOther ? [`${m.other}×`] : []), ...(work ? [`${m.commute}×`] : [])]) }}>
+        <ChartCard title={latest ? "Afgelopen half jaar" : `${monthLong(heat.from)} tot en met ${monthLong(heat.to)}`} table={{ head: ["", "Gym", "Gym/cardio", "Cardio", ...(work ? ["Naar werk"] : [])], rows: heat.perMonth.map((m) => [monthShort(m.month), `${m.gym}×`, `${m.gymCardio}×`, `${m.cardio}×`, ...(work ? [`${m.commute}×`] : [])]) }}>
           <Heatmap weeks={heat.weeks} months={heat.months} day={day} today={today} />
           <div className="-mx-2 -mb-2 mt-2 flex justify-between"><LinkButton href={href(addDays(heat.from, -1))} size="sm" variant="ghost" scroll={false}><ChevronLeft />Half jaar eerder</LinkButton>{!latest && <LinkButton href={href(addDays(heat.to, HEAT_WEEKS * 7))} size="sm" variant="ghost" scroll={false}>Later<ChevronRight /></LinkButton>}</div>
         </ChartCard>
@@ -40,8 +40,8 @@ export default async function Activities({ searchParams }: { searchParams: Promi
       {own.length > 0 && <section className="mt-8">
         <h2 className="mb-3 text-lg">Gemiddeld per week</h2>
         <Stats><Stat label="Deze maand" value={val(current.value?.total)} unit="keer" note="tot en met vandaag" /><Stat label="Vorige maand" value={val(previous.value?.total)} unit="keer" note={previous.value ? monthLong(previous.month) : "nog geen gegevens"} /></Stats>
-        <ChartCard className="mt-4" title="Trend" sub="Keren per week. Eén bezoek aan de gym telt één keer, wat je er ook doet." table={{ head: ["", "Gym", "met cardio", "Hardlopen", ...(trendOther ? ["Overig"] : []), "Totaal"], rows: [...trend].reverse().map((t) => [monthShort(t.month), val(t.value && t.value.gym + t.value.gymCardio), val(t.value?.gymCardio), val(t.value?.run), ...(trendOther ? [val(t.value?.other)] : []), val(t.value?.total)]) }}>
-          <MixBars data={trend.map((t) => ({ label: monthShort(t.month), long: monthLong(t.month), ...(t.value ?? { total: 0, gym: 0, gymCardio: 0, run: 0, other: 0 }) }))} />
+        <ChartCard className="mt-4" title="Trend" sub="Keren per week. Eén bezoek aan de gym telt één keer, wat je er ook doet." table={{ head: ["", "Gym", "Gym/cardio", "Cardio", "Totaal"], rows: [...trend].reverse().map((t) => [monthShort(t.month), val(t.value?.gym), val(t.value?.gymCardio), val(t.value?.cardio), val(t.value?.total)]) }}>
+          <MixBars data={trend.map((t) => ({ label: monthShort(t.month), long: monthLong(t.month), ...(t.value ?? { total: 0, gym: 0, gymCardio: 0, cardio: 0 }) }))} />
         </ChartCard>
       </section>}
     </>

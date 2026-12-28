@@ -34,12 +34,12 @@ export function averagePerWeek(rows: ActivityRow[], from: string, today: string)
   return rows.filter((r) => r.date >= start && r.date <= today).length / weeks;
 }
 
-/** Waar je was. Een bezoek aan de gym met minstens een kwartier cardio krijgt een eigen soort. */
-export const PLACES = ["gym", "gymCardio", "run", "other"] as const;
+/** Wat je deed: kracht, kracht met minstens een kwartier cardio, of alleen cardio. Alles zonder kracht heet cardio, binnen en buiten. */
+export const PLACES = ["gym", "gymCardio", "cardio"] as const;
 export type Place = (typeof PLACES)[number];
 /** Kracht, en alles wat uit COMMIT komt, dus ook alleen fietsen op een apparaat. */
 const inGym = (r: ActivityRow) => r.category === "strength" || r.source === "commit";
-export type Moment = ActivityRow & { place: Place };
+export type Moment = ActivityRow & { place: Place; /** Was je in de gym, ook als je er alleen fietste. */ gym: boolean };
 
 const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
 /**
@@ -48,19 +48,19 @@ const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
  * die je zelf toevoegde horen bij de krachttraining van die dag, ook als je ze later invult.
  */
 export function moments(rows: ActivityRow[]): Moment[] {
-  const out: { row: ActivityRow; end: number; gym: boolean; run: boolean; cardioS: number }[] = [];
+  const out: { row: ActivityRow; end: number; gym: boolean; cardioS: number }[] = [];
   const gym = new Set(rows.filter((r) => r.category === "strength" && r.source !== "workout").map((r) => r.date));
   for (const r of rows.filter((x) => x.source !== "workout" || x.category !== "strength" || !gym.has(x.date)).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
-    const start = Date.parse(r.startedAt), end = start + r.durationS * 1000, last = out.at(-1), here = inGym(r), strength = r.category === "strength", cardioS = strength ? 0 : r.durationS, run = r.category === "run";
+    const start = Date.parse(r.startedAt), end = start + r.durationS * 1000, last = out.at(-1), here = inGym(r), strength = r.category === "strength", cardioS = strength ? 0 : r.durationS;
     if (last && last.row.date === r.date && start - last.end <= (here && last.gym ? GYM_GAP : GAP)) {
       if (strength) last.row = { ...last.row, category: "strength" };
-      last.end = Math.max(last.end, end); last.gym ||= here; last.run ||= run; last.cardioS += cardioS;
-    } else out.push({ row: r, end, gym: here, run, cardioS });
+      last.end = Math.max(last.end, end); last.gym ||= here; last.cardioS += cardioS;
+    } else out.push({ row: r, end, gym: here, cardioS });
   }
-  return out.map((m) => ({ ...m.row, place: m.gym ? (m.cardioS >= CARDIO_MIN_S ? "gymCardio" : "gym") : m.run ? "run" : "other" }));
+  return out.map((m) => ({ ...m.row, gym: m.gym, place: m.row.category !== "strength" ? "cardio" : m.cardioS >= CARDIO_MIN_S ? "gymCardio" : "gym" }));
 }
 
-/** Sportmomenten per week in één maand: totaal, en verdeeld over waar je was. Niet afgerond. */
+/** Sportmomenten per week in één maand: totaal, en verdeeld over wat je deed. Niet afgerond. */
 export type WeekMix = { total: number } & Record<Place, number>;
 /**
  * Gemiddeld per week voor de laatste `n` maanden, oudste eerst. De lopende maand telt tot en met vandaag, de eerste maand
@@ -72,7 +72,7 @@ export function monthTrend(all: ActivityRow[], today: string, n: number): { mont
     const month = addMonths(monthStart(today), i + 1 - n), last = addDays(addMonths(month, 1), -1), end = last < today ? last : today;
     if (!rows.length || end < first) return { month, value: null };
     const total = averagePerWeek(rows, month, end), inside = rows.filter((r) => r.date >= month && r.date <= end), of = (p: Place) => (inside.length ? (total * inside.filter((r) => r.place === p).length) / inside.length : 0);
-    return { month, value: { total, gym: of("gym"), gymCardio: of("gymCardio"), run: of("run"), other: of("other") } };
+    return { month, value: { total, gym: of("gym"), gymCardio: of("gymCardio"), cardio: of("cardio") } };
   });
 }
 
@@ -94,7 +94,7 @@ export function heatmap(rows: (ActivityRow & { countsAsSport: boolean })[], toda
   const inside = between(rows, from, to) as typeof rows, work = inside.filter((r) => r.typeId === COMMUTE);
   for (const r of inside) { const d = byDay.get(r.date) ?? { date: r.date, count: 0, kinds: [] }; d.count++; byDay.set(r.date, d); }
   for (const [date, k] of [...moments(inside.filter((r) => r.countsAsSport && r.typeId !== COMMUTE)).map((m) => [m.date, m.place] as const), ...work.map((r) => [r.date, "commute"] as const)]) {
-    const d = byDay.get(date)!, month = monthStart(date), m = perMonth.get(month) ?? { month, gym: 0, gymCardio: 0, run: 0, other: 0, commute: 0 };
+    const d = byDay.get(date)!, month = monthStart(date), m = perMonth.get(month) ?? { month, gym: 0, gymCardio: 0, cardio: 0, commute: 0 };
     if (!d.kinds.includes(k)) d.kinds.push(k);
     m[k]++; perMonth.set(month, m);
   }
