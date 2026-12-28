@@ -8,7 +8,7 @@ import { SAME, strengthTrends } from "./strength-tests";
 import type { ActivityRow, LiftSession, MuscleId } from "./types";
 
 /** Een tip over hoe je traint: zwaarder, lichter, langer, harder, rustiger of anders. Nooit over of je deze week nog moet. */
-export type SportTip = { key: string; title: string; why: string; step: string; href: string };
+export type SportTip = { key: string; title: string; why: string; step: string; href: string; /** De apparaten waar de tip over gaat, voor de plaatjes. */ machines?: string[] };
 /** Eén dag waarop je trainde. */
 type Day = { lifts: LiftSession[]; runs: ActivityRow[]; rides: ActivityRow[] };
 /** Een tip die ook weet waaraan je ziet dat je hem opvolgde. Geeft dan wat er gelukt is, in de vorm "je ging van 63 naar 66 kg". */
@@ -32,7 +32,7 @@ export const fit = (n: number, t: Top) => { const s = t.step > 0 && Number.isInt
 export const heavier = (t: Top) => { const s = fit(t.weight * 1.05, t); return s > t.weight ? s : t.weight + (t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1); };
 
 /** Oefening om voor te stellen als een spiergroep vier weken lang geen eigen oefening kreeg. Volgorde is volgorde van voorkeur. */
-const MISSING: [MuscleId, string][] = [["back", "roeien of de lat pulldown"], ["chest", "de chest press"], ["quads", "de leg press"], ["hamstrings", "de leg curl"], ["shoulders", "de shoulder press"], ["abs", "een buikapparaat"], ["lower_back", "de back extension"], ["calves", "calf raises"], ["triceps", "een tricepsoefening"], ["biceps", "een bicepsoefening"]];
+const MISSING: [MuscleId, string, string?][] = [["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["shoulders", "de shoulder press", "shoulder-press-machine"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"], ["calves", "calf raises"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["biceps", "een bicepsoefening", "commit-biceps-curl"]];
 const MUSCLE: Partial<Record<MuscleId, string>> = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", calves: "kuiten", triceps: "triceps", biceps: "biceps" };
 
 /** Het hoogste gewicht op één oefening op die dag. */
@@ -74,38 +74,38 @@ function strengthTips(d: CoachData): Rule[] {
   const j = judge(d), { recent, by } = j, heavy = j.heavy.slice(0, 2), light = j.light.slice(0, 2), back = j.back[0], weak = j.weak.at(-1), stuck = j.stuck[0], out: Rule[] = [];
   if (!recent.length) return out;
   if (heavy.length) out.push({
-    key: "lighter", title: `Zet de ${and(heavy.map((t) => t.name))} iets lichter`, href: STRENGTH,
+    key: "lighter", machines: heavy.map((t) => t.slug), title: `Zet de ${and(heavy.map((t) => t.name))} iets lichter`, href: STRENGTH,
     why: `Je haalde ${and(heavy.map((t) => `${t.reps} herhalingen op de ${t.name}`))}, op je andere oefeningen die dag ongeveer ${heavy[0].goal}.`,
     step: `Probeer ${and(heavy.map((t) => `${kg(t.next)} in plaats van ${kg(t.weight)}`))}, zodat je de hele set netjes afmaakt.`,
     done: (day) => found(heavy.map((t) => { const now = onDay(day, t.slug); return now && now.weight < t.weight && now.reps > t.reps ? `je haalde ${now.reps} herhalingen op de ${t.name} met ${kg(now.weight)}` : null; })),
   });
   if (light.length) out.push({
-    key: "heavier", title: `Zet de ${and(light.map((t) => t.name))} wat zwaarder`, href: STRENGTH,
+    key: "heavier", machines: light.map((t) => t.slug), title: `Zet de ${and(light.map((t) => t.name))} wat zwaarder`, href: STRENGTH,
     why: `Je haalde de laatste ${light.at(-1)!.times} keer al je herhalingen met hetzelfde gewicht.`,
     step: `Probeer ${and(light.map((t) => `${kg(heavier(t))} op de ${t.name}`))}. Een paar herhalingen minder is dan prima.`,
     done: (day) => found(light.map((t) => { const now = onDay(day, t.slug); return now && now.weight > t.weight ? moved(t, now) : null; })),
   });
   if (back) out.push({
-    key: "back_up", title: `Er kan meer op de ${back.t.name}`, href: STRENGTH,
+    key: "back_up", machines: [back.t.slug], title: `Er kan meer op de ${back.t.name}`, href: STRENGTH,
     why: `Op ${dateShort(back.b.date)} deed je ${back.b.reps} keer ${kg(back.b.weight)}, de laatste keer ${back.t.reps} keer ${kg(back.t.weight)}.`,
     step: `Ga de volgende keer naar ${kg(fit((back.b.weight + back.t.weight) / 2, back.t))}. Had je een reden om te verlagen, zoals pijn, laat het dan zo.`,
     done: (day) => { const now = onDay(day, back.t.slug); return now && now.weight > back.t.weight * 1.05 && now.reps >= Math.min(8, back.t.reps - 2) ? moved(back.t, now) : null; },
   });
   if (weak) out.push({
-    key: "second_set", title: `Doe een tweede set op de ${label(weak.name)}`, href: STRENGTH,
+    key: "second_set", machines: [weak.slug], title: `Doe een tweede set op de ${label(weak.name)}`, href: STRENGTH,
     why: `Je doet er meestal één set en je krachtmeting ging van ${kg(weak.from!.value)} naar ${kg(weak.now)}.`,
     step: "Neem twee minuten rust en doe daarna dezelfde set nog een keer.",
     done: (day) => { const l = day.lifts.find((x) => x.exerciseId === weak.id), n = l ? workSets(l).length : 0; return n >= 2 ? `je deed ${n} sets op de ${label(weak.name)}` : null; },
   });
   if (stuck) out.push({
-    key: "stuck", title: `Pak de ${label(stuck.name)} eens anders aan`, href: STRENGTH,
+    key: "stuck", machines: [stuck.slug], title: `Pak de ${label(stuck.name)} eens anders aan`, href: STRENGTH,
     why: `Je kracht staat daar al ${stuck.stalledWeeks} weken stil.`, step: "Ga een paar weken ongeveer 15% lichter en doe daar 15 herhalingen mee. Bouw daarna weer op.",
     done: (day) => { const old = by.get(stuck.slug)?.at(-1), now = onDay(day, stuck.slug); return old && now && now.weight <= old.weight * 0.9 && now.reps >= 12 ? `je deed ${now.reps} herhalingen op de ${label(stuck.name)} met ${kg(now.weight)}` : null; },
   });
 
   const gap = new Set(recent.map((l) => l.date)).size >= 3 && MISSING.find(([m]) => !recent.some((l) => l.primary.includes(m)));
   if (gap) out.push({
-    key: `add:${gap[0]}`, title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`, href: STRENGTH,
+    key: `add:${gap[0]}`, machines: gap[2] ? [gap[2]] : [], title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`, href: STRENGTH,
     why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`, step: `Neem bijvoorbeeld ${gap[1]} mee, twee sets van tien.`,
     done: (day) => (day.lifts.some((l) => l.primary.includes(gap[0]) && workSets(l).length) ? `je trainde je ${MUSCLE[gap[0]]}` : null),
   });
@@ -127,7 +127,7 @@ function strengthTips(d: CoachData): Rule[] {
   });
 
   const last = recent.reduce((a, b) => (b.date >= a.date ? b : a));
-  out.push({ key: "tempo", title: "Laat het gewicht langzamer zakken", href: STRENGTH, why: "Zo werkt je spier langer met hetzelfde gewicht, en je houdt de beweging beter onder controle.", step: `Tel tot drie op de terugweg. Begin ermee op de ${label(last.exerciseName)}.` });
+  out.push({ key: "tempo", machines: [last.exerciseSlug], title: "Laat het gewicht langzamer zakken", href: STRENGTH, why: "Zo werkt je spier langer met hetzelfde gewicht, en je houdt de beweging beter onder controle.", step: `Tel tot drie op de terugweg. Begin ermee op de ${label(last.exerciseName)}.` });
   return out;
 }
 
@@ -214,7 +214,7 @@ export function tipsFor(d: CoachData, kind: "strength" | "run" | "ride" | "other
   const more = tooMuch(d), rules = kind === "strength" ? strengthTips(d) : [...(more ? [more] : []), ...cardioTips(d).filter((t) => !more || !t.key.startsWith("run_") || t.key === "run_easier")];
   return rules.map(plain).sort((a, b) => Number(b.key.startsWith(kind)) - Number(a.key.startsWith(kind)));
 }
-const plain = ({ key, title, why, step, href }: Rule): SportTip => ({ key, title, why, step, href });
+const plain = ({ key, title, why, step, href, machines }: Rule): SportTip => ({ key, title, why, step, href, ...(machines?.length ? { machines } : {}) });
 
 /** Signalen van de coach waarbij zwaarder of langer trainen geen goed idee is. Eén los herstelsignaal, zoals kort slapen, is daar te zwak voor. */
 export const rest = (i: Signal) => i.key === "load_total" || (i.key === "recovery_low" && i.confidence !== "low");

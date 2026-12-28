@@ -427,7 +427,7 @@ var heavier = (t) => {
   const s = fit(t.weight * 1.05, t);
   return s > t.weight ? s : t.weight + (t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1);
 };
-var MISSING = [["back", "roeien of de lat pulldown"], ["chest", "de chest press"], ["quads", "de leg press"], ["hamstrings", "de leg curl"], ["shoulders", "de shoulder press"], ["abs", "een buikapparaat"], ["lower_back", "de back extension"], ["calves", "calf raises"], ["triceps", "een tricepsoefening"], ["biceps", "een bicepsoefening"]];
+var MISSING = [["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["shoulders", "de shoulder press", "shoulder-press-machine"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"], ["calves", "calf raises"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["biceps", "een bicepsoefening", "commit-biceps-curl"]];
 var MUSCLE = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", calves: "kuiten", triceps: "triceps", biceps: "biceps" };
 var onDay = (day, slug) => {
   const l = day.lifts.find((x) => x.exerciseSlug === slug);
@@ -468,6 +468,7 @@ function strengthTips(d) {
   if (!recent.length) return out;
   if (heavy.length) out.push({
     key: "lighter",
+    machines: heavy.map((t) => t.slug),
     title: `Zet de ${and(heavy.map((t) => t.name))} iets lichter`,
     href: STRENGTH,
     why: `Je haalde ${and(heavy.map((t) => `${t.reps} herhalingen op de ${t.name}`))}, op je andere oefeningen die dag ongeveer ${heavy[0].goal}.`,
@@ -479,6 +480,7 @@ function strengthTips(d) {
   });
   if (light.length) out.push({
     key: "heavier",
+    machines: light.map((t) => t.slug),
     title: `Zet de ${and(light.map((t) => t.name))} wat zwaarder`,
     href: STRENGTH,
     why: `Je haalde de laatste ${light.at(-1).times} keer al je herhalingen met hetzelfde gewicht.`,
@@ -490,6 +492,7 @@ function strengthTips(d) {
   });
   if (back) out.push({
     key: "back_up",
+    machines: [back.t.slug],
     title: `Er kan meer op de ${back.t.name}`,
     href: STRENGTH,
     why: `Op ${dateShort(back.b.date)} deed je ${back.b.reps} keer ${kg(back.b.weight)}, de laatste keer ${back.t.reps} keer ${kg(back.t.weight)}.`,
@@ -501,6 +504,7 @@ function strengthTips(d) {
   });
   if (weak) out.push({
     key: "second_set",
+    machines: [weak.slug],
     title: `Doe een tweede set op de ${label(weak.name)}`,
     href: STRENGTH,
     why: `Je doet er meestal één set en je krachtmeting ging van ${kg(weak.from.value)} naar ${kg(weak.now)}.`,
@@ -512,6 +516,7 @@ function strengthTips(d) {
   });
   if (stuck) out.push({
     key: "stuck",
+    machines: [stuck.slug],
     title: `Pak de ${label(stuck.name)} eens anders aan`,
     href: STRENGTH,
     why: `Je kracht staat daar al ${stuck.stalledWeeks} weken stil.`,
@@ -524,6 +529,7 @@ function strengthTips(d) {
   const gap = new Set(recent.map((l) => l.date)).size >= 3 && MISSING.find(([m]) => !recent.some((l) => l.primary.includes(m)));
   if (gap) out.push({
     key: `add:${gap[0]}`,
+    machines: gap[2] ? [gap[2]] : [],
     title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`,
     href: STRENGTH,
     why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`,
@@ -546,7 +552,7 @@ function strengthTips(d) {
     }
   });
   const last = recent.reduce((a, b) => b.date >= a.date ? b : a);
-  out.push({ key: "tempo", title: "Laat het gewicht langzamer zakken", href: STRENGTH, why: "Zo werkt je spier langer met hetzelfde gewicht, en je houdt de beweging beter onder controle.", step: `Tel tot drie op de terugweg. Begin ermee op de ${label(last.exerciseName)}.` });
+  out.push({ key: "tempo", machines: [last.exerciseSlug], title: "Laat het gewicht langzamer zakken", href: STRENGTH, why: "Zo werkt je spier langer met hetzelfde gewicht, en je houdt de beweging beter onder controle.", step: `Tel tot drie op de terugweg. Begin ermee op de ${label(last.exerciseName)}.` });
   return out;
 }
 var minutes = (a) => a.durationS / 60;
@@ -615,7 +621,7 @@ function tipsFor(d, kind) {
   const more = tooMuch(d), rules = kind === "strength" ? strengthTips(d) : [...more ? [more] : [], ...cardioTips(d).filter((t) => !more || !t.key.startsWith("run_") || t.key === "run_easier")];
   return rules.map(plain).sort((a, b) => Number(b.key.startsWith(kind)) - Number(a.key.startsWith(kind)));
 }
-var plain = ({ key, title, why, step, href }) => ({ key, title, why, step, href });
+var plain = ({ key, title, why, step, href, machines }) => ({ key, title, why, step, href, ...machines?.length ? { machines } : {} });
 
 // src/lib/domain/week-goal.ts
 var CARDIO_MIN_S = 15 * 60;
