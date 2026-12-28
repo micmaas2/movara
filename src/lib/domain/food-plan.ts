@@ -5,7 +5,11 @@ import type { ActivityRow } from "./types";
 export type FoodTip = { key: string; title: string; text: string };
 /** Een vaste portie die iemand vaak neemt, met het eiwit daarin. */
 export type Portion = { label: string; protein: number };
-export type FoodPlan = { need: FoodTip; moment: FoodTip; week: FoodTip };
+/** Eén product uit een voorstel, `times` keer genomen. */
+export type Pick = { label: string; protein: number; times: number };
+/** `share` is het deel van je doel dat binnen is, `part` hoeveel gram nu past. */
+export type Need = FoodTip & { left: number; share: number; part: number | null; picks: Pick[] };
+export type FoodPlan = { need: Need; moment: FoodTip; week: FoodTip };
 type Input = {
   today: string; /** Uur van de dag, 0 tot 24. */ hour: number; protein: number; goal: number; entries: number; portions: Portion[];
   days: { date: string; grams: number; goal: number }[]; activities: ActivityRow[];
@@ -17,7 +21,7 @@ const NAMES: [RegExp, string, string][] = [[/kwark/i, "een bak kwark", "twee bak
 const named = (label: string, n: 1 | 2) => { const k = NAMES.find(([r]) => r.test(label)); return k ? k[n] : n === 1 ? label.toLowerCase() : `twee keer ${label.toLowerCase()}`; };
 
 /** Hooguit drie porties die samen het dichtst bij `grams` komen. Liever weinig producten, en liever iets te veel dan te weinig. */
-export function combine(portions: Portion[], grams: number): string | null {
+export function choose(portions: Portion[], grams: number): Pick[] {
   const p = portions.filter((x) => x.protein >= 5).slice(0, 8);
   let best: { cost: number; pick: number[] } | null = null;
   const walk = (from: number, pick: number[], sum: number) => {
@@ -25,23 +29,24 @@ export function combine(portions: Portion[], grams: number): string | null {
     if (pick.length < 3) for (let i = from; i < p.length; i++) if (pick.filter((x) => x === i).length < 2) walk(i, [...pick, i], sum + p[i].protein);
   };
   walk(0, [], 0);
-  if (!best) return null;
-  const { pick } = best as { pick: number[] };
-  return and([...new Set(pick)].map((i) => named(p[i].label, pick.filter((x) => x === i).length > 1 ? 2 : 1)));
+  const pick = (best as { pick: number[] } | null)?.pick ?? [];
+  return [...new Set(pick)].map((i) => ({ ...p[i], times: pick.filter((x) => x === i).length }));
 }
+const inWords = (picks: Pick[]) => (picks.length ? and(picks.map((x) => named(x.label, x.times > 1 ? 2 : 1))) : null);
+export const combine = (portions: Portion[], grams: number) => inWords(choose(portions, grams));
 
 /** Ongeveer 20 tot 40 gram per keer, verspreid over de dag (Voedingscentrum). Het totaal van de dag telt het zwaarst. */
 const MEAL = 40;
-function need({ protein, goal, hour, entries, portions }: Input): FoodTip {
-  const left = Math.round(goal - protein);
-  if (left < 5) return { key: "met", title: "Je eiwit voor vandaag is binnen", text: "Meer hoeft niet. Kies de rest van de dag waar je zin in hebt." };
+function need({ protein, goal, hour, entries, portions }: Input): Need {
+  const left = Math.max(0, Math.round(goal - protein)), base = { left, share: goal > 0 ? Math.min(1, protein / goal) : 1, part: null, picks: [] };
+  if (left < 5) return { ...base, key: "met", title: "Je eiwit voor vandaag is binnen", text: "Meer hoeft niet. Kies de rest van de dag waar je zin in hebt." };
   const title = `Nog ${left} gram eiwit`;
-  if (left <= 60) { const c = combine(portions, left); return { key: "left", title, text: c ? `Dat is bijvoorbeeld ${c}.` : "Dat haal je met één of twee eetmomenten waar flink wat eiwit in zit." }; }
-  const times = hour < 11 ? 4 : hour < 15 ? 3 : hour < 19 ? 2 : 1, part = Math.min(MEAL, Math.round(left / times / 5) * 5), c = combine(portions, part), like = c ? `, bijvoorbeeld ${c}` : "";
-  if (hour >= 19) return { key: "late", title, text: `Dat hoeft vanavond niet allemaal meer. Neem nog ongeveer ${part} gram${like}, en begin morgen wat eerder.` };
+  if (left <= 60) { const picks = choose(portions, left), c = inWords(picks); return { ...base, part: left, picks, key: "left", title, text: c ? `Dat is bijvoorbeeld ${c}.` : "Dat haal je met één of twee eetmomenten waar flink wat eiwit in zit." }; }
+  const times = hour < 11 ? 4 : hour < 15 ? 3 : hour < 19 ? 2 : 1, part = Math.min(MEAL, Math.round(left / times / 5) * 5), picks = choose(portions, part), c = inWords(picks), now = { ...base, part, picks }, like = c ? `, bijvoorbeeld ${c}` : "";
+  if (hour >= 19) return { ...now, key: "late", title, text: `Dat hoeft vanavond niet allemaal meer. Neem nog ongeveer ${part} gram${like}, en begin morgen wat eerder.` };
   // Zonder invoer weten we niet of er niets gegeten is.
-  if (hour >= 13 && entries && protein < goal * 0.2) return { key: "behind", title, text: `Het grootste deel ligt nog voor je. Neem bij je volgende maaltijd ongeveer ${part} gram${like}, dan hoeft het vanavond niet allemaal tegelijk.` };
-  return { key: "spread", title, text: `Verdeel het over de dag. Neem nu ongeveer ${part} gram${like}.` };
+  if (hour >= 13 && entries && protein < goal * 0.2) return { ...now, key: "behind", title, text: `Het grootste deel ligt nog voor je. Neem bij je volgende maaltijd ongeveer ${part} gram${like}, dan hoeft het vanavond niet allemaal tegelijk.` };
+  return { ...now, key: "spread", title, text: `Verdeel het over de dag. Neem nu ongeveer ${part} gram${like}.` };
 }
 
 function moment({ activities, today, hour }: Input): FoodTip {

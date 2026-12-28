@@ -11,6 +11,10 @@ export function blockPlan(count: number): Segment[] {
   add("cool", 120, null);
   return out;
 }
+/** Eén rustig stuk, zonder wissels. */
+export const steadyPlan = (minutes: number): Segment[] => [{ kind: "easy", from: 0, to: minutes * 60, block: null }];
+/** Een kwartier om en om: één minuut hardlopen, één minuut wandelen. */
+export const runWalk = (): Segment[] => Array.from({ length: 15 }, (_, i) => ({ kind: i % 2 ? "cool" : "easy", from: i * 60, to: (i + 1) * 60, block: null }));
 export const planLength = (plan: Segment[]) => plan.at(-1)!.to;
 /** Waar je bent na `t` seconden. Null als het klaar is. */
 export function blockAt(plan: Segment[], t: number): { now: Segment; next: Segment | null; left: number } | null {

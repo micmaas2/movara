@@ -1,14 +1,16 @@
 import { redirect } from "next/navigation";
-import { Card, PageHeader, Section } from "@/components/ui";
+import { Dumbbell, Lightbulb } from "lucide-react";
+import { FoodNeed } from "@/components/food-need";
+import { TipLine } from "@/components/plan";
+import { PageHeader } from "@/components/ui";
 import { timeInZone } from "@/lib/domain/dates";
-import { foodPlan, portion, type FoodTip } from "@/lib/domain/food-plan";
+import { foodPlan, portion } from "@/lib/domain/food-plan";
 import { quickFoods } from "@/lib/domain/quick-foods";
 import { getContext } from "@/server/context";
 import { dayEntries, foodLibrary } from "@/server/nutrition";
 import { nutritionDays, sportActivities } from "@/server/queries";
 
 export const metadata = { title: "Voeding" };
-const Tip = ({ t, ...p }: { t: FoodTip; "data-testid"?: string }) => <Card {...p}><p className="font-semibold leading-snug">{t.title}</p><p className="mt-1 text-fg-2">{t.text}</p></Card>;
 const hourIn = (tz: string) => Number(timeInZone(new Date(), tz).slice(0, 2));
 
 /** Om op te kijken, net als Sportschool en Hardlopen. Toevoegen doe je op Home; oude snelkoppelingen daarvoor komen hier nog langs. */
@@ -21,9 +23,8 @@ export default async function Food({ searchParams }: { searchParams: Promise<{ d
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader back={{ href: "/", label: "Home" }} title="Voeding" />
-      <Section title="Vandaag" className="mt-0"><Tip t={p.need} data-testid="nodig" /></Section>
-      <Section title="Rond het sporten"><Tip t={p.moment} /></Section>
-      <Section title="Tip van de week"><Tip t={p.week} /></Section>
+      <FoodNeed n={p.need} />
+      <div className="mt-3 space-y-2"><TipLine icon={Dumbbell} t={{ ...p.moment, why: p.moment.text }} /><TipLine icon={Lightbulb} t={{ ...p.week, why: p.week.text }} /></div>
     </div>
   );
 }

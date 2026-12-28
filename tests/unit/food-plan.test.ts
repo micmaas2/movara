@@ -10,7 +10,7 @@ const plan = (o: Partial<In>) => foodPlan({ today, hour: 14, protein: 100, goal:
 
 describe("voeding vandaag", () => {
   it("zegt hoeveel eiwit nog en waarmee", () => {
-    expect(plan({}).need).toMatchObject({ title: "Nog 45 gram eiwit", text: "Dat is bijvoorbeeld een bak kwark en een scoop whey." }); expect(plan({ protein: 143 }).need.title).toBe("Je eiwit voor vandaag is binnen");
+    expect(plan({}).need).toMatchObject({ title: "Nog 45 gram eiwit", left: 45, part: 45, picks: [{ label: "Kwark", times: 1 }, { label: "Scoop whey", times: 1 }], text: "Dat is bijvoorbeeld een bak kwark en een scoop whey." }); expect(plan({ protein: 143 }).need.title).toBe("Je eiwit voor vandaag is binnen");
     expect(combine(portions, 7)).toBe("een ei"); expect(combine([], 40)).toBeNull(); expect(combine([{ label: "Broodje kip", protein: 20 }], 40)).toBe("twee keer broodje kip");
   });
   it("kijkt naar de tijd als er nog veel ligt, maar niet als er niets is ingevuld", () => {

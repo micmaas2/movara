@@ -1,10 +1,12 @@
 "use client";
-import { Pause, PictureInPicture2, Play, SkipForward, Timer, Volume2, VolumeX } from "lucide-react";
+import { ArrowUp, Clock3, Pause, PictureInPicture2, Play, RefreshCw, SkipForward, Timer, Volume2, VolumeX, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BLOCK_COLOR, BLOCK_COUNTS, BLOCK_TEXT, blockAt, blockCues, blockPlan, nextText, planLength, type BlockCount, type Cue } from "@/lib/domain/blocks";
 import { clock } from "@/lib/format";
 import { Choice, Sheet } from "./client";
-import { Button } from "./ui";
+import type { SportTip } from "@/lib/domain/sport-tip";
+import { Explain, Facts, Timeline } from "./timeline";
+import { Button, Card } from "./ui";
 
 /**
  * Het geluid staat vooraf klaar op de klok van het geluid zelf, zodat het ook klinkt als het toestel de pagina op de
@@ -47,8 +49,8 @@ const read = (c: Clock) => c.at + (c.since === null ? 0 : (Date.now() - c.since)
 
 const from = (at: number): Clock => ({ at, since: Date.now() });
 
-/** Timer voor de korte blokken. Er wordt niets bewaard. */
-export function BlockTimer() {
+/** De korte blokken als tijdlijn, met de timer. Er wordt niets bewaard. */
+export function BlockTimer({ tip }: { tip: SportTip }) {
   const [count, setCount] = useState<BlockCount>(6), [open, setOpen] = useState(false), [time, setTime] = useState<Clock | null>(null), [t, setT] = useState(0), [loud, setLoud] = useState(true), [floating, setFloating] = useState<"no" | "ready" | "on">("no"), [note, setNote] = useState("");
   const video = useRef<HTMLVideoElement>(null), sound = useRef<Sound | null>(null), state = useRef<Clock | null>(null), plan = blockPlan(count), here = blockAt(plan, t), running = !!time && time.since !== null, started = !!time, wanted = open || started;
 
@@ -86,7 +88,7 @@ export function BlockTimer() {
       if (s && kind && s.now.kind !== kind && s.now.kind !== "cool") navigator.vibrate?.(s.now.kind === "hard" ? [300, 100, 300] : 500);
       kind = s?.now.kind ?? "";
       if (now < length && (sound.current?.drift(now) ?? 0) > 0.4) sound.current!.play(blockCues(blockPlan(count)), now);
-      if (now >= length + 8) latest.current.set(null);
+      if (now >= length + 8) { latest.current.set(null); setOpen(false); }
     };
     const awake = () => { if (document.visibilityState === "visible") void navigator.wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {}); };
     // Terug in beeld: het toestel zette een video zonder venster stil, dus zet hem weer gelijk.
@@ -108,15 +110,16 @@ export function BlockTimer() {
 
   const soon = here && here.left <= 10 ? nextText(here.now, here.next) : null, label = here && BLOCK_TEXT[here.now.kind];
   return (
-    <div className="mt-3" {...(started ? { "data-bezig": "" } : {})}>
+    <Card {...(started ? { "data-bezig": "" } : {})}>
+      <div className="mb-3 flex items-start justify-between gap-3"><div><h2 className="leading-snug">Korte blokken op de fiets</h2><p className="text-sm text-fg-2">Na je kracht</p></div>
+        <Explain title={tip.title}><p className="text-fg-2">{tip.why}</p><p className="font-medium">{tip.step}</p><p className="text-fg-2">De timer laat zien en horen wanneer je wisselt. Drie tikken tellen af, daarna klinkt een stijgend geluid voor zwaarder en een dalend geluid voor lichter.</p></Explain></div>
+      <Timeline plan={plan} t={started ? t : undefined} label={`Tijdlijn van ${planLength(plan) / 60} minuten: vijf minuten infietsen, ${count} keer één minuut zwaar en twee minuten licht, en twee minuten uitfietsen`} legend={[{ kind: "warm", text: "In- en uitfietsen" }, { kind: "hard", text: "Zwaar, 1 min" }, { kind: "easy", text: "Licht, 2 min" }]} />
+      <div className="mt-4"><Facts items={[{ icon: Clock3, value: `${planLength(plan) / 60} min`, label: "In totaal" }, { icon: Zap, value: `${count}×`, label: "Zwaar" }, { icon: RefreshCw, value: "80–90", label: "Rpm" }, { icon: ArrowUp, value: "+2 tot 4", label: "Standen" }]} /></div>
+      {!started && <Choice className="mt-4" label="Aantal blokken" value={count} onChange={setCount} options={BLOCK_COUNTS.map((n) => ({ value: n, label: `${n} blokken` }))} />}
       <video ref={video} muted playsInline preload="auto" aria-hidden tabIndex={-1} onLoadedMetadata={() => { setFloating("ready"); const c = state.current; if (c && video.current) { video.current.currentTime = read(c); if (c.since !== null) void video.current.play().catch(() => {}); } }} onPause={onPause} onPlay={onPlay} className="pointer-events-none fixed bottom-0 left-0 size-px opacity-0" />
-      <Button variant="primary" size="lg" className="w-full" onClick={() => setOpen(true)}><Timer />{here && started ? `${label!.title}, nog ${clock(here.left)}` : "Start de timer"}</Button>
+      <Button variant="primary" size="lg" className="mt-3 w-full" onClick={() => { if (!started) start(); setOpen(true); }}><Timer />{here && started ? `${label!.title}, nog ${clock(here.left)}` : "Start de timer"}</Button>
       <Sheet open={open} onOpenChange={setOpen} title="Korte blokken">
-        {!started ? <div className="space-y-4">
-          <Choice label="Aantal blokken" value={count} onChange={setCount} options={BLOCK_COUNTS.map((n) => ({ value: n, label: `${n} blokken, ${planLength(blockPlan(n)) / 60} min` }))} />
-          <p className="text-fg-2">Je ziet en hoort wanneer je de stand moet wisselen. Drie tikken tellen af, daarna klinkt een stijgend geluid voor zwaarder en een dalend geluid voor lichter.</p>
-          <Button variant="primary" size="lg" className="w-full" onClick={start}><Play />Beginnen</Button>
-        </div> : <>
+        {started && <>
           <div data-testid="blok" className="rounded-2xl px-4 py-6 text-center text-white" style={{ background: BLOCK_COLOR[here?.now.kind ?? "cool"] }}>
             <p className="text-4xl font-semibold" aria-live="polite">{label?.title ?? "Klaar"}</p>
             <p className="figure my-3 text-[6.5rem] leading-none">{here ? clock(here.left) : "0:00"}</p>
@@ -134,6 +137,6 @@ export function BlockTimer() {
           {note && <p className="mt-3 text-sm text-fg-2" role="status">{note}</p>}
         </>}
       </Sheet>
-    </div>
+    </Card>
   );
 }

@@ -16,7 +16,7 @@ const TREND: Record<Trend, { color: string; text: string; label: string }> = {
 const EFFORT: Record<Effort["key"], string> = { easy: "color-mix(in oklab, var(--c-run) 35%, var(--card))", firm: "color-mix(in oklab, var(--c-run) 70%, var(--card))", hard: "color-mix(in oklab, var(--c-run) 85%, var(--fg))" };
 
 /** Ring van losse stukken, elk zo lang als zijn aandeel. */
-function Ring({ parts, label, children }: { parts: { size: number; color: string }[]; label: string; children: React.ReactNode }) {
+export function Ring({ parts, label, children }: { parts: { size: number; color: string }[]; label: string; children: React.ReactNode }) {
   const list = parts.filter((p) => p.size > 0), total = list.reduce((n, p) => n + p.size, 0), r = 43, round = 2 * Math.PI * r, gap = list.length > 1 ? 4 : 0;
   const arcs = list.map((p, i) => ({ ...p, from: (list.slice(0, i).reduce((n, x) => n + x.size, 0) / total) * round, long: Math.max(1, (p.size / total) * round - gap) }));
   return (

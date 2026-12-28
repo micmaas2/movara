@@ -1,5 +1,6 @@
 import { addDays, diffDays } from "./dates";
 import { clock, dateShort, kg, km } from "@/lib/format";
+import { runWalk, steadyPlan, type Segment } from "./blocks";
 import { zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
 import { BLOCKS, calmTip, fit, heavier, judge, MAX_REPS, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
@@ -99,7 +100,7 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
   return { first, how, machines, extras, strength: general, cardio: [cardio] };
 }
 
-export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null };
+export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null; /** De loop van vandaag als tijdlijn. */ shape: Segment[]; /** Kort, zoals "30 tot 45 min". */ length: string; /** Gemiddelde hartslag van je laatste loop, om naast `limit` te zetten. */ lastHr: number | null };
 /** Eén advies voor de loop van vandaag. De andere tips passen daar vaak niet bij, zoals rustiger en harder, en zijn voor een andere keer. */
 export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), runs = d.activities.filter((a) => a.category === "run" && a.date <= d.today).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), l = runs[0];
@@ -109,5 +110,6 @@ export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? "Rustig lopen is de basis van een betere conditie. De stevige training doe je op de fiets in de sportschool.", step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
   const less = all.find((t) => t.key === "run_less"), today = less ?? (near ? easy : start), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start"].includes(t.key));
   const pace = l?.distanceM ? `${km(l.distanceM)}, ${clock(l.durationS / (l.distanceM / 1000))} per kilometer` : l ? `${Math.round(l.durationS / 60)} minuten` : "";
-  return { first, today, later, last: l ? { date: l.date, text: `${pace}${l.avgHr ? `, hartslag gemiddeld ${l.avgHr}` : ""}` } : null, limit };
+  const shape = today.key === "run_start" ? runWalk() : steadyPlan(less ? 20 : 40), length = today.key === "run_start" ? "15 min" : less ? "Kort" : "30 tot 45 min";
+  return { first, today, later, shape, length, lastHr: l?.avgHr ?? null, last: l ? { date: l.date, text: `${pace}${l.avgHr ? `, hartslag gemiddeld ${l.avgHr}` : ""}` } : null, limit };
 }

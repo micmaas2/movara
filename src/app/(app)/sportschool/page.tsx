@@ -1,9 +1,10 @@
 import { BlockTimer } from "@/components/block-timer";
 import { GymTabs } from "@/components/gym-tabs";
-import { TipList, TipText } from "@/components/plan";
+import { EasyRide } from "@/components/run-plan";
+import { TipLine, TipList } from "@/components/plan";
 import { MachineRow } from "@/components/machine-picture";
 import { LooseSets } from "@/components/loose-sets";
-import { Card, Empty, PageHeader, Rows } from "@/components/ui";
+import { Empty, PageHeader, Rows } from "@/components/ui";
 import { analyse } from "@/lib/domain/insights";
 import { lastSets, looseExercises } from "@/lib/domain/loose-sets";
 import { gymPlan } from "@/lib/domain/plan";
@@ -17,7 +18,7 @@ export default async function Gym() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader back={{ href: "/", label: "Home" }} title="Naar de sportschool" />
-      {p.first && <Card className="mb-4"><TipText t={p.first} /></Card>}
+      {p.first && <div className="mb-4"><TipLine t={p.first} /></div>}
       <GymTabs
         strength={<>
         <p data-testid="uitleg" className="mb-4 text-fg-2">{p.how}</p>
@@ -25,7 +26,7 @@ export default async function Gym() {
         <LooseSets today={ctx.today} extras={p.extras} last={lastSets(d.lifts)} library={library} />
         {p.strength.length > 0 && <div className="mt-4"><TipList tips={p.strength} /></div>}
         </>}
-        cardio={<><TipList tips={p.cardio} />{p.cardio.some((t) => t.key === "ride_blocks") && <BlockTimer />}</>}
+        cardio={p.cardio.map((t) => (t.key === "ride_blocks" ? <BlockTimer key={t.key} tip={t} /> : <EasyRide key={t.key} t={t} />))}
       />
     </div>
   );

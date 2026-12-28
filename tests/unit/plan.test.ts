@@ -72,7 +72,7 @@ describe("overzicht voor het hardlopen", () => {
     expect(p.today).toMatchObject({ key: "run_easier", title: "Loop 30 tot 45 minuten rustig" }); expect(p.later.map((t) => t.key)).toContain("run_harder"); expect(p.later.map((t) => t.key)).not.toContain("run_easier"); expect(p.last).toEqual({ date: "2026-12-26", text: "5 km, 6:00 per kilometer" });
   });
   it("begint rustig zonder eerdere loop, en houdt het licht als je herstel daarom vraagt", () => {
-    expect(runPlan(data({})).today.key).toBe("run_start");
+    expect(runPlan(data({}))).toMatchObject({ today: { key: "run_start" }, length: "15 min", lastHr: null }); expect(runPlan(data({})).shape).toHaveLength(15);
     const p = runPlan(data({ activities: ["2026-12-26", "2026-12-23", "2026-12-19"].map((x) => act("run", x, 30, 10)), sleep: [{ date: today, minutes: 300 }] as CoachData["sleep"] }), [] as Insight[]);
     expect(p.today.key).toBe("run_easier"); expect(p.later).toEqual([]);
   });
