@@ -34,11 +34,10 @@ describe("sporttips over kracht", () => {
 });
 describe("sporttips over cardio", () => {
   const days = ["2026-11-25", "2026-12-02", "2026-12-08", "2026-12-19"];
-  it("zegt langer en in blokken bij korte ritten in één tempo", () => {
+  it("zegt korte blokken na de kracht bij fietsen, met genoeg minuten voor het weekdoel", () => {
     const activities = days.map((d, i) => act("ride", d, [10, 14, 9, 23][i], 21));
-    expect(find({ activities }, "ride_longer")).toMatchObject({ why: "Je laatste 4 ritten duurden gemiddeld 14 minuten.", step: "Maak er de volgende keer 30 van, in hetzelfde tempo." });
-    expect(find({ activities }, "ride_harder")?.why).toContain("21 km/u"); expect(find({ activities }, "run_start")?.title).toBe("Ga eens hardlopen in plaats van fietsen");
-    expect(find({ activities: days.map((d) => act("ride", d, 60, 25)) }, "ride_longer")).toBeUndefined();
+    expect(find({ activities }, "ride_harder")).toMatchObject({ why: expect.stringContaining("Je laatste 4 ritten duurden gemiddeld 14 minuten."), step: expect.stringContaining("zes keer één minuut stevig") });
+    expect(find({ activities }, "run_start")?.title).toBe("Ga eens hardlopen in plaats van fietsen"); expect(find({ activities: activities.slice(2) }, "ride_harder")).toBeUndefined();
   });
   it("zegt vaker, langer, rustiger en harder bij hardlopen", () => {
     const keys = sportTips(data({ activities: days.map((d) => act("run", d, 30, 10)) })).map((t) => t.key); expect(keys.sort()).toEqual(["run_easier", "run_harder", "run_longer", "run_more"]);

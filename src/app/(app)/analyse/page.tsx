@@ -8,7 +8,7 @@ import { cardioSources, muscleAttention } from "@/lib/domain/muscle-attention";
 import { strengthTrends } from "@/lib/domain/strength-tests";
 import { cardioMinutes, verdict, type Direction, type VerdictRow } from "@/lib/domain/verdict";
 import { getContext } from "@/server/context";
-import { coachData } from "@/server/queries";
+import { coachData, goals } from "@/server/queries";
 import { weightSection } from "./weight";
 
 export const metadata = { title: "Analyse" };
@@ -27,7 +27,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
         <ul className="mt-2">{rows.map((r) => <li key={r.key}><Link href={`/analyse?deel=${r.key}${r.key === "cardio" && line.length ? "#conditie" : ""}`} className="grid min-h-11 grid-cols-[1.25rem_4rem_1fr_1rem] items-center gap-2.5"><Arrow d={r.direction} /><span className="text-fg-2">{r.label}</span><span>{r.text}</span><ChevronRight aria-hidden className="size-4 text-fg-3" strokeWidth={1.75} /></Link></li>)}</ul>
       </Card>
       <PartChoice value={part} options={rows.map((r) => ({ value: r.key, label: r.label }))} />
-      {part === "kracht" ? <StrengthPart data={a.strength} trends={trends} /> : part === "cardio" ? <CardioPart line={line} data={a.cardio} sources={cardioSources(d.activities, ctx.today)} minutes={cardioMinutes(d.activities, ctx.today)} /> : await weightSection(ctx, q.periode)}
+      {part === "kracht" ? <StrengthPart data={a.strength} trends={trends} /> : part === "cardio" ? <CardioPart line={line} goal={(await goals(ctx.profileId)).outcome.find((g) => g.kind === "vo2max") ?? null} data={a.cardio} sources={cardioSources(d.activities, ctx.today)} minutes={cardioMinutes(d.activities, ctx.today)} /> : await weightSection(ctx, q.periode)}
     </>
   );
 }

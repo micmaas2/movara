@@ -64,7 +64,7 @@ export const userSettings = pgTable("user_settings", {
   check("user_settings_protein_ck", sql`${t.proteinMode} in ('auto','manual')`),
 ]).enableRLS();
 
-/** Uitkomstdoelen: gewicht, krachtrecord, loopafstand of looptempo. */
+/** Uitkomstdoelen: gewicht, krachtrecord, loopafstand, looptempo of VO2 max. */
 export const userGoals = pgTable("user_goals", {
   id: id(),
   profileId: uuid("profile_id").notNull().references(() => userProfiles.id, { onDelete: "cascade" }),
@@ -82,7 +82,7 @@ export const userGoals = pgTable("user_goals", {
 }, (t) => [
   index("user_goals_profile_idx").on(t.profileId),
   index("user_goals_exercise_idx").on(t.exerciseId),
-  check("user_goals_kind_ck", sql`${t.kind} in ('body_weight','lift_1rm','run_distance','run_pace')`),
+  check("user_goals_kind_ck", sql`${t.kind} in ('body_weight','lift_1rm','run_distance','run_pace','vo2max')`),
   check("user_goals_target_ck", sql`${t.target} > 0`),
 ]).enableRLS();
 

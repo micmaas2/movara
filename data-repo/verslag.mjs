@@ -554,6 +554,7 @@ var steady = (rows2) => {
   const v = rows2.flatMap((a) => a.distanceM ? [a.distanceM / a.durationS] : []);
   return v.length >= 3 && v.length >= rows2.length * 0.7 && Math.max(...v) - Math.min(...v) <= median2(v) * 0.12 ? median2(v) : null;
 };
+var BLOCKS = "Fiets vijf minuten in. Doe dan zes keer één minuut stevig en twee minuten rustig. Fiets twee minuten uit.";
 function cardioTips({ activities, today }) {
   const recent = activities.filter((a) => a.date > addDays(today, -42) && a.date <= today && minutes(a) >= 5).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const runs = recent.filter((a) => a.category === "run"), rides = recent.filter((a) => a.category === "ride"), out = [];
@@ -575,18 +576,8 @@ function cardioTips({ activities, today }) {
   if (split?.kind === "fast_start") out.push({ key: "run_even", title: "Begin je loop rustiger", href: `/activiteiten/${last.id}`, why: `Op ${dateShort(last.date)} liep je de eerste kilometer in ${clock(split.first)} en aan het eind ${per(split.last)}.`, step: `Loop de eerste kilometer rond de ${clock(split.middle)}. Versnel pas als je halverwege bent.`, done: evenRun });
   if (split?.kind === "fade") out.push({ key: "run_even", title: "Kies een tempo dat je volhoudt", href: `/activiteiten/${last.id}`, why: `Op ${dateShort(last.date)} zakte je tempo aan het eind van ${clock(split.middle)} naar ${per(split.last)}.`, step: `Loop de volgende keer vanaf het begin rond de ${clock(split.middle * 1.04)} per kilometer.`, done: evenRun });
   if (split?.kind === "fast_finish") out.push({ key: "run_even", title: "Loop het middenstuk iets sneller", href: `/activiteiten/${last.id}`, why: `Op ${dateShort(last.date)} liep je de laatste kilometer in ${clock(split.last)}, terwijl je ervoor rond de ${clock(split.middle)} zat. Mogelijk had je nog wat over.`, step: `Probeer op een dag dat je stevig wilt lopen het middenstuk rond de ${clock(split.middle * 0.96)} per kilometer.`, done: evenRun });
-  if (rides.length >= 3) {
-    const usual = Math.max(median2(rides.map(minutes)), minutes(rides.at(-1))), speed = steady(rides);
-    if (usual < 30) {
-      const next = Math.ceil((usual + 4) / 5) * 5;
-      out.push({ key: "ride_longer", title: "Fiets eens wat langer door", href: CARDIO, why: `Je laatste ${rides.length} ritten duurden gemiddeld ${Math.round(rides.reduce((n2, a) => n2 + minutes(a), 0) / rides.length)} minuten.`, step: `Maak er de volgende keer ${next} van, in hetzelfde tempo.`, done: (day) => {
-        const m = Math.max(0, ...day.rides.map(minutes));
-        return m >= next - 1 ? `je fietste ${Math.round(m)} minuten` : null;
-      } });
-    }
-    if (speed) out.push({ key: "ride_harder", title: "Fiets eens in blokken", href: CARDIO, why: `Je fietst steeds rond de ${Math.round(speed * 3.6)} km/u. Afwisselen in tempo is een sterkere prikkel voor je conditie.`, step: "Fiets vijf minuten in. Doe dan vijf keer één minuut stevig en twee minuten rustig." });
-  }
-  if (runs.length <= 6) out.push(runs.length ? { key: "run_more", title: "Ga eens vaker hardlopen", href: CARDIO, why: `Je ging de laatste zes weken ${runs.length} keer hardlopen.`, step: "Kies liever twee korte loopjes dan één lange. Dan wennen je benen er sneller aan.", done: (day) => day.runs.length && diffDays(day.runs[0].date, last.date) <= 10 ? "je liep twee keer in anderhalve week" : null } : { key: "run_start", title: rides.length ? "Ga eens hardlopen in plaats van fietsen" : "Ga eens hardlopen", href: CARDIO, why: "Dat deed je de laatste zes weken niet. Je belast er je kuiten en je conditie anders mee.", step: "Begin op de loopband: wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", done: (day) => day.runs.length ? "je ging hardlopen" : null });
+  if (rides.length >= 3) out.push({ key: "ride_harder", title: "Fiets na je kracht in korte blokken", href: "/sportschool", why: `Je laatste ${rides.length} ritten duurden gemiddeld ${Math.round(rides.reduce((n2, a) => n2 + minutes(a), 0) / rides.length)} minuten. Afwisselen in tempo is een sterkere prikkel voor je conditie.`, step: BLOCKS });
+  if (runs.length < 6) out.push(runs.length ? { key: "run_more", title: "Ga eens vaker hardlopen", href: CARDIO, why: `Je ging de laatste zes weken ${runs.length} keer hardlopen.`, step: "Maak er één rustige loop per week van. Samen met je blokken op de fiets is dat een goede basis voor een betere conditie.", done: (day) => day.runs.length && diffDays(day.runs[0].date, last.date) <= 10 ? "je liep twee keer in anderhalve week" : null } : { key: "run_start", title: rides.length ? "Ga eens hardlopen in plaats van fietsen" : "Ga eens hardlopen", href: CARDIO, why: "Dat deed je de laatste zes weken niet. Je belast er je kuiten en je conditie anders mee.", step: "Begin op de loopband: wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", done: (day) => day.runs.length ? "je ging hardlopen" : null });
   if (runs.length >= 3) {
     const far = runs.flatMap((a) => a.distanceM ? [a.distanceM] : []), speed = steady(runs);
     if (far.length >= 3 && Math.max(...far) <= median2(far) * 1.3) out.push({ key: "run_longer", title: "Maak één loopje langer", href: CARDIO, why: `Je loopjes zijn allemaal ongeveer ${km(median2(far))}.`, step: `Loop er één van ${km(Math.max(...far) * 1.1)} en doe die rustiger dan je andere.`, done: (day) => {

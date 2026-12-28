@@ -23,13 +23,13 @@ describe("overzicht voor de sportschool", () => {
     const p = gymPlan(data({ lifts, tests, sleep: [{ date: today, minutes: 300 }] as CoachData["sleep"] }));
     expect(p.first?.key).toBe("tired"); expect(new Set(p.machines.map((m) => m.move))).toEqual(new Set(["lighter", "same"])); expect(p.cardio.map((t) => t.key)).toEqual(["ride_easy"]);
   });
-  it("heeft zonder gegevens geen apparaten, wel iets voor cardio", () => { const p = gymPlan(data({})); expect(p.machines).toEqual([]); expect(p.cardio).toHaveLength(1); });
+  it("heeft zonder gegevens geen apparaten, wel iets voor cardio", () => { const p = gymPlan(data({})); expect(p.machines).toEqual([]); expect(p.cardio.map((t) => t.key)).toEqual(["ride_blocks"]); });
 });
 
 describe("overzicht voor het hardlopen", () => {
-  it("kiest één advies voor vandaag en bewaart de rest", () => {
+  it("houdt de loop rustig en bewaart de rest", () => {
     const p = runPlan(data({ activities: ["2026-12-26", "2026-12-23", "2026-12-19", "2026-12-15"].map((x) => act("run", x, 30, 10)) }));
-    expect(p.today.key.startsWith("run_")).toBe(true); expect(p.later.map((t) => t.key)).not.toContain(p.today.key); expect(p.last).toEqual({ date: "2026-12-26", text: "5 km, 6:00 per kilometer" });
+    expect(p.today).toMatchObject({ key: "run_easier", title: "Loop 30 tot 45 minuten rustig" }); expect(p.later.map((t) => t.key)).toContain("run_harder"); expect(p.later.map((t) => t.key)).not.toContain("run_easier"); expect(p.last).toEqual({ date: "2026-12-26", text: "5 km, 6:00 per kilometer" });
   });
   it("begint rustig zonder eerdere loop, en houdt het licht als je herstel daarom vraagt", () => {
     expect(runPlan(data({})).today.key).toBe("run_start");

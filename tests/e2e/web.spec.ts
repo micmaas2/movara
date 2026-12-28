@@ -83,6 +83,8 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46 }], details: { 77: { vo2: 45.8, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };
   repo.set("inbox/garmin.json", { sha: "g2", content: Buffer.from(JSON.stringify(more)).toString("base64") }); await save(page);
   await page.goto("/#/analyse?deel=cardio"); const line = page.getByRole("heading", { name: "Je conditie" }); await expect(line).toBeVisible(); await expect(page.getByText("45,8").first()).toBeVisible();
+  await page.getByRole("button", { name: "Doel stellen" }).click(); await page.getByRole("dialog").getByLabel("VO2 max").fill("47"); await page.getByRole("dialog").getByLabel("Vóór").fill("2030-04-01"); await page.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click();
+  await expect(page.getByText("Doel: 47 vóór 1 apr")).toBeVisible(); await expect(page.getByText("Nog 1,2 erbij")).toBeVisible();
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
   // Bij het openen vraagt de app de repo om nieuwe gegevens, maar niet elke keer opnieuw.
   await expect.poll(() => repo.has("ophalen/verzoek.json")).toBe(true); const asked = repo.get("ophalen/verzoek.json")!.sha;

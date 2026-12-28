@@ -1,11 +1,12 @@
 "use server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { authConfig, createSession, secretEquals, SESSION_COOKIE, SESSION_DAYS } from "@/lib/auth";
 import { isDay } from "@/lib/domain/dates";
+import { fitnessLine } from "@/lib/domain/fitness";
 import { performance, round } from "@/lib/domain/strength";
 import { CATEGORIES, GOALS } from "@/lib/domain/types";
 import { action, UserError } from "../action";
@@ -77,6 +78,12 @@ export const addOutcomeGoal = action(z.object({
     startValue = p.length ? Math.round(Math.min(...p)) : null;
   }
   await db.insert(s.userGoals).values({ ...i, startValue, profileId: ctx.profileId });
+});
+/** Het conditiedoel bij de lijn op Analyse. Er is er hooguit één. */
+export const saveFitnessGoal = action(z.object({ target: z.number("Vul een doel in.").min(20, "Kies een VO2 max tussen 20 en 90.").max(90, "Kies een VO2 max tussen 20 en 90."), deadline: z.string().refine(isDay, "Kies een geldige datum.").nullable() }), async (i, ctx) => {
+  const mine = and(eq(s.userGoals.profileId, ctx.profileId), eq(s.userGoals.kind, "vo2max"), isNull(s.userGoals.archivedAt)), [old] = await db.select({ id: s.userGoals.id }).from(s.userGoals).where(mine);
+  if (old) await db.update(s.userGoals).set(i).where(mine);
+  else await db.insert(s.userGoals).values({ ...i, kind: "vo2max", startValue: fitnessLine(await sportActivities(ctx.profileId), ctx.today).at(-1)?.value ?? null, profileId: ctx.profileId });
 });
 export const updateGoalTarget = action(z.object({ id: z.uuid(), type: z.enum(["recurring", "outcome"]), target: z.number("Vul een doel in.").gt(0, "Vul een doel in.").max(1_000_000) }), async (i, ctx) => {
   if (i.type === "recurring") await db.update(s.activityGoals).set({ target: i.target }).where(and(eq(s.activityGoals.id, i.id), eq(s.activityGoals.profileId, ctx.profileId)));

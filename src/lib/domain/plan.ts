@@ -1,7 +1,8 @@
+import { diffDays } from "./dates";
 import { clock, dateShort, kg, km } from "@/lib/format";
 import { zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
-import { calmTip, fit, heavier, judge, label, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
+import { BLOCKS, calmTip, fit, heavier, judge, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
 import { workSets } from "./strength";
 import type { LiftSession } from "./types";
 
@@ -12,6 +13,7 @@ export type MachineAdvice = { id: string; name: string; move: Move; now: string;
 /** `first` gaat over rust nemen en staat boven alles. */
 export type GymPlan = { first: SportTip | null; machines: MachineAdvice[]; strength: SportTip[]; cardio: SportTip[] };
 
+const CARDIO = "/analyse?deel=cardio";
 const ORDER: Move[] = ["lighter", "heavier", "more_sets", "fewer_sets", "approach", "same"];
 const times = (n: number) => `${n} ${n === 1 ? "set" : "sets"}`;
 /** Zakken je herhalingen binnen drie of meer sets ver weg, dan voegt de laatste set weinig toe. */
@@ -38,17 +40,22 @@ export function gymPlan(d: CoachData, signals: Signal[] = []): GymPlan {
     return as("same", usual, t.reps < t.target ? `Haal eerst ${t.target} herhalingen, dan kan het zwaarder.` : "Haal je dit nog een paar keer, dan kan het zwaarder.");
   }).sort((a, b) => ORDER.indexOf(a.move) - ORDER.indexOf(b.move) || a.name.localeCompare(b.name));
   const general = tipsFor(d, "strength").filter((t) => t.key === "tempo" || (!first && (t.key.startsWith("add:") || ["push", "pull", "reps"].includes(t.key))));
-  const rides = first ? [] : tipsFor(d, "ride").filter((t) => t.key.startsWith("ride_"));
-  return { first, machines, strength: general, cardio: rides.length ? rides : [{ key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Na je krachttraining heb je er het meeste aan, dan zijn je benen nog fris voor de apparaten.", step: "Je moet er hele zinnen bij kunnen praten.", href: "/analyse?deel=cardio" }] };
+  // Na de kracht, in dezelfde keer: korte blokken voor je conditie. Bij slecht herstel alleen rustig.
+  const cardio: SportTip = first
+    ? { key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Doe het na je kracht en laat de blokken vandaag zitten.", step: "Je moet er hele zinnen bij kunnen praten.", href: CARDIO }
+    : { key: "ride_blocks", title: "Fiets na je kracht in korte blokken", why: "Dit verbetert je conditie in weinig tijd. Doe het na de apparaten, dan zijn je benen daar nog fris voor.", step: `${BLOCKS} Gaat dat goed, doe er dan de volgende keer acht.`, href: CARDIO };
+  return { first, machines, strength: general, cardio: [cardio] };
 }
 
 export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null };
 /** Eén advies voor de loop van vandaag. De andere tips passen daar vaak niet bij, zoals rustiger en harder, en zijn voor een andere keer. */
 export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), runs = d.activities.filter((a) => a.category === "run" && a.date <= d.today).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), l = runs[0];
-  const all = tipsFor(d, "run").filter((t) => t.key.startsWith("run_")), tips = first ? all.filter((t) => ["run_easier", "run_less"].includes(t.key)) : all.sort((a, b) => Number(a.key === "run_more") - Number(b.key === "run_more"));
-  const start: SportTip = { key: "run_start", title: "Begin rustig", why: runs.length ? "Je laatste loop is een tijd geleden." : "Je hebt nog geen loop in Movara staan.", step: "Wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", href: "/analyse?deel=cardio" };
-  const easy: SportTip = { ...start, key: "run_easier", title: "Loop vandaag rustig", why: first?.why ?? "", step: "Loop zo langzaam dat je hele zinnen kunt praten." };
+  const all = tipsFor(d, "run").filter((t) => t.key.startsWith("run_")), limit = zoneShare(runs.slice(0, 5))?.easy ?? null, near = l && diffDays(d.today, l.date) < 42;
+  const start: SportTip = { key: "run_start", title: "Begin rustig", why: runs.length ? "Je laatste loop is een tijd geleden." : "Je hebt nog geen loop in Movara staan.", step: "Wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", href: CARDIO };
+  // De loop is de rustige training van de week. De stevige zijn de blokken in de sportschool.
+  const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? "Rustig lopen is de basis van een betere conditie. De stevige training doe je op de fiets in de sportschool.", step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
+  const less = all.find((t) => t.key === "run_less"), today = less ?? (near ? easy : start), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start"].includes(t.key));
   const pace = l?.distanceM ? `${km(l.distanceM)}, ${clock(l.durationS / (l.distanceM / 1000))} per kilometer` : l ? `${Math.round(l.durationS / 60)} minuten` : "";
-  return { first, today: tips[0] ?? (first ? easy : start), later: tips.slice(1), last: l ? { date: l.date, text: `${pace}${l.avgHr ? `, hartslag gemiddeld ${l.avgHr}` : ""}` } : null, limit: zoneShare(runs.slice(0, 5))?.easy ?? null };
+  return { first, today, later, last: l ? { date: l.date, text: `${pace}${l.avgHr ? `, hartslag gemiddeld ${l.avgHr}` : ""}` } : null, limit };
 }
