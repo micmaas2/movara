@@ -4,17 +4,16 @@ import { DemoButton } from "@/components/demo-button";
 import { FoodDay } from "@/components/food-day";
 import { Mark } from "@/components/icons";
 import { MuscleWeek } from "@/components/muscle-week";
-import { ToneIcon } from "@/components/insight";
 import { ProteinGoal } from "@/components/protein-goal";
+import { SportTip } from "@/components/sport-tip";
 import { Card, Empty, KeyValues, Lane, LinkButton, More } from "@/components/ui";
 import { WeekGoal } from "@/components/week-goal";
 import { addDays, isDay, isoWeek } from "@/lib/domain/dates";
 import { muscleAttention, WEEK_DAYS } from "@/lib/domain/muscle-attention";
 import { analyse } from "@/lib/domain/insights";
 import { quickFoods } from "@/lib/domain/quick-foods";
-import { topTip } from "@/lib/domain/top-tip";
+import { sportTips } from "@/lib/domain/sport-tip";
 import { lastWeek } from "@/lib/domain/week-goal";
-import { weekTip } from "@/lib/domain/week-tip";
 import { dateLong, dateRelative, dec, int } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { dayEntries, foodLibrary, mealList } from "@/server/nutrition";
@@ -25,7 +24,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const [d, days, foods, meals, entries, hidden] = await Promise.all([coachData(ctx), nutritionDays(ctx), foodLibrary(profileId, ctx.settings.quickFoods), mealList(profileId), dayEntries(profileId, date), hiddenInsights(profileId)]), acts = d.activities;
   const goal = days.find((x) => x.date === date)?.goal ?? ctx.protein.grams, sum = (k: "protein" | "kcal" | "carbs" | "fat") => entries.reduce((n, e) => n + (e[k] ?? 0), 0), protein = sum("protein");
   const cals = ctx.settings.trackCalories, cg = ctx.settings.calorieGoal, fresh = !acts.length && !ctx.weight && !days.length;
-  const tip = topTip(analyse(d).filter((i) => !hidden.has(i.key)), { weight: !!ctx.weight }, weekTip(acts, d.lifts, today, ctx.weekGoal));
+  const tips = sportTips(d, analyse(d).filter((i) => !hidden.has(i.key)));
   return (
     <>
       <header className="mb-5 flex items-center justify-between">
@@ -51,10 +50,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <div className="mb-4"><WeekGoal done={lastWeek(acts, today)} goal={ctx.weekGoal} /></div>
           <MuscleWeek {...muscleAttention(acts, d.lifts, today, WEEK_DAYS)} />
         </Card>
-        {!fresh && <Card>
-          <div className="mb-1 flex items-start justify-between"><h2 className="text-sm font-medium text-fg-2">Tip</h2><More href="/coach">Vraag de coach</More></div>
-          <Link href={tip.href} data-testid="tip" className="flex gap-3"><ToneIcon tone={tip.tone} /><span><span className="block text-lg font-semibold leading-snug">{tip.title}</span><span className="mt-1 block text-fg-2">{tip.why}</span><span className="mt-2 block font-medium">{tip.step}</span></span></Link>
-        </Card>}
+        {!fresh && <SportTip key={tips[0].key} tips={tips} />}
       </div>
     </>
   );

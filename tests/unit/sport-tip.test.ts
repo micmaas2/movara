@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import type { CoachData } from "@/lib/domain/insights";
+import { sportTips } from "@/lib/domain/sport-tip";
+import type { ActivityRow, LiftSession, MuscleId } from "@/lib/domain/types";
+
+const today = "2026-12-28";
+const lift = (slug: string, date: string, weightKg: number, reps: number[], o: Partial<LiftSession> = {}) => ({ activityId: date, workoutId: date, exerciseId: slug, exerciseSlug: slug, exerciseName: `${slug} (machine)`, date, primary: ["back"], secondary: [], bodyweight: false, incrementKg: 2.5, repMin: null, repMax: null, sets: reps.map((r) => ({ weightKg, reps: r, rir: null, isWarmup: false })), ...o }) as LiftSession;
+const act = (category: ActivityRow["category"], date: string, min: number, kmh = 0) => ({ id: category + date, category, date, startedAt: `${date}T10:00:00Z`, durationS: min * 60, distanceM: kmh ? (kmh / 3.6) * min * 60 : null, avgHr: null }) as ActivityRow;
+const data = (o: Partial<CoachData>): CoachData => ({ today, goal: "muscle", activities: [], lifts: [], tests: [], protein: [], proteinGoal: 150, weights: [], sleep: [], recovery: [], ...o });
+const find = (o: Partial<CoachData>, key: string) => sportTips(data(o)).find((t) => t.key === key);
+
+describe("sporttips over kracht", () => {
+  it("zegt lichter als je op één oefening duidelijk minder herhalingen haalt dan op de rest", () => {
+    const lifts = [lift("row", today, 60, [10]), lift("press", today, 47, [10]), lift("ab", today, 67, [10]), lift("Lat pulldown", today, 81, [6]), lift("Leg curl", today, 68, [7])];
+    expect(sportTips(data({ lifts }))[0]).toMatchObject({ title: "Zet de lat pulldown en leg curl iets lichter", why: "Je haalde 6 herhalingen op de lat pulldown en 7 herhalingen op de leg curl, op je andere oefeningen die dag ongeveer 10.", step: "Probeer 73 kg in plaats van 81 kg en 63 kg in plaats van 68 kg, zodat je de hele set netjes afmaakt." });
+  });
+  it("zegt zwaarder na drie keer alles gehaald, maar niet als het bijna niet meer ging", () => {
+    const h = ["2026-12-10", "2026-12-17", "2026-12-24"], at = (reps: number, rir: number | null = null) => h.map((d) => ({ ...lift("Press", d, 42, [reps]), sets: [{ weightKg: 42, reps, rir, isWarmup: false }] }));
+    expect(find({ lifts: at(12) }, "heavier")).toMatchObject({ title: "Zet de press wat zwaarder", step: "Probeer 44 kg op de press. Een paar herhalingen minder is dan prima." });
+    expect(find({ lifts: at(8) }, "heavier")).toBeUndefined(); expect(find({ lifts: at(12, 0) }, "heavier")).toBeUndefined(); expect(find({ lifts: at(12).slice(1) }, "heavier")).toBeUndefined();
+    expect(find({ lifts: h.map((d) => lift("Press", d, 42.5, [12])) }, "heavier")?.step).toContain("45 kg");
+  });
+  it("wijst terug naar een gewicht dat eerder lukte", () => {
+    expect(find({ lifts: [lift("Leg press", "2026-12-02", 150, [12]), lift("Leg press", "2026-12-19", 123, [10])] }, "back_up")).toMatchObject({ title: "Er kan meer op de leg press", step: expect.stringContaining("137 kg") });
+  });
+  it("raadt een tweede set aan waar de krachtmeting niet stijgt", () => {
+    const t = (date: string, kg: number) => ({ exerciseId: "Press", exerciseSlug: "Press", exerciseName: "Press", date, kg }), tests = [t("2026-09-25", 85), t("2026-12-19", 79)];
+    expect(find({ tests, lifts: [lift("Press", "2026-12-19", 47, [10])] }, "second_set")?.why).toContain("van 85 kg naar 79 kg"); expect(find({ tests, lifts: [lift("Press", "2026-12-19", 47, [10, 10])] }, "second_set")).toBeUndefined();
+  });
+  it("noemt een spiergroep zonder eigen oefening", () => {
+    const m: MuscleId[] = ["back", "chest", "quads", "hamstrings"];
+    expect(find({ lifts: ["2026-12-10", "2026-12-17", "2026-12-24"].map((d) => lift("x", d, 40, [9], { primary: m })) }, "add:shoulders")?.title).toBe("Doe er een oefening voor je schouders bij");
+  });
+});
+describe("sporttips over cardio", () => {
+  const days = ["2026-11-25", "2026-12-02", "2026-12-08", "2026-12-19"];
+  it("zegt langer en in blokken bij korte ritten in één tempo", () => {
+    const activities = days.map((d, i) => act("ride", d, [10, 14, 9, 23][i], 21));
+    expect(find({ activities }, "ride_longer")).toMatchObject({ why: "Je laatste 4 ritten duurden gemiddeld 14 minuten.", step: "Maak er de volgende keer 30 van, in hetzelfde tempo." });
+    expect(find({ activities }, "ride_harder")?.why).toContain("21 km/u"); expect(find({ activities }, "run_start")?.title).toBe("Ga eens hardlopen in plaats van fietsen");
+    expect(find({ activities: days.map((d) => act("ride", d, 60, 25)) }, "ride_longer")).toBeUndefined();
+  });
+  it("zegt vaker, langer, rustiger en harder bij hardlopen", () => {
+    const keys = sportTips(data({ activities: days.map((d) => act("run", d, 30, 10)) })).map((t) => t.key); expect(keys.sort()).toEqual(["run_easier", "run_harder", "run_longer", "run_more"]);
+  });
+});
+it("schuift elke dag één tip op en laat rust voorgaan", () => {
+  const lifts = [lift("Row", "2026-12-26", 60, [9])], activities = [act("ride", "2026-12-26", 20)], now = (t: string) => sportTips(data({ lifts, activities, today: t })).map((x) => x.key);
+  const a = now("2026-12-26"), b = now("2026-12-27"); expect(a.length).toBeGreaterThan(1); expect(b).toEqual([...a.slice(1), a[0]]);
+  const calm = sportTips(data({ lifts, activities }), [{ key: "recovery_low", confidence: "medium", observation: "o" }]); expect(calm[0].key).toBe("calm"); expect(calm.some((t) => t.key.startsWith("run_start"))).toBe(false);
+  expect(sportTips(data({ lifts, activities }), [{ key: "recovery_low", confidence: "low", observation: "o" }])[0].key).not.toBe("calm"); expect(sportTips(data({}))).toHaveLength(1);
+});

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FOODS } from "@/db/reference/foods";
 import { dailyLeft, layoutQuickFoods, portionText, putQuickFood, quickFoods, withoutDishes, type QuickFood } from "@/lib/domain/quick-foods";
-import { topTip } from "@/lib/domain/top-tip";
 import { stableId } from "@/lib/uuid";
 
 const foods = FOODS.map((f) => ({ ...f, id: stableId(`product:${f.slug}`) }));
@@ -32,15 +31,5 @@ describe("snelknoppen", () => {
   });
   it("noemt alleen hele porties bij naam", () => {
     expect(portionText(55, 55, "ei")).toBe("1 ei, 55 g"); expect(portionText(110, 55, "ei")).toBe("2 eieren, 110 g"); expect(portionText(180, 180, "2 sneeën")).toBe("2 sneeën, 180 g"); expect(portionText(80, 55, "ei")).toBe("80 g"); expect(portionText(32.5, null, null)).toBe("32,5 g");
-  });
-});
-describe("beste tip", () => {
-  const i = (tone: string, priority: number, title: string) => ({ tone, priority, title, observation: "o", nextStep: "s" }), has = { weight: true };
-  it("kiest het zwaarste aandachtspunt boven wat goed gaat", () => {
-    expect(topTip([i("positive", 95, "goed"), i("attention", 60, "licht"), i("attention", 85, "zwaar")], has).title).toBe("zwaar");
-    expect(topTip([i("neutral", 10, "x"), i("positive", 25, "goed")], has).title).toBe("goed");
-  });
-  it("geeft zonder inzichten de eerstvolgende stap", () => {
-    expect(topTip([], { weight: false }).href).toBe("/analyse?deel=gewicht"); expect(topTip([], has).href).toBe("/");
   });
 });
