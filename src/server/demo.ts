@@ -110,8 +110,10 @@ export async function fillDemo() {
         eat("havermout", 60); eat("halfvolle-melk", 200); eat("volkorenbrood", 140); eat(pick(["kaas-48", "achterham", "pindakaas"]), 40);
         // Vandaag is nog niet compleet: het avondeten volgt nog.
         if (i > 0) { const protein = pick([30, 30, 45]); entries.push({ profileId, localDate, name: DINNER, protein, kcal: 450 + protein * 6, carbs: 65, fat: 20, createdAt: zonedToUtc(localDate, "18:30", TZ) }); }
-        if (rand() < 0.72) eat("magere-kwark", 250);
-        if (rand() < 0.5) eat("whey-eiwitpoeder", 30);
+        // In het weekend schieten kwark en whey er vaak bij in, zodat er een patroon te zien is.
+        const weekend = isoWeekday(localDate) > 5;
+        if (rand() < (weekend ? 0.1 : 0.9)) eat("magere-kwark", 250);
+        if (rand() < (weekend ? 0.1 : 0.5)) eat("whey-eiwitpoeder", 30);
         if (rand() < 0.35) eat("ei", 110);
         if (rand() < 0.5) eat("ongezouten-gemengde-noten", 25);
         goals.push({ profileId, localDate, proteinGoalG: Math.round((kg * 1.8) / 5) * 5 });

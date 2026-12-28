@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { proteinFloor, proteinGoal } from "@/lib/domain/body";
 import { GOALS, GOAL_LABEL, type Goal } from "@/lib/domain/types";
 import { dec, inputNum, parseNum } from "@/lib/format";
 import { saveSettings } from "@/server/actions/settings";
@@ -9,7 +10,7 @@ import { Advanced, Button, Card, Section } from "./ui";
 type S = { name: string; birthYear: number | null; heightCm: number | null; primaryGoal: Goal; timezone: string; proteinMode: "auto" | "manual"; proteinPerKg: number | null; proteinManualG: number | null; trackCalories: boolean; calorieGoal: number | null; walkMinMinutes: number; walkMinKm: number; longWalkKm: number; defaultRestSeconds: number; aiEnabled: boolean };
 export function SettingsForm({ initial, weight, perKgDefault, aiMissing }: { initial: S; weight: number | null; perKgDefault: Record<Goal, number>; aiMissing: string | null }) {
   const [v, set] = useState(initial), [n, setN] = useState({ birthYear: inputNum(initial.birthYear), heightCm: inputNum(initial.heightCm), proteinPerKg: inputNum(initial.proteinPerKg), proteinManualG: inputNum(initial.proteinManualG), calorieGoal: inputNum(initial.calorieGoal), walkMinMinutes: inputNum(initial.walkMinMinutes), walkMinKm: inputNum(initial.walkMinKm), longWalkKm: inputNum(initial.longWalkKm), defaultRestSeconds: inputNum(initial.defaultRestSeconds) });
-  const a = useAction(saveSettings, { success: "Instellingen opgeslagen" }), perKg = parseNum(n.proteinPerKg) ?? perKgDefault[v.primaryGoal];
+  const a = useAction(saveSettings, { success: "Instellingen opgeslagen" }), range = proteinGoal({ mode: "auto", manualG: null, perKg: parseNum(n.proteinPerKg) ?? perKgDefault[v.primaryGoal], goal: v.primaryGoal, weightKg: weight });
   const num = (k: keyof typeof n, label: string, unit: string, hint?: string, placeholder?: string) => <Field label={label} hint={hint}>{(id) => <NumberInput id={id} unit={unit} placeholder={placeholder} value={n[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} />}</Field>;
   const submit = () => a.run({ ...v, birthYear: parseNum(n.birthYear), heightCm: parseNum(n.heightCm), proteinPerKg: parseNum(n.proteinPerKg), proteinManualG: parseNum(n.proteinManualG), calorieGoal: parseNum(n.calorieGoal), walkMinMinutes: parseNum(n.walkMinMinutes) ?? initial.walkMinMinutes, walkMinKm: parseNum(n.walkMinKm) ?? initial.walkMinKm, longWalkKm: parseNum(n.longWalkKm) ?? initial.longWalkKm, defaultRestSeconds: parseNum(n.defaultRestSeconds) ?? initial.defaultRestSeconds });
   return (
@@ -21,7 +22,7 @@ export function SettingsForm({ initial, weight, perKgDefault, aiMissing }: { ini
       </Card></Section>
       <div id="eiwit" className="mt-8 scroll-mt-6"><Section title="Voeding"><Card className="space-y-4">
         <Choice label="Eiwitdoel" value={v.proteinMode} onChange={(proteinMode) => set({ ...v, proteinMode })} options={[{ value: "auto", label: "Uit gewicht" }, { value: "manual", label: "Zelf kiezen" }]} />
-        {v.proteinMode === "auto" ? num("proteinPerKg", "Gram eiwit per kilo", "g/kg", weight ? `Komt neer op ${Math.round((weight * perKg) / 5) * 5} g per dag bij ${dec(weight)} kg. Gangbaar bij training is 1,6 tot 2,2.` : "Leg eerst je gewicht vast. Tot die tijd geldt 120 g.", inputNum(perKgDefault[v.primaryGoal])) : num("proteinManualG", "Eiwitdoel per dag", "g")}
+        {v.proteinMode === "auto" ? num("proteinPerKg", "Gram eiwit per kilo", "g/kg", weight ? `De bovenkant van je range. Bij ${dec(weight)} kg is dat ${range.grams} tot ${range.top} g per dag.` : `De bovenkant van je range. Zonder gewicht geldt ${range.grams} tot ${range.top} g.`, inputNum(perKgDefault[v.primaryGoal])) : num("proteinManualG", "Eiwit per dag, hooguit", "g", `Je dag is goed vanaf ${proteinFloor(parseNum(n.proteinManualG) ?? 0)} g.`)}
         <Switch label="Calorieën en macro's tonen" hint="Staat standaard uit om het rustig te houden" checked={v.trackCalories} onChange={(trackCalories) => set({ ...v, trackCalories })} />
         {v.trackCalories && num("calorieGoal", "Caloriedoel, optioneel", "kcal")}
       </Card></Section></div>

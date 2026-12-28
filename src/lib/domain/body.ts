@@ -38,17 +38,22 @@ export function weightVerdict(goal: Goal, weight: number, perWeek: number): "ok"
 
 /* ------------------------------------------------------------------- Eiwit */
 
-/** Gram eiwit per kg lichaamsgewicht, binnen de gangbare bandbreedte van 1,6 tot 2,2. */
+/** Bovenkant van je range in gram eiwit per kg lichaamsgewicht, binnen de gangbare bandbreedte van 1,6 tot 2,2. */
 export const PROTEIN_PER_KG: Record<Goal, number> = { muscle: 1.8, strength: 1.8, fat_loss: 2.2, maintain: 1.6, endurance: 1.6 };
 export const PROTEIN_FALLBACK_G = 120;
 
+/** Je dag is goed vanaf 80% van de bovenkant, bij 1,8 gram per kilo dus ongeveer 1,4. */
+const FLOOR = 0.8;
+/** De onderkant van de range. Die is overal het doel: de balk, de ring, de tips en de coach rekenen ermee. */
+export const proteinFloor = (top: number) => Math.round((top * FLOOR) / 5) * 5;
+
 export function proteinGoal(o: {
   mode: string; manualG: number | null; perKg: number | null; goal: Goal; weightKg: number | null;
-}): { grams: number; basis: "manual" | "weight" | "fallback"; perKg: number } {
-  const perKg = o.perKg ?? PROTEIN_PER_KG[o.goal];
-  if (o.mode === "manual" && o.manualG) return { grams: o.manualG, basis: "manual", perKg };
-  if (!o.weightKg) return { grams: PROTEIN_FALLBACK_G, basis: "fallback", perKg };
-  return { grams: Math.round((o.weightKg * perKg) / 5) * 5, basis: "weight", perKg };
+}): { /** Vanaf hier is je dag gehaald. */ grams: number; /** Meer dan dit hoeft niet. */ top: number; basis: "manual" | "weight" | "fallback"; perKg: number; /** Gram per kilo aan de onderkant. */ fromPerKg: number } {
+  const perKg = o.perKg ?? PROTEIN_PER_KG[o.goal], range = (top: number) => ({ grams: proteinFloor(top), top, perKg, fromPerKg: perKg * FLOOR });
+  if (o.mode === "manual" && o.manualG) return { ...range(o.manualG), basis: "manual" };
+  if (!o.weightKg) return { ...range(PROTEIN_FALLBACK_G), basis: "fallback" };
+  return { ...range(Math.round((o.weightKg * perKg) / 5) * 5), basis: "weight" };
 }
 
 /* -------------------------------------------------------------- Verbanden */

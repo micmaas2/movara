@@ -136,13 +136,13 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       await go("/lichaam"); await page.reload(); await page.getByRole("button", { name: "Wegen" }).first().click();
       await sheet().getByLabel("Gewicht").fill("80,5"); await sheet().getByLabel("Vetpercentage").fill("18,5"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet()).toHaveCount(0); await expect(page.getByText("18,5%").first()).toBeVisible();
       await expect(page.getByText("80,5").first()).toBeVisible();
-      await go("/instellingen"); await page.getByLabel("Gram eiwit per kilo").fill("2"); await expect(page.getByText(/160 g per dag bij 80,5 kg/)).toBeVisible();
+      await go("/instellingen"); await page.getByLabel("Gram eiwit per kilo").fill("2"); await expect(page.getByText(/Bij 80,5 kg is dat 130 tot 160 g per dag/)).toBeVisible();
       await page.getByRole("button", { name: "Instellingen opslaan" }).click(); await expect(page.getByText("Instellingen opgeslagen")).toBeVisible();
       // Op Home rekent een ander gewicht meteen door, en het staat daarna ook bij Lichaam.
-      await go("/"); await page.getByRole("button", { name: "van 160 g eiwit" }).click(); await expect(sheet()).toContainText("80,5 kg × 2 g per kilo"); await expect(sheet().getByRole("button", { name: "Opslaan" })).toBeDisabled();
-      await sheet().getByLabel("Gewicht").fill("90"); await expect(sheet()).toContainText("180 g eiwit per dag"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet()).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "van 180 g eiwit" })).toBeVisible(); await go("/lichaam"); await expect(page.getByText("90").first()).toBeVisible();
-      await go("/"); await page.getByRole("button", { name: "van 180 g eiwit" }).click(); await sheet().getByLabel("Gewicht").fill("80,5"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(page.getByRole("button", { name: "van 160 g eiwit" })).toBeVisible();
+      await go("/"); await page.getByRole("button", { name: "van 130 tot 160 g eiwit" }).click(); await expect(sheet()).toContainText("80,5 kg × 1,6 tot 2 g per kilo"); await expect(sheet().getByRole("button", { name: "Opslaan" })).toBeDisabled();
+      await sheet().getByLabel("Gewicht").fill("90"); await expect(sheet()).toContainText("145 tot 180 g eiwit per dag"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(sheet()).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "van 145 tot 180 g eiwit" })).toBeVisible(); await go("/lichaam"); await expect(page.getByText("90").first()).toBeVisible();
+      await go("/"); await page.getByRole("button", { name: "van 145 tot 180 g eiwit" }).click(); await sheet().getByLabel("Gewicht").fill("80,5"); await sheet().getByRole("button", { name: "Opslaan" }).click(); await expect(page.getByRole("button", { name: "van 130 tot 160 g eiwit" })).toBeVisible();
     });
 
     test("een venster blijft boven het toetsenbord", async () => {

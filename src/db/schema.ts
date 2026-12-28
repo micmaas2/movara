@@ -425,6 +425,7 @@ export const mealEntries = pgTable("meal_entries", {
 export const dailyNutrition = pgTable("daily_nutrition", {
   profileId: uuid("profile_id").notNull().references(() => userProfiles.id, { onDelete: "cascade" }),
   localDate: day("local_date").notNull(),
+  /** De bovenkant van de range op die dag. De onderkant volgt daaruit, zie proteinFloor. */
   proteinGoalG: smallint("protein_goal_g").notNull(),
   calorieGoal: smallint("calorie_goal"),
 }, (t) => [primaryKey({ columns: [t.profileId, t.localDate] })]).enableRLS();

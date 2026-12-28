@@ -15,7 +15,7 @@ const macro = z.number().min(0).max(100, "Per 100 gram kan dit niet boven 100 li
 
 /** Legt vast welk doel op deze dag gold. Vandaag volgt altijd het actuele doel. */
 async function stampGoal(tx: Tx, ctx: Ctx, localDate: string) {
-  const v = { proteinGoalG: ctx.protein.grams, calorieGoal: ctx.settings.calorieGoal };
+  const v = { proteinGoalG: ctx.protein.top, calorieGoal: ctx.settings.calorieGoal };
   const q = tx.insert(s.dailyNutrition).values({ profileId: ctx.profileId, localDate, ...v });
   await (localDate === ctx.today ? q.onConflictDoUpdate({ target: [s.dailyNutrition.profileId, s.dailyNutrition.localDate], set: v }) : q.onConflictDoNothing());
 }

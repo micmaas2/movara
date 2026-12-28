@@ -4,8 +4,8 @@ import { DemoButton } from "@/components/demo-button";
 import { FoodDay } from "@/components/food-day";
 import { Mark, Runner } from "@/components/icons";
 import { MuscleWeek } from "@/components/muscle-week";
-import { ProteinGoal } from "@/components/protein-goal";
-import { Card, Empty, KeyValues, Lane, LinkButton, More } from "@/components/ui";
+import { ProteinBar, ProteinGoal } from "@/components/protein-goal";
+import { Card, Empty, KeyValues, LinkButton, More } from "@/components/ui";
 import { WeekGoal } from "@/components/week-goal";
 import { addDays, isDay, isoWeek } from "@/lib/domain/dates";
 import { dayProtein } from "@/lib/domain/food-plan";
@@ -21,7 +21,7 @@ import { coachData, nutritionDays } from "@/server/queries";
 export default async function Home({ searchParams }: { searchParams: Promise<{ dag?: string }> }) {
   const ctx = await getContext(), { today, profileId } = ctx, q = await searchParams, date = isDay(q.dag) && q.dag <= today ? q.dag : today, href = (d: string) => (d === today ? "/" : `/?dag=${d}`);
   const [d, days, foods, meals, entries] = await Promise.all([coachData(ctx), nutritionDays(ctx), foodLibrary(profileId, ctx.settings.quickFoods), mealList(profileId), dayEntries(profileId, date)]), acts = d.activities;
-  const goal = days.find((x) => x.date === date)?.goal ?? ctx.protein.grams, sum = (k: "kcal" | "carbs" | "fat") => entries.reduce((n, e) => n + (e[k] ?? 0), 0), protein = dayProtein(entries);
+  const day = days.find((x) => x.date === date), goal = day?.goal ?? ctx.protein.grams, top = day?.top ?? ctx.protein.top, sum = (k: "kcal" | "carbs" | "fat") => entries.reduce((n, e) => n + (e[k] ?? 0), 0), protein = dayProtein(entries);
   const cals = ctx.settings.trackCalories, cg = ctx.settings.calorieGoal, fresh = !acts.length && !ctx.weight && !days.length;
   const next = nextUp(d, ctx.weekGoal);
   return (
@@ -43,8 +43,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             <h2 className="font-semibold first-letter:uppercase">{date >= addDays(today, -1) ? dateRelative(date, today) : dateLong(date)}</h2>
             <LinkButton href={href(addDays(date, 1))} variant="ghost" size="icon" aria-label="Volgende dag" className={date >= today ? "invisible" : ""} scroll={false}><ChevronRight /></LinkButton>
           </div>
-          <div className="mb-3 flex items-end justify-between"><div><span className="figure text-[2.5rem] leading-none" data-testid="eiwit">{int(protein)}</span><ProteinGoal shown={goal} weight={ctx.weight?.kg ?? null} goal={ctx.goal} perKg={ctx.settings.proteinPerKg} manual={ctx.protein.basis === "manual" ? ctx.protein.grams : null} /></div>{protein >= goal && <p className="text-sm text-fg-2">Doel gehaald</p>}</div>
-          <Lane label="Eiwit" value={protein} target={goal} className="mb-4" />
+          <div className="mb-3 flex items-end justify-between"><div><span className="figure text-[2.5rem] leading-none" data-testid="eiwit">{int(protein)}</span><ProteinGoal from={goal} to={top} weight={ctx.weight?.kg ?? null} goal={ctx.goal} perKg={ctx.settings.proteinPerKg} manual={ctx.protein.basis === "manual" ? ctx.protein.top : null} /></div>{protein >= goal && <p className="text-sm text-fg-2">Doel gehaald</p>}</div>
+          <ProteinBar value={protein} from={goal} to={top} />
           {cals && <div className="mb-4 border-t pt-3"><KeyValues rows={[{ label: "Energie", value: `${int(sum("kcal"))}${cg ? ` van ${int(cg)}` : ""} kcal` }, { label: "Koolhydraten", value: `${dec(sum("carbs"), 0)} g` }, { label: "Vet", value: `${dec(sum("fat"), 0)} g` }]} />{entries.some((e) => e.kcal === null) && <p className="mt-2 text-2xs text-fg-3">Niet van alle producten zijn deze waarden bekend.</p>}</div>}
         </FoodDay>
         <Card>
