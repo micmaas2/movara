@@ -7,6 +7,6 @@ Privé. Hier bewaart de app Movara je gegevens.
 - `meldingen/`: het adres en de sleutel waarmee deze repo een verslag naar je telefoon stuurt, en wat er al gemeld is. Aan en uit zet je in Movara bij Instellingen, Integraties.
 - `inbox/garmin.json`: wat deze repo bij Garmin ophaalt, als je bij Settings, Secrets and variables, Actions een `GARMIN_PERSONAL_API_KEY` hebt gezet. Eerste keer een langere periode ophalen: Actions, Garmin ophalen, Run workflow.
 - `inbox/commit.json`: je trainingen uit COMMIT, als je daar ook `COMMIT_EMAIL` en `COMMIT_PASSWORD` hebt gezet. Eerste keer: Actions, COMMIT ophalen, Run workflow. Ouder dan een jaar ophalen kan met een hoger aantal dagen.
-- `ophalen/verzoek.json`: hiermee vraagt de app bij het openen om nieuwe gegevens. Daarnaast haalt de workflow Ophalen overdag om de twee uur op.
+- `ophalen/verzoek.json`: hiermee vraagt de app bij het openen om nieuwe gegevens. Daarnaast haalt de workflow Ophalen overdag elk uur op, al start GitHub dat soms uren later.
 
 Zet deze repo nooit op openbaar.
