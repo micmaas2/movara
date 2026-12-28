@@ -1,12 +1,13 @@
 import { addDays, diffDays } from "./dates";
 import { clock, dateShort, kg, km } from "@/lib/format";
-import { runWalk, steadyPlan, type Segment } from "./blocks";
+import { blockPlan, runWalk, steadyPlan, type Segment } from "./blocks";
 import { zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
 import { BLOCKS, calmTip, fit, heavier, judge, MAX_REPS, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
 import type { LooseExercise } from "./loose-sets";
 import { ARMS, setsPerTraining, workSets } from "./strength";
 import type { LiftSession, MuscleId } from "./types";
+import { CARDIO_MIN_S } from "./week-goal";
 
 export type Move = "lighter" | "heavier" | "more_sets" | "same";
 export const MOVE_LABEL: Record<Move, string> = { lighter: "Lichter", heavier: "Zwaarder", more_sets: "Extra set", same: "Zo laten" };
@@ -101,15 +102,26 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
 }
 
 export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null; /** De loop van vandaag als tijdlijn. */ shape: Segment[]; /** Kort, zoals "30 tot 45 min". */ length: string; /** Gemiddelde hartslag van je laatste loop, om naast `limit` te zetten. */ lastHr: number | null };
+/**
+ * Eén stevige cardiotraining per week. Dat zijn de blokken op de fiets na kracht, dus een loop is dan rustig. Movara ziet in de
+ * gym alleen hoe lang je fietste, daarom telt een kwartier fietsen als de blokken. Een loop met vijf minuten zwaar telt ook.
+ */
+function hardDone(d: CoachData): "ride" | "run" | null {
+  const week = d.activities.filter((a) => a.date > addDays(d.today, -7) && a.date <= d.today);
+  if (week.some((a) => a.source === "commit" && a.category === "ride" && a.durationS >= CARDIO_MIN_S)) return "ride";
+  return week.some((a) => a.category === "run" && a.hrZones && a.hrZones.seconds[3] + a.hrZones.seconds[4] >= 300) ? "run" : null;
+}
+
 /** Eén advies voor de loop van vandaag. De andere tips passen daar vaak niet bij, zoals rustiger en harder, en zijn voor een andere keer. */
 export function runPlan(d: CoachData, signals: Signal[] = []): RunPlan {
   const calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), runs = d.activities.filter((a) => a.category === "run" && a.date <= d.today).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), l = runs[0];
   const all = tipsFor(d, "run").filter((t) => t.key.startsWith("run_")), limit = d.easyHr ? d.easyHr - 1 : zoneShare(runs.slice(0, 5))?.easy ?? null, near = l && diffDays(d.today, l.date) < 42;
   const start: SportTip = { key: "run_start", title: "Begin rustig", why: runs.length ? "Je laatste loop is een tijd geleden." : "Je hebt nog geen loop in Movara staan.", step: "Wissel een kwartier lang één minuut hardlopen af met één minuut wandelen.", href: CARDIO };
-  // De loop is de rustige training van de week. De stevige zijn de blokken in de gym.
-  const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? "Rustig lopen is de basis van een betere conditie. De stevige training doe je op de fiets in de gym.", step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
-  const less = all.find((t) => t.key === "run_less"), today = less ?? (near ? easy : start), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start"].includes(t.key));
+  const hard = hardDone(d);
+  const easy: SportTip = { key: "run_easier", title: "Loop 30 tot 45 minuten rustig", why: first ? "Je herstel vraagt om een lichte training. Korter mag ook." : all.find((t) => t.key === "run_easier")?.why ?? `${hard === "ride" ? "Je fietste deze week al stevig in de gym. " : hard === "run" ? "Je liep deze week al een keer stevig. " : ""}Rustig lopen is de basis van een betere conditie.`, step: limit ? `Blijf onder de ${limit + 1} slagen per minuut. Wandel gerust een stukje als je hartslag te hoog wordt.` : "Loop zo langzaam dat je hele zinnen kunt praten, ook als dat traag voelt.", href: CARDIO };
+  const blocks: SportTip = { key: "run_blocks", title: "Loop vandaag in korte blokken", why: "Je deed de blokken op de fiets de laatste 7 dagen niet. Zo pak je de stevige training van de week alsnog mee.", step: "Loop 10 minuten rustig in. Loop dan 6 keer 1 minuut hard, met steeds 2 minuten rustig ertussen. Hard is zo snel dat je nog maar een paar woorden kunt zeggen.", href: CARDIO };
+  const less = all.find((t) => t.key === "run_less"), today = less ?? (!near ? start : first || hard ? easy : blocks), later = first || less ? [] : all.filter((t) => !["run_easier", "run_start", ...(today === blocks ? ["run_harder"] : [])].includes(t.key));
   const pace = l?.distanceM ? `${km(l.distanceM)}, ${clock(l.durationS / (l.distanceM / 1000))} per kilometer` : l ? `${Math.round(l.durationS / 60)} minuten` : "";
-  const shape = today.key === "run_start" ? runWalk() : steadyPlan(less ? 20 : 40), length = today.key === "run_start" ? "15 min" : less ? "Kort" : "30 tot 45 min";
+  const shape = today.key === "run_start" ? runWalk() : today === blocks ? blockPlan(6, 10) : steadyPlan(less ? 20 : 40), length = today.key === "run_start" ? "15 min" : today === blocks ? "30 min" : less ? "Kort" : "30 tot 45 min";
   return { first, today, later, shape, length, lastHr: l?.avgHr ?? null, last: l ? { date: l.date, text: `${pace}${l.avgHr ? `, hartslag gemiddeld ${l.avgHr}` : ""}` } : null, limit };
 }

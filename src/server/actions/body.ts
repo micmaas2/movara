@@ -24,11 +24,6 @@ export const saveProteinWeight = action(z.object({ kg: kilos }), async ({ kg }, 
 }));
 export const deleteWeight = action(z.object({ id: z.uuid() }), async (i, ctx) => { await db.delete(s.bodyWeights).where(and(eq(s.bodyWeights.id, i.id), eq(s.bodyWeights.profileId, ctx.profileId))); });
 
-export const saveMeasurements = action(z.object({ date: day, values: z.array(z.object({ kind: z.string().trim().min(1).max(40), cm: z.number().min(5, "Controleer de maten.").max(300, "Controleer de maten.") })).min(1, "Vul minstens één maat in.").max(12) }), async (i, ctx) => db.transaction(async (tx) => {
-  for (const v of i.values) await tx.insert(s.bodyMeasurements).values({ id: stableId(`maat:${ctx.profileId}:${v.kind}:${i.date}`), profileId: ctx.profileId, localDate: i.date, kind: v.kind, valueCm: v.cm })
-    .onConflictDoUpdate({ target: [s.bodyMeasurements.profileId, s.bodyMeasurements.kind, s.bodyMeasurements.localDate], set: { valueCm: v.cm } });
-}));
-
 export const saveRecovery = action(z.object({
   date: day, sleepMin: z.number().int().min(0).max(1440, "Controleer je slaapduur.").nullable(), quality: scale, fatigue: scale, soreness: scale, recovery: scale,
   restingHr: z.number().int().min(25, "Controleer je rusthartslag.").max(200, "Controleer je rusthartslag.").nullable(), hrvMs: z.number().int().min(1, "Controleer je HRV.").max(400, "Controleer je HRV.").nullable(),

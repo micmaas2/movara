@@ -15,7 +15,7 @@ type Day = { lifts: LiftSession[]; runs: ActivityRow[]; rides: ActivityRow[] };
 type Rule = SportTip & { done?: (day: Day) => string | null };
 export type Signal = { key: string; confidence: string; observation: string };
 
-const STRENGTH = "/analyse", CARDIO = "/analyse?deel=cardio";
+const STRENGTH = "/analyse?deel=kracht", CARDIO = "/analyse?deel=cardio";
 const median = (n: number[]) => { const s = [...n].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n.at(-1)}` : n[0]);
 export const label = (name: string) => name.replace(/ \(machine\)$/, "").toLowerCase();

@@ -8,17 +8,16 @@ import type { ActivityRow } from "./types";
 
 /** Vooruit, gelijk of achteruit. Null: daar zijn nog te weinig gegevens voor. */
 export type Direction = "up" | "same" | "down" | null;
-export type VerdictRow = { key: "kracht" | "cardio" | "gewicht"; label: string; text: string; direction: Direction };
-export type Verdict = { title: string; rows: VerdictRow[] };
+export type ProgressRow = { key: "kracht" | "cardio" | "gewicht"; text: string; direction: Direction; /** Alleen bij gewicht: er zijn genoeg metingen voor een lijn. */ enough?: boolean };
 
 const nl = (n: number, d = 1) => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: d }).format(n);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const direction = (change: number): Direction => (change >= SAME ? "up" : change <= -SAME ? "down" : "same");
 
-function strength(d: CoachData): VerdictRow {
+function strength(d: CoachData): ProgressRow {
   const tests = strengthTrends(d.tests, d.today).map((t) => t.change).filter((c): c is number => c !== null);
   const other = untested(d).filter((h) => h.at(-1)!.date >= addDays(d.today, -28)).map((h) => progress(h, d.today)?.change).filter((c): c is number => c !== undefined);
-  const all = [...tests, ...other], up = all.filter((c) => c >= SAME).length, row = { key: "kracht", label: "Kracht" } as const;
+  const all = [...tests, ...other], up = all.filter((c) => c >= SAME).length, row = { key: "kracht" } as const;
   if (!all.length) return { ...row, text: "Nog te weinig metingen", direction: null };
   return { ...row, text: up ? `Sterker op ${up} van ${all.length} ${other.length ? "oefeningen" : "apparaten"}` : "Nergens duidelijk sterker", direction: direction(mean(all)) };
 }
@@ -29,8 +28,8 @@ export function cardioMinutes(rows: ActivityRow[], today: string): { now: number
   return { now: per(28, 0), before: per(56, 28) };
 }
 /** Conditie blijkt uit de VO2 max van je horloge, of anders uit hoe ver je per hartslag komt bij het lopen. Minuten zeggen wat je deed, niet of je fitter bent. */
-function cardio(d: CoachData): VerdictRow {
-  const runs = d.activities.filter((a) => a.category === "run" && a.avgHr && (a.distanceM ?? 0) >= 2000), row = { key: "cardio", label: "Cardio" } as const;
+function cardio(d: CoachData): ProgressRow {
+  const runs = d.activities.filter((a) => a.category === "run" && a.avgHr && (a.distanceM ?? 0) >= 2000), row = { key: "cardio" } as const;
   const vo2 = fitnessChange(d.activities, d.today);
   if (vo2) {
     const dir: Direction = vo2.change >= VO2_STEP ? "up" : vo2.change <= -VO2_STEP ? "down" : "same";
@@ -46,20 +45,15 @@ function cardio(d: CoachData): VerdictRow {
   return { ...row, text: last ? `VO2 max ${nl(last.value)}, ${week}` : week[0].toUpperCase() + week.slice(1), direction: null };
 }
 
-function weight(d: CoachData): VerdictRow {
-  const pts = d.weights.filter((w) => w.date > addDays(d.today, -35)), s = weeklySlope(pts), row = { key: "gewicht", label: "Gewicht" } as const;
+function weight(d: CoachData): ProgressRow {
+  const pts = d.weights.filter((w) => w.date > addDays(d.today, -35)), s = weeklySlope(pts), row = { key: "gewicht" } as const;
   if (!s) return { ...row, text: "Nog te weinig metingen", direction: null };
   const v = weightVerdict(d.goal, movingAverage(pts).at(-1)!.value, s.perWeek), flat = Math.abs(s.perWeek) < 0.05;
   const text = flat ? "Blijft gelijk" : `${s.perWeek > 0 ? "+" : "−"}${nl(Math.abs(s.perWeek), 2)} kg per week`;
-  return { ...row, text: v ? `${text}, ${v === "ok" ? "past bij je doel" : "past niet bij je doel"}` : text, direction: v === "ok" ? "up" : v ? "down" : null };
+  return { ...row, enough: true, text: v ? `${text}, ${v === "ok" ? "past bij je doel" : "past niet bij je doel"}` : text, direction: v === "ok" ? "up" : v ? "down" : null };
 }
 
-/** Het antwoord op "word ik beter?": één zin, met de drie onderdelen waar hij op rust. */
-export function verdict(d: CoachData): Verdict {
-  const k = strength(d), c = cardio(d), w = weight(d), fitter = c.direction === "up";
-  const title = k.direction === "up" ? (fitter ? "Je wordt sterker en fitter" : "Je wordt sterker")
-    : k.direction === "same" ? (fitter ? "Je wordt fitter, je kracht blijft gelijk" : "Je kracht blijft ongeveer gelijk")
-    : k.direction === "down" ? (fitter ? "Je wordt fitter, maar je kracht loopt terug" : "Je kracht loopt terug")
-    : fitter ? "Je wordt fitter" : "Nog te weinig gegevens voor een conclusie";
-  return { title, rows: [k, c, w] };
+/** Per onderdeel van Analyse in woorden hoe het gaat, voor als er nog geen cijfers zijn om te laten zien. */
+export function progressRows(d: CoachData): Record<ProgressRow["key"], ProgressRow> {
+  return { kracht: strength(d), cardio: cardio(d), gewicht: weight(d) };
 }

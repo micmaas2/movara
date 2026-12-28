@@ -67,8 +67,16 @@ describe("overzicht voor de gym", () => {
 });
 
 describe("overzicht voor het hardlopen", () => {
+  const ride = (date: string, min = 20) => ({ ...act("ride", date, min), source: "commit" });
+  it("laat de loop afhangen van de blokken in de gym", () => {
+    const runs = ["2026-12-24", "2026-12-19", "2026-12-15"].map((x) => act("run", x, 30, 10)), key = (...extra: ActivityRow[]) => runPlan(data({ activities: [...runs, ...extra] })).today.key;
+    const p = runPlan(data({ activities: runs })); expect(p).toMatchObject({ today: { key: "run_blocks" }, length: "30 min" }); expect(p.shape.at(-1)!.to).toBe(1800); expect(p.shape.filter((s) => s.kind === "hard")).toHaveLength(6); expect(p.later.map((t) => t.key)).not.toContain("run_harder");
+    expect(key(ride("2026-12-22"))).toBe("run_easier"); expect(key(ride("2026-12-21"))).toBe("run_blocks"); expect(key(ride("2026-12-27", 8))).toBe("run_blocks"); expect(key(act("ride", "2026-12-27", 60))).toBe("run_blocks");
+    // Een loop die al zwaar was telt ook.
+    expect(key({ ...act("run", "2026-12-27", 30), hrZones: { seconds: [0, 600, 800, 400, 0] } })).toBe("run_easier");
+  });
   it("houdt de loop rustig en bewaart de rest", () => {
-    const p = runPlan(data({ activities: ["2026-12-26", "2026-12-23", "2026-12-19", "2026-12-15"].map((x) => act("run", x, 30, 10)) }));
+    const p = runPlan(data({ activities: [ride("2026-12-27"), ...["2026-12-26", "2026-12-23", "2026-12-19", "2026-12-15"].map((x) => act("run", x, 30, 10))] }));
     expect(p.today).toMatchObject({ key: "run_easier", title: "Loop 30 tot 45 minuten rustig" }); expect(p.later.map((t) => t.key)).toContain("run_harder"); expect(p.later.map((t) => t.key)).not.toContain("run_easier"); expect(p.last).toEqual({ date: "2026-12-26", text: "5 km, 6:00 per kilometer" });
   });
   it("begint rustig zonder eerdere loop, en houdt het licht als je herstel daarom vraagt", () => {

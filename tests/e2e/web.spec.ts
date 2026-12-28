@@ -82,7 +82,7 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   // VO2 max en kilometers die later binnenkomen, komen bij de activiteit die er al staat.
   const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46, averageHR: 144, hrTimeInZone_2: 300, hrTimeInZone_3: 1140, hrTimeInZone_4: 360 }], zones: [{ sport: "DEFAULT", zone3Floor: 135 }], details: { 77: { vo2: 45.8, beats: { from: 130, seconds: Array(30).fill(60) }, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };
   repo.set("inbox/garmin.json", { sha: "g2", content: Buffer.from(JSON.stringify(more)).toString("base64") }); await save(page);
-  await page.goto("/#/analyse?deel=cardio"); const line = page.getByRole("heading", { name: "Je conditie" }); await expect(line).toBeVisible(); await expect(page.getByText("45,8").first()).toBeVisible();
+  await page.goto("/#/analyse?deel=cardio"); const line = page.getByRole("heading", { name: "VO2 max" }); await expect(line).toBeVisible(); await expect(page.getByText("45,8").first()).toBeVisible();
   await page.getByRole("button", { name: "Doel stellen" }).click(); await page.getByRole("dialog").getByLabel("VO2 max").fill("47"); await page.getByRole("dialog").getByLabel("Vóór").fill("2030-04-01"); await page.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click();
   await expect(page.getByText("Doel: 47 vóór 1 apr")).toBeVisible(); await expect(page.getByText("Nog 1,2 erbij")).toBeVisible();
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
@@ -103,7 +103,7 @@ test("tweede toestel krijgt alles, en wijzigingen aan twee kanten blijven behoud
   await two.goto("/#/activiteiten"); await expect(two.locator('main a[href*="/activiteiten/"][href*="-"]:not([href*="nieuw"])')).toHaveCount(3); await two.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(two.getByText("Garminloop")).toBeVisible();
   await two.goto("/#/lichaam"); await expect(two.getByText("80,5").first()).toBeVisible();
   // Toestel twee voegt een gewicht toe en gooit een activiteit weg, toestel een voegt eiwit toe.
-  await two.getByRole("button", { name: /Gewicht/ }).first().click(); await two.getByRole("dialog").getByLabel("Datum").fill(iso(3)); await two.getByRole("dialog").getByLabel("Gewicht").fill("82"); await two.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click(); await expect(two.getByRole("dialog")).toHaveCount(0);
+  await two.getByRole("button", { name: "Wegen" }).first().click(); await two.getByRole("dialog").getByLabel("Datum").fill(iso(3)); await two.getByRole("dialog").getByLabel("Gewicht").fill("82"); await two.getByRole("dialog").getByRole("button", { name: "Opslaan" }).click(); await expect(two.getByRole("dialog")).toHaveCount(0);
   await two.goto(`/#/activiteiten?dag=${iso(9)}`); await two.getByText("Garminloop").click(); await two.getByRole("button", { name: /verwijderen/i }).click(); await expect(two).toHaveURL(/activiteiten$/);
   await page.goto("/#/"); await page.getByRole("button", { name: "Gram eiwit" }).click(); await page.getByRole("dialog").getByLabel("Eiwit").fill("11"); await page.getByRole("dialog").getByRole("button", { name: "Toevoegen", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0);
   await save(two); await save(page); await save(two);
@@ -133,14 +133,14 @@ test("COMMIT uit de repo wordt een training met sets, en alleen een vollediger v
   // Zelf een set verbeteren blijft kunnen, en een nieuwe ophaalronde laat dat staan.
   await open(); await page.getByRole("link", { name: "Sets aanpassen" }).click(); await page.getByLabel("Set 1, gewicht").first().fill("52,5"); await page.getByRole("button", { name: "Klaar" }).click(); await expect(page.locator("main")).toContainText("52,5");
   put("c4", [set(10, 42.5), set(9, 47.5), set(8, 47.5)]); await save(page); await open(); await expect(page.locator("main")).toContainText("52,5");
-  await page.goto("/#/analyse"); await page.getByRole("radio", { name: "Kracht" }).click(); await expect(page.getByRole("listitem").filter({ hasText: "Borst" })).toContainText("0,5 sets");
+  await page.goto("/#/analyse?deel=kracht"); await expect(page.getByRole("listitem").filter({ hasText: "Borst" })).toContainText("0,5 sets");
   // Een balk legt zichzelf uit, met een tik en met ingedrukt houden. Het menu van de browser blijft weg.
   const bar = page.getByRole("button", { name: /^Triceps/, includeHidden: true }), sheet = page.getByRole("dialog"); await bar.click(); await expect(sheet.getByTestId("bron")).toContainText("telt half"); await expect(sheet).toContainText("Chest press"); await page.getByRole("button", { name: "Sluiten" }).click(); await expect(sheet).toHaveCount(0);
   const touch = { clientX: 100, clientY: 100, pointerType: "touch", pointerId: 1, isPrimary: true, bubbles: true }; await bar.dispatchEvent("pointerdown", touch); await expect(sheet).toBeVisible(); await bar.dispatchEvent("pointerup", touch); await expect(sheet).toBeVisible();
   await page.getByRole("button", { name: "Sluiten" }).click(); await expect(sheet).toHaveCount(0); expect(await bar.evaluate((e) => e.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))).toBe(false);
   await bar.dispatchEvent("pointerdown", touch); await bar.dispatchEvent("pointermove", { ...touch, clientY: 130 }); await page.waitForTimeout(450); await expect(sheet).toHaveCount(0);
-  const press = page.getByRole("button", { name: /Chest press/ }); await expect(press).toContainText("77 kg"); await expect(press).toContainText("+10%");
-  await press.click(); await page.getByRole("button", { name: "Toon als tabel" }).click(); await expect(page.getByRole("table")).toContainText("74 kg");
+  const press = page.getByRole("button", { name: /Chest press/ }); await expect(press).toContainText("+10%");
+  await press.click(); await page.getByRole("button", { name: "Toon als tabel" }).click(); await expect(page.getByRole("table")).toContainText("74 kg"); await expect(page.getByRole("table")).toContainText("77 kg");
 });
 
 test("COMMIT geeft een training die doorloopt een nieuwe code, en die vervangt de kortere versie", async () => {
@@ -154,7 +154,7 @@ test("COMMIT geeft een training die doorloopt een nieuwe code, en die vervangt d
 
 test("back-upbestand, en eerder gemaakte foto's blijven bewaard", async ({ browser }) => {
   test.setTimeout(60_000);
-  await page.goto("/#/lichaam"); await expect(page.getByRole("button", { name: "Maten", exact: true })).toBeVisible(); await expect(page.locator("main").getByText(/foto/i)).toHaveCount(0);
+  await page.goto("/#/lichaam"); await expect(page.getByRole("button", { name: "Wegen", exact: true })).toBeVisible(); await expect(page.locator("main").getByText(/foto/i)).toHaveCount(0);
   await save(page);
   const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Downloaden" }).click()]), dump = JSON.parse((await import("node:fs")).readFileSync(await d.path(), "utf8"));
   const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Sets" }).click()]); expect(csv.suggestedFilename()).toMatch(/sets.*\.csv$/);

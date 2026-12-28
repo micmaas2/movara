@@ -448,7 +448,7 @@ function strengthTrends(tests, today) {
 }
 
 // src/lib/domain/sport-tip.ts
-var STRENGTH = "/analyse";
+var STRENGTH = "/analyse?deel=kracht";
 var CARDIO = "/analyse?deel=cardio";
 var median2 = (n2) => {
   const s = [...n2].sort((a, b) => a - b), m = s.length >> 1;

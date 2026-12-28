@@ -4,9 +4,9 @@ export type Segment = { kind: BlockKind; from: number; to: number; /** Het hoeve
 export const BLOCK_COUNTS = [6, 8] as const;
 export type BlockCount = (typeof BLOCK_COUNTS)[number];
 
-export function blockPlan(count: number): Segment[] {
+export function blockPlan(count: number, warm = 5): Segment[] {
   const out: Segment[] = [], add = (kind: BlockKind, seconds: number, block: number | null) => { const from = out.at(-1)?.to ?? 0; out.push({ kind, from, to: from + seconds, block }); };
-  add("warm", 300, null);
+  add("warm", warm * 60, null);
   for (let i = 1; i <= count; i++) { add("hard", 60, i); add("easy", 120, i); }
   add("cool", 120, null);
   return out;

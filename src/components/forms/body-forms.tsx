@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { parseNum } from "@/lib/format";
-import { saveMeasurements, saveRecovery, saveWeight } from "@/server/actions/body";
+import { saveRecovery, saveWeight } from "@/server/actions/body";
 import { Field, Input, NumberInput, Scale, useAction } from "../client";
 import { Button } from "../ui";
 
@@ -15,25 +15,6 @@ export function WeightForm({ today, initial, done }: { today: string; initial: s
       </div>
       <Field label="Vetpercentage" hint="Mag leeg blijven.">{(id) => <NumberInput id={id} unit="%" value={fat} onChange={(e) => setFat(e.target.value)} />}</Field>
       <Button type="submit" variant="primary" className="w-full" disabled={a.pending || parseNum(kg) === null}>Opslaan</Button>
-    </form>
-  );
-}
-
-const KINDS = [["waist", "Taille"], ["chest", "Borst"], ["arm", "Arm"], ["thigh", "Bovenbeen"]] as const;
-export function MeasurementForm({ today, extra = [], done }: { today: string; extra?: string[]; done?: () => void }) {
-  const [v, set] = useState<Record<string, string>>({}), [date, setDate] = useState(today), [own, setOwn] = useState("");
-  const a = useAction(saveMeasurements, { success: "Maten opgeslagen", done });
-  const kinds: (readonly [string, string])[] = [...KINDS, ...extra.map((e) => [e, e] as const)];
-  const values = [...kinds.map(([k]) => ({ kind: k, cm: parseNum(v[k]) })), { kind: own.trim(), cm: parseNum(v.__own) }].filter((x): x is { kind: string; cm: number } => x.cm !== null && !!x.kind);
-  return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.run({ date, values }); }}>
-      <div className="grid grid-cols-2 gap-3">
-        {kinds.map(([k, l]) => <Field key={k} label={l}>{(id) => <NumberInput id={id} unit="cm" value={v[k] ?? ""} onChange={(e) => set({ ...v, [k]: e.target.value })} />}</Field>)}
-        <Field label="Andere maat">{(id) => <Input id={id} placeholder="Bijv. kuit" value={own} onChange={(e) => setOwn(e.target.value)} />}</Field>
-        <Field label="Omtrek">{(id) => <NumberInput id={id} unit="cm" value={v.__own ?? ""} onChange={(e) => set({ ...v, __own: e.target.value })} />}</Field>
-      </div>
-      <Field label="Datum">{(id) => <Input id={id} type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-      <Button type="submit" variant="primary" className="w-full" disabled={a.pending || !values.length}>Opslaan</Button>
     </form>
   );
 }
