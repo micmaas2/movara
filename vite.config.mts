@@ -37,7 +37,7 @@ const bundle: Plugin = {
   name: "movara-demo-bestanden", apply: "build",
   closeBundle() {
     writeFileSync(`${out}/assets/pglite.json`, JSON.stringify(gzipSync(readFileSync(`${out}/assets/pglite.data`), { level: 9 }).toString("base64")));
-    for (const f of ["assets/pglite.data", "sw.js", "manifest.webmanifest", "icon-512.png", "icon-maskable.png"]) rmSync(`${out}/${f}`, { force: true });
+    for (const f of ["assets/pglite.data", "sw.js", "manifest.webmanifest", "icon-512.png", "icon-maskable.png", "assets/blokken-6-v1.webm", "assets/blokken-8-v1.webm"]) rmSync(`${out}/${f}`, { force: true });
   },
 };
 const connect: Plugin = { name: "movara-csp", transformIndexHtml: (html) => demo ? demoHtml(html) : html.replace("%CONNECT%", ["https://api.github.com", "https://api.anthropic.com", process.env.VITE_GITHUB_URL, process.env.VITE_AI_URL].filter(Boolean).join(" ")) };

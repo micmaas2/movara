@@ -23,7 +23,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 });
 /** Er is een nieuwe versie. Herlaadt meteen, of zodra je klaar bent met invullen. */
 function renew() {
-  const busy = () => document.visibilityState === "visible" && (!!document.querySelector("[role=dialog]") || !!document.activeElement?.matches("input, textarea, select"));
+  const busy = () => !!document.querySelector("[data-bezig]") || document.visibilityState === "visible" && (!!document.querySelector("[role=dialog]") || !!document.activeElement?.matches("input, textarea, select"));
   if (!busy()) { location.reload(); return; }
   setTimeout(renew, 2000);
 }

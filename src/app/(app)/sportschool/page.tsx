@@ -1,6 +1,8 @@
+import { BlockTimer } from "@/components/block-timer";
+import { GymTabs } from "@/components/gym-tabs";
 import { TipList, TipText } from "@/components/plan";
 import { MachineRow } from "@/components/machine-picture";
-import { Card, Empty, PageHeader, Rows, Section } from "@/components/ui";
+import { Card, Empty, PageHeader, Rows } from "@/components/ui";
 import { analyse } from "@/lib/domain/insights";
 import { gymPlan } from "@/lib/domain/plan";
 import { getContext } from "@/server/context";
@@ -13,12 +15,14 @@ export default async function Gym() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader back={{ href: "/", label: "Home" }} title="Naar de sportschool" />
-      {p.first && <Card><TipText t={p.first} /></Card>}
-      <Section title="Kracht">
+      {p.first && <Card className="mb-4"><TipText t={p.first} /></Card>}
+      <GymTabs
+        strength={<>
         {p.machines.length ? <Rows>{p.machines.map((m) => <MachineRow key={m.id} m={m} />)}</Rows> : <Empty title="Nog geen apparaten" text="Na een krachttraining met sets staat hier per apparaat wat je kunt aanpassen." />}
         {p.strength.length > 0 && <div className="mt-4"><TipList tips={p.strength} /></div>}
-      </Section>
-      <Section title="Cardio"><TipList tips={p.cardio} /></Section>
+        </>}
+        cardio={<><TipList tips={p.cardio} />{p.cardio.some((t) => t.key === "ride_blocks") && <BlockTimer />}</>}
+      />
     </div>
   );
 }
