@@ -20,7 +20,7 @@ export function recordValue(kind: string, v: number) {
 }
 /** De belangrijkste prestatie van een activiteit, in één regel. */
 export function headline(a: ActivityRow): string {
-  if (a.category === "strength" && a.setCount) return `${a.setCount} ${a.setCount === 1 ? "set" : "sets"}, ${dec(a.volumeKg ?? 0, 0)} kg volume`;
+  if (a.category === "strength" && a.setCount) return `${a.setCount} ${a.setCount === 1 ? "set" : "sets"}`;
   const p = pace(a.durationS, a.distanceM, a.paceUnit);
   if (p !== null && a.paceUnit) return paceText(p, a.paceUnit);
   return a.avgHr ? `gem. ${a.avgHr} bpm` : "";

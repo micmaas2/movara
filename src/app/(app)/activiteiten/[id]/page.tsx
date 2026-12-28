@@ -7,7 +7,7 @@ import { RouteMap } from "@/components/route-map";
 import { Card, KeyValues, LinkButton, PageHeader, Rows, Section, Stat, Stats } from "@/components/ui";
 import { pace, totals } from "@/lib/domain/activity-stats";
 import { addDays, timeInZone } from "@/lib/domain/dates";
-import { e1rm, volume } from "@/lib/domain/strength";
+import { e1rm } from "@/lib/domain/strength";
 import type { Category, PaceUnit } from "@/lib/domain/types";
 import { clock, dateLong, dateRelative, dec, duration, int, kg, km, paceText, signed } from "@/lib/format";
 import { recordLabel, recordValue, SOURCE_LABEL } from "@/lib/labels";
@@ -22,7 +22,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
   if (!a) notFound();
   const m = a.metrics, unit = a.type.paceUnit as PaceUnit | null, p = pace(a.durationS, a.distanceM, unit), w = a.workout, category = a.type.category as Category, loose = !!a.externalId?.startsWith("sets:");
   const [recs, all] = await Promise.all([records(ctx.profileId), sportActivities(ctx.profileId)]), prs = recs.filter((r) => r.activityId === a.id && r.previous !== null);
-  const peers = all.filter((x) => x.typeId === a.typeId && x.id !== a.id && x.date < a.localDate && x.date >= addDays(a.localDate, -90)), done = (w?.exercises ?? []).filter((e) => !e.skipped && e.sets.some((x) => x.completed)), vol = done.reduce((n, e) => n + volume(e.sets.filter((x) => x.completed)), 0);
+  const peers = all.filter((x) => x.typeId === a.typeId && x.id !== a.id && x.date < a.localDate && x.date >= addDays(a.localDate, -90)), done = (w?.exercises ?? []).filter((e) => !e.skipped && e.sets.some((x) => x.completed));
   const avg = peers.length >= 3 ? { d: totals(peers).seconds / peers.length, m: totals(peers).meters / peers.length } : null, avgPace = avg?.m ? pace(avg.d, avg.m, unit) : null;
   const splits = m?.gpsOff ? [] : (m?.splits ?? []), slow = Math.max(...splits.map((x) => x.seconds / x.km)), fast = Math.min(...splits.map((x) => x.seconds / x.km));
   return (
@@ -30,9 +30,9 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
       <PageHeader back={{ href: a.localDate === ctx.today ? "/activiteiten" : `/activiteiten?dag=${a.localDate}`, label: "Activiteiten" }} title={a.title ?? a.type.name} sub={<span className="first-letter:uppercase inline-block">{dateLong(a.localDate)}, {timeInZone(a.startedAt, a.timezone)} uur</span>} actions={<><SportIcon icon={a.type.icon} category={category} /></>} />
       <Stats>
         {a.distanceM ? <Stat label="Afstand" value={km(a.distanceM)} note={m?.gpsOff ? "Schatting" : undefined} /> : null}
-        {!loose && <Stat label="Duur" value={duration(a.durationS)} />}
+        {!loose && !done.length && <Stat label="Duur" value={duration(a.durationS)} />}
         {p !== null && unit && !m?.gpsOff && <Stat label={unit === "km_h" ? "Snelheid" : "Tempo"} value={paceText(p, unit)} />}
-        {done.length > 0 && <><Stat label="Volume" value={int(vol)} unit="kg" /><Stat label="Werksets" value={done.reduce((n, e) => n + e.sets.filter((x) => x.completed && !x.isWarmup).length, 0)} /><Stat label="Oefeningen" value={done.length} /></>}
+        {done.length > 0 && <><Stat label="Werksets" value={done.reduce((n, e) => n + e.sets.filter((x) => x.completed && !x.isWarmup).length, 0)} /><Stat label="Oefeningen" value={done.length} /></>}
         {m?.avgHr ? <Stat label="Hartslag" value={m.avgHr} unit="bpm" note={m.maxHr ? `Maximaal ${m.maxHr}` : undefined} /> : null}
         {m?.elevationM ? <Stat label="Hoogtemeters" value={int(m.elevationM)} unit="m" /> : null}
         {m?.calories ? <Stat label="Calorieën" value={int(m.calories)} unit="kcal" note="Schatting van de bron" /> : null}
