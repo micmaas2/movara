@@ -1,10 +1,11 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, schema as s } from "@/db";
 import { trusted } from "@/lib/domain/fitness";
 import type { CoachData } from "@/lib/domain/insights";
+import type { LooseSet } from "@/lib/domain/loose-sets";
 import type { StrengthTest } from "@/lib/domain/strength-tests";
 import type { ActivityRow, Category, LiftSession, MuscleId, PaceUnit } from "@/lib/domain/types";
 import type { Ctx } from "./context";
@@ -155,6 +156,14 @@ export const exerciseLibrary = cache(async (profileId: string) => {
   }));
 });
 export type LibraryExercise = Awaited<ReturnType<typeof exerciseLibrary>>[number];
+
+/** Sets die je zelf toevoegde, van oud naar nieuw. */
+export const looseSets = cache(async (profileId: string): Promise<LooseSet[]> =>
+  db.select({ id: s.workoutSets.id, date: s.activities.localDate, exerciseId: s.exercises.id, name: s.exercises.name, equipment: s.exercises.equipment, weightKg: s.workoutSets.weightKg, reps: s.workoutSets.reps }).from(s.workoutSets)
+    .innerJoin(s.workoutExercises, eq(s.workoutExercises.id, s.workoutSets.workoutExerciseId)).innerJoin(s.workouts, eq(s.workouts.id, s.workoutExercises.workoutId))
+    .innerJoin(s.activities, eq(s.activities.id, s.workouts.activityId)).innerJoin(s.exercises, eq(s.exercises.id, s.workoutExercises.exerciseId))
+    .where(and(eq(s.workouts.profileId, profileId), like(s.activities.externalId, "sets:%"), isNull(s.activities.deletedAt), eq(s.workoutSets.completed, true)))
+    .orderBy(asc(s.activities.localDate), asc(s.workoutSets.id)));
 
 export const activeWorkout = cache(async (profileId: string) =>
   (await db.select({ id: s.workouts.id, name: s.workouts.name, startedAt: s.workouts.startedAt, pausedAt: s.workouts.pausedAt, pausedSeconds: s.workouts.pausedSeconds }).from(s.workouts)

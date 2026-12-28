@@ -36,12 +36,14 @@ export function averagePerWeek(rows: ActivityRow[], from: string, today: string)
 const GAP = 30 * 60_000;
 /**
  * Eén keer sporten kan uit meer activiteiten bestaan, zoals infietsen en daarna krachttraining. Wat binnen een half uur op
- * elkaar volgt is samen één sportmoment, en dat heet kracht als er kracht bij zat.
+ * elkaar volgt is samen één sportmoment, en dat heet kracht als er kracht bij zat. Sets die je zelf toevoegde horen bij de
+ * krachttraining van die dag, ook als je ze later invult.
  */
 export function moments(rows: ActivityRow[]): ActivityRow[] {
   const out: ActivityRow[] = [];
   let end = -Infinity;
-  for (const r of [...rows].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+  const gym = new Set(rows.filter((r) => r.category === "strength" && r.source !== "workout").map((r) => r.date));
+  for (const r of rows.filter((x) => x.source !== "workout" || x.category !== "strength" || !gym.has(x.date)).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
     const start = Date.parse(r.startedAt), stop = start + r.durationS * 1000, last = out.at(-1);
     if (last && last.date === r.date && start - end <= GAP) { if (r.category === "strength" && last.category !== "strength") out[out.length - 1] = { ...last, category: "strength" }; end = Math.max(end, stop); }
     else { out.push(r); end = stop; }

@@ -20,7 +20,7 @@ export function ExercisePicker({ library, open, onOpenChange, onPick, title, fir
       </div>
       <ul className="-mx-2 min-h-60">{list.map((e) => (
         <li key={e.id}><button type="button" onClick={() => onPick(e)} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-raised"><span className="min-w-0 flex-1"><span className="block truncate font-medium">{e.name}</span><span className="block truncate text-sm text-fg-2">{first.includes(e.slug) ? "Alternatief, " : ""}{e.primary.map((m) => MUSCLE_LABEL[m]).join(", ")}, {e.equipment.toLowerCase()}</span></span>{used.includes(e.id) && <Check className="size-4 text-fg-3" aria-label="Al toegevoegd" />}</button></li>))}
-        {!list.length && <li className="px-2 py-8 text-center text-fg-2">Geen oefening gevonden. Een eigen oefening maak je in de bibliotheek.</li>}
+        {!list.length && <li className="px-2 py-8 text-center text-fg-2">Geen oefening gevonden. Probeer de Engelse naam, zoals row, curl of press.</li>}
       </ul>
     </Sheet>
   );

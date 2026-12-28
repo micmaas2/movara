@@ -1,8 +1,9 @@
 "use server";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, like } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema as s } from "@/db";
-import { dayInZone } from "@/lib/domain/dates";
+import { db, schema as s, type Tx } from "@/db";
+import { dayInZone, isDay, zonedToUtc } from "@/lib/domain/dates";
+import { stableId, uuidv7 } from "@/lib/uuid";
 import { action, UserError } from "../action";
 import { findDuplicate, preferOver } from "../activities";
 import { sourceId } from "../context";
@@ -70,3 +71,50 @@ export const finishWorkout = action(z.object({ id: z.uuid(), durationS: z.number
 export const discardWorkout = action(z.object({ id: z.uuid() }), async (i, ctx) => {
   await db.delete(s.workouts).where(and(eq(s.workouts.id, i.id), eq(s.workouts.profileId, ctx.profileId), eq(s.workouts.status, "active")));
 });
+
+/**
+ * Voegt één set toe voor een oefening buiten EGYM. Alle losse sets van een dag vormen samen één kleine training, los van die
+ * uit EGYM, zodat het ophalen daarvan ze nooit overschrijft.
+ */
+export const addSet = action(z.object({
+  exerciseId: z.uuid("Kies een oefening."), date: z.string().refine(isDay, "Kies een geldige datum."),
+  weightKg: z.number("Vul een gewicht in.").min(0, "Gewicht kan niet negatief zijn.").max(1000, "Dit gewicht is te hoog."), reps: z.number("Vul je herhalingen in.").int("Vul hele herhalingen in.").min(1, "Vul je herhalingen in.").max(500, "Dit zijn te veel herhalingen."),
+}), async (i, ctx) => db.transaction(async (tx) => {
+  if (i.date > ctx.today) throw new UserError("Kies vandaag of een eerdere dag.");
+  const [e] = await tx.select({ id: s.exercises.id }).from(s.exercises).where(and(eq(s.exercises.id, i.exerciseId), ownOrShared(s.exercises.profileId, ctx.profileId)));
+  if (!e) throw new UserError("Kies een oefening.");
+  const source = await sourceId(tx, ctx.profileId, "workout"), externalId = `sets:${i.date}`, activityId = stableId(`activiteit:${source}:${externalId}`), workoutId = stableId(`training:${source}:${externalId}`), rowId = stableId(`${workoutId}:${e.id}`);
+  const [type] = await tx.select({ id: s.activityTypes.id }).from(s.activityTypes).where(and(eq(s.activityTypes.slug, "krachttraining"), isNull(s.activityTypes.profileId)));
+  const startedAt = i.date === ctx.today ? new Date() : zonedToUtc(i.date, "12:00", ctx.tz), title = "Zelf toegevoegde sets";
+  const [old] = await tx.select({ deletedAt: s.activities.deletedAt }).from(s.activities).where(eq(s.activities.id, activityId));
+  // Gooide je deze dag eerder weg, dan komen de oude sets niet terug.
+  if (old?.deletedAt) await tx.delete(s.activities).where(eq(s.activities.id, activityId));
+  await tx.insert(s.activities).values({ id: activityId, profileId: ctx.profileId, typeId: type.id, sourceId: source, externalId, title, startedAt, timezone: ctx.tz, localDate: i.date, durationS: SET_SECONDS }).onConflictDoNothing();
+  await tx.insert(s.workouts).values({ id: workoutId, profileId: ctx.profileId, activityId, name: title, status: "completed", startedAt, finishedAt: startedAt }).onConflictDoNothing();
+  const rows = await tx.select({ id: s.workoutExercises.id, position: s.workoutExercises.position }).from(s.workoutExercises).where(eq(s.workoutExercises.workoutId, workoutId));
+  if (!rows.some((r) => r.id === rowId)) await tx.insert(s.workoutExercises).values({ id: rowId, workoutId, exerciseId: e.id, position: Math.max(-1, ...rows.map((r) => r.position)) + 1 });
+  const nums = await tx.select({ n: s.workoutSets.setNumber }).from(s.workoutSets).where(eq(s.workoutSets.workoutExerciseId, rowId)), id = uuidv7();
+  await tx.insert(s.workoutSets).values({ id, workoutExerciseId: rowId, setNumber: Math.max(0, ...nums.map((x) => x.n)) + 1, weightKg: i.weightKg, reps: i.reps, completed: true });
+  await fitLoose(tx, workoutId, activityId);
+  await rebuildRecords(tx, ctx.profileId);
+  return { id };
+}));
+
+export const removeSet = action(z.object({ id: z.uuid() }), async (i, ctx) => db.transaction(async (tx) => {
+  const [x] = await tx.select({ workoutId: s.workouts.id, activityId: s.activities.id, rowId: s.workoutExercises.id }).from(s.workoutSets)
+    .innerJoin(s.workoutExercises, eq(s.workoutExercises.id, s.workoutSets.workoutExerciseId)).innerJoin(s.workouts, eq(s.workouts.id, s.workoutExercises.workoutId)).innerJoin(s.activities, eq(s.activities.id, s.workouts.activityId))
+    .where(and(eq(s.workoutSets.id, i.id), eq(s.workouts.profileId, ctx.profileId), like(s.activities.externalId, "sets:%")));
+  if (!x) throw new UserError("Deze set bestaat niet meer.");
+  await tx.delete(s.workoutSets).where(eq(s.workoutSets.id, i.id));
+  if (!(await tx.$count(s.workoutSets, eq(s.workoutSets.workoutExerciseId, x.rowId)))) await tx.delete(s.workoutExercises).where(eq(s.workoutExercises.id, x.rowId));
+  await fitLoose(tx, x.workoutId, x.activityId);
+  await rebuildRecords(tx, ctx.profileId);
+}));
+
+/** Ongeveer twee minuten per set, met rust. Zonder sets verdwijnt de training. */
+const SET_SECONDS = 120;
+async function fitLoose(tx: Tx, workoutId: string, activityId: string) {
+  const [{ n }] = await tx.select({ n: count() }).from(s.workoutSets).innerJoin(s.workoutExercises, eq(s.workoutExercises.id, s.workoutSets.workoutExerciseId)).where(eq(s.workoutExercises.workoutId, workoutId));
+  if (n) await tx.update(s.activities).set({ durationS: n * SET_SECONDS }).where(eq(s.activities.id, activityId));
+  else await tx.delete(s.activities).where(eq(s.activities.id, activityId));
+}

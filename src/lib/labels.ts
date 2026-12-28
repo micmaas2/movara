@@ -3,7 +3,7 @@ import { clock, dec, duration, km, paceText } from "./format";
 import { pace } from "./domain/activity-stats";
 import type { ActivityRow } from "./domain/types";
 
-export const SOURCE_LABEL: Record<string, string> = { manual: "Handmatig", workout: "Movara-training", file: "Bestand", garmin: "Garmin", commit: "COMMIT", apple_health: "Apple Health", health_connect: "Health Connect", api: "Externe app" };
+export const SOURCE_LABEL: Record<string, string> = { manual: "Handmatig", workout: "Zelf toegevoegd", file: "Bestand", garmin: "Garmin", commit: "COMMIT", apple_health: "Apple Health", health_connect: "Health Connect", api: "Externe app" };
 
 export function recordLabel(kind: string) {
   if (kind === "weight") return "Zwaarste gewicht";
@@ -20,7 +20,7 @@ export function recordValue(kind: string, v: number) {
 }
 /** De belangrijkste prestatie van een activiteit, in één regel. */
 export function headline(a: ActivityRow): string {
-  if (a.category === "strength" && a.setCount) return `${a.setCount} sets, ${dec(a.volumeKg ?? 0, 0)} kg volume`;
+  if (a.category === "strength" && a.setCount) return `${a.setCount} ${a.setCount === 1 ? "set" : "sets"}, ${dec(a.volumeKg ?? 0, 0)} kg volume`;
   const p = pace(a.durationS, a.distanceM, a.paceUnit);
   if (p !== null && a.paceUnit) return paceText(p, a.paceUnit);
   return a.avgHr ? `gem. ${a.avgHr} bpm` : "";
