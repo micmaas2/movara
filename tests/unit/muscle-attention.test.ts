@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cardioSources, enoughWord, muscleAttention } from "@/lib/domain/muscle-attention";
+import { cardioSources, enoughWord, muscleAttention, muscleSources } from "@/lib/domain/muscle-attention";
 import type { ActivityRow, LiftSession } from "@/lib/domain/types";
 
 const today = "2026-12-26";
@@ -35,4 +35,10 @@ it("laat zien uit welke sporten de cardio komt", () => {
   const rows = cardioSources([typed("Fietsen", act("a", "ride", "2026-12-08", 9)), typed("Fietsen", act("b", "ride", "2026-12-19", 24)), typed("Groepsles", act("c", "other", today, 20, "group")), typed("Fietsen", act("d", "ride", "2026-11-28", 60)), typed("Kracht", act("k", "strength", today, 60))], today);
   expect(rows).toMatchObject([{ name: "Fietsen", count: 2, seconds: 33 * 60, last: "2026-12-19", muscles: ["quads", "glutes", "hamstrings", "calves"] }, { name: "Groepsles", muscles: [] }]);
   expect([1, 0.99, 0].map(enoughWord)).toEqual(["Genoeg", "Te weinig", "Niets"]);
+});
+it("legt een balk uit met precies de sets en minuten die erin zitten", () => {
+  const press = { exerciseSlug: "chest-press-machine", exerciseName: "Chest press (machine)" }, acts = [act("a", "run", today, 60), act("b", "ride", "2026-12-20", 40)].map((a) => ({ ...a, typeId: a.category, typeName: a.category })), lifts = [{ ...lift("k", today, 2), ...press }, { ...lift("m", "2026-12-19", 1), ...press }, { ...lift("oud", "2026-10-01", 9), ...press }];
+  const from = muscleSources(acts, lifts, today), all = muscleAttention(acts, lifts, today);
+  expect(from.strength.triceps).toEqual([{ kind: "strength", id: "chest-press-machine", name: "Chest press", factor: 0.5, total: 3, days: [{ date: today, amount: 2 }, { date: "2026-12-19", amount: 1 }] }]); expect(from.strength.quads).toEqual([]);
+  for (const kind of ["cardio", "strength"] as const) for (const m of all[kind].muscles) expect(from[kind][m.id].reduce((n, s) => n + s.total * s.factor, 0) / 4).toBeCloseTo(m.value, 6);
 });
