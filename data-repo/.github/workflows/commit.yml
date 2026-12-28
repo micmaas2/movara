@@ -1,7 +1,5 @@
 name: COMMIT ophalen
 on:
-  schedule:
-    - cron: "40 3 * * *"
   workflow_dispatch:
     inputs:
       dagen:

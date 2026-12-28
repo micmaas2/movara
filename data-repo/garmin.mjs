@@ -1,5 +1,5 @@
-// Haalt je eigen activiteiten en slaap op bij Garmin en zet ze klaar voor Movara. Draait 's nachts via GitHub Actions.
-import { mkdir, writeFile } from "node:fs/promises";
+// Haalt je eigen activiteiten en slaap op bij Garmin en zet ze klaar voor Movara. Draait via GitHub Actions.
+import { bewaar } from "./bewaar.mjs";
 
 const KEY = process.env.GARMIN_PERSONAL_API_KEY?.trim(), DAYS = Math.min(1825, Math.max(1, Number(process.env.DAGEN) || 365));
 const BASE = process.env.GARMIN_PERSONAL_API_BASE_URL || "https://personal.connectapi.garmin.com";
@@ -25,8 +25,7 @@ try {
   // Garmin geeft slaap per vier weken.
   for (let end = 0; end < DAYS; end += 28) out.nights.push(...await get(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${day(Math.min(DAYS, end + 27))}&endDate=${day(end)}`));
 } catch (e) {
-  out.error = /^Garmin /.test(e.message) ? e.message : "Garmin is niet bereikbaar. Morgen probeert de repo het opnieuw.";
+  out.error = /^Garmin /.test(e.message) ? e.message : "Garmin is niet bereikbaar. De repo probeert het later opnieuw.";
 }
-await mkdir("inbox", { recursive: true });
-await writeFile("inbox/garmin.json", JSON.stringify(out, null, 1));
+await bewaar("garmin", out);
 console.log(out.error ?? `${out.activities.length} activiteiten en ${out.nights.length} nachten opgehaald.`);

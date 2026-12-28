@@ -100,7 +100,20 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
 };
 /** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen. */
 const READ = { garmin: "sync:garmin", commit: "sync:commit:2" } as const;
-/** Wat de repo 's nachts ophaalde bij Garmin en COMMIT. */
+const ASK = "ophalen/verzoek.json", ASK_MS = 2 * 3_600_000;
+/** Vraagt de repo om nieuwe gegevens, hooguit één keer per twee uur over alle toestellen samen. Het schema van GitHub loopt vaak uren achter. */
+async function askFetch(gh: ReturnType<typeof github>) {
+  const fresh = (t: string | null | undefined) => !!t && Date.now() - Date.parse(t) < ASK_MS;
+  if (fresh(await getMeta("sync:gevraagd")) || !(await gh.list("inbox")).length) return;
+  const old = await gh.read(ASK), at = old && String((JSON.parse(new TextDecoder().decode(old.bytes)) as { at?: string }).at);
+  if (fresh(at)) { await setMeta("sync:gevraagd", at!); return; }
+  const now = new Date().toISOString();
+  if (!(await gh.write(ASK, new TextEncoder().encode(JSON.stringify({ at: now })), old?.sha, "Ophalen gevraagd"))) return;
+  await setMeta("sync:gevraagd", now);
+  // Het ophalen duurt meestal minder dan een minuut.
+  for (const s of [40, 80, 150]) setTimeout(() => { if (document.visibilityState === "visible" && navigator.onLine) void syncNow().catch(() => {}); }, s * 1000);
+}
+/** Wat de repo ophaalde bij Garmin en COMMIT. */
 async function readInbox(gh: ReturnType<typeof github>) {
   const files = await gh.list("inbox");
   let any = false;
@@ -166,10 +179,10 @@ export async function sourceState(kind: "garmin" | "commit") {
   return g ? { ...g, day: g.lastSyncAt && dayInZone(g.lastSyncAt, c.tz) } : null;
 }
 
-/** Bij openen en terugkomen: ophalen en bewaren. Tijdens gebruik: elke minuut als er iets veranderde. */
+/** Bij openen en terugkomen: ophalen, bewaren en de repo om nieuwe gegevens vragen. Tijdens gebruik: elke minuut als er iets veranderde. */
 export function autoSync() {
   const quiet = () => syncNow().catch(() => {});
-  const tick = async (always: boolean) => { await saveCopy().catch((e) => console.warn("[kopie]", e)); if (config() && navigator.onLine && (always || changes.n !== seen)) await quiet(); };
+  const tick = async (always: boolean) => { await saveCopy().catch((e) => console.warn("[kopie]", e)); if (config() && navigator.onLine && (always || changes.n !== seen)) await quiet(); const cfg = config(); if (always && cfg && navigator.onLine) await askFetch(github(cfg)).catch(() => {}); };
   void tick(true);
   document.addEventListener("visibilitychange", () => void tick(document.visibilityState === "visible"));
   addEventListener("online", () => void tick(false));

@@ -12,9 +12,18 @@ Stand van december 2026. Bronnen staan onderaan.
 | Weegschaal Robi S11 (Fitdays) | eigen login, geen officiële koppeling | Nog niet gebouwd, wacht op een account met metingen. Vetpercentage invullen kan wel |
 | Strava | niet gebouwd | Garmin en bestanden dekken dit zonder een extra tussenpartij |
 
+## Wanneer de privé-repo ophaalt
+
+`data-repo/.github/workflows/ophalen.yml` haalt op in twee gevallen:
+
+- De app vraagt erom. Bij het openen schrijft `web/sync.ts` `ophalen/verzoek.json`, hooguit één keer per twee uur, en leest kort daarna het resultaat.
+- Het schema: Garmin overdag om de twee uur, COMMIT vijf keer per dag. GitHub start een schema soms uren te laat (op 27 december 2026 zeven uur), dus de app rekent er niet op.
+
+Eén keer duurt ongeveer 20 seconden en telt als één minuut. Een privé-repo heeft er 2000 per maand gratis; dit zijn er hooguit ongeveer 550. Is er niets nieuws, dan verandert het bestand niet en leest de app het niet opnieuw in.
+
 ## COMMIT
 
-COMMIT draait op het platform van EGYM (Netpulse). `data-repo/commit.mjs` logt elke nacht in met de eigen gegevens van de gebruiker, haalt een jaar aan trainingen op en zet ze in `inbox/commit.json`. Movara leest dat bestand bij het openen.
+COMMIT draait op het platform van EGYM (Netpulse). `data-repo/commit.mjs` logt een paar keer per dag in met de eigen gegevens van de gebruiker, haalt een jaar aan trainingen op en zet ze in `inbox/commit.json`. Movara leest dat bestand bij het openen.
 
 - De adressen zijn niet officieel beschreven. Ze komen uit https://github.com/shadowempire123/ha-egym en https://github.com/togabrennan/egym-personal-viewer. EGYM kan ze veranderen of sluiten.
 - `src/lib/domain/commit-parse.ts` vertaalt de antwoorden. Wat EGYM zelf uit Garmin of een andere app overnam valt af.
@@ -39,7 +48,7 @@ Sinds oktober 2026 kan iedereen een persoonlijke sleutel maken voor het eigen ac
 2. Zet hem in `GARMIN_PERSONAL_API_KEY`.
 3. Kies Instellingen, Integraties, Synchroniseren. Daarna haalt `/api/cron` elke nacht de laatste week op.
 
-De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten en slaap op. De adressen volgen Garmins officiële Python-client. De veldnamen van activiteiten in `src/lib/domain/garmin-parse.ts` kloppen met echte antwoorden. Voor slaap gaf het echte account geen gegevens terug, dus die vertaling blijft een onderbouwde aanname. `data-repo/garmin.mjs` haalt elke nacht een heel jaar op, zodat er niets mist als de app een tijd dicht was.
+De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten en slaap op. De adressen volgen Garmins officiële Python-client. De veldnamen van activiteiten in `src/lib/domain/garmin-parse.ts` kloppen met echte antwoorden. Voor slaap gaf het echte account geen gegevens terug, dus die vertaling blijft een onderbouwde aanname. `data-repo/garmin.mjs` haalt elke keer een heel jaar op, zodat er niets mist als de app een tijd dicht was.
 
 ## Apple Health en Health Connect
 

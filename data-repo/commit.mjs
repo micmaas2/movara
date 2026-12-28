@@ -1,6 +1,6 @@
-// Haalt je eigen trainingen op uit COMMIT (gemaakt door EGYM) en zet ze klaar voor Movara. Draait 's nachts via GitHub Actions.
+// Haalt je eigen trainingen op uit COMMIT (gemaakt door EGYM) en zet ze klaar voor Movara. Draait via GitHub Actions.
 // Geen officiële koppeling: dit gebruikt dezelfde adressen als de app, met je eigen login. Het wachtwoord gaat alleen naar die server.
-import { mkdir, writeFile } from "node:fs/promises";
+import { bewaar } from "./bewaar.mjs";
 
 const user = process.env.COMMIT_EMAIL?.trim(), password = process.env.COMMIT_PASSWORD, brand = (process.env.COMMIT_MERK || "commit").trim().toLowerCase();
 const DAYS = Math.min(3650, Math.max(1, Number(process.env.DAGEN) || 365)), DAY = 86_400_000;
@@ -46,8 +46,7 @@ try {
     else console.log(`Krachtmetingen niet opgehaald (${r.status}).`);
   } catch { console.log("Krachtmetingen niet opgehaald."); }
 } catch (e) {
-  out.error = e instanceof Known ? e.message : "COMMIT is niet bereikbaar. Morgen probeert de repo het opnieuw.";
+  out.error = e instanceof Known ? e.message : "COMMIT is niet bereikbaar. De repo probeert het later opnieuw.";
 }
-await mkdir("inbox", { recursive: true });
-await writeFile("inbox/commit.json", JSON.stringify(out, null, 1));
+await bewaar("commit", out);
 console.log(out.error ?? `${out.workouts.length} trainingen en ${out.strength?.length ?? 0} krachtmetingen opgehaald.`);
