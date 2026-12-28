@@ -4,22 +4,24 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/cn";
+import { DINNER, DINNERS } from "@/lib/domain/food-plan";
 import { dailyLeft, layoutQuickFoods, portionText, proteinOf, putQuickFood, type QuickFood } from "@/lib/domain/quick-foods";
 import { dec, inputNum, int, parseNum } from "@/lib/format";
-import { addEntries, addMeal, deleteEntries, saveQuickFoods } from "@/server/actions/nutrition";
+import { addEntries, addFreeEntries, addMeal, deleteEntries, saveQuickFoods } from "@/server/actions/nutrition";
 import type { Entry, Food, Meal } from "@/server/nutrition";
 import { Field, Input, NumberInput, Sheet, Switch, useAction } from "./client";
 import { FoodForm } from "./forms/food-form";
 import { Button, Rows } from "./ui";
 
+const TILE = "flex min-h-12 min-w-0 items-center gap-2 rounded-xl border bg-raised px-3 text-left max-sm:last:odd:col-span-2 lg:last:odd:col-span-2 transition-colors duration-150 hover:border-line-strong active:bg-track";
 type At = number | "nieuw" | null;
 const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n.at(-1)}` : n[0]);
 
 /** Vaste porties in één tik op de gekozen dag. Bovenaan wat je vaak neemt, de rest en eigen maaltijden onder Meer. */
 export function QuickFoods({ items, foods, meals, entries, date, other, grams }: { items: QuickFood[]; foods: Food[]; meals: Meal[]; entries: Entry[]; date: string; other: () => void; grams: () => void }) {
-  const [sheet, setSheet] = useState<{ at: At } | null>(null), [menu, setMenu] = useState(false), undo = useAction(deleteEntries, { success: "Weer weggehaald" }), add = useAction(addEntries), meal = useAction(addMeal);
+  const [sheet, setSheet] = useState<{ at: At } | null>(null), [menu, setMenu] = useState(false), [dinner, setDinner] = useState(false), undo = useAction(deleteEntries, { success: "Weer weggehaald" }), add = useAction(addEntries), meal = useAction(addMeal), free = useAction(addFreeEntries);
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]), { top, more } = layoutQuickFoods(items), daily = dailyLeft(items, entries);
-  const gram = (q: QuickFood) => proteinOf(byId.get(q.foodId)!, q.grams), busy = add.pending || meal.pending;
+  const gram = (q: QuickFood) => proteinOf(byId.get(q.foodId)!, q.grams), busy = add.pending || meal.pending || free.pending;
   const added = (text: string) => (d: { ids: string[] }) => { toast.success(`${text} toegevoegd`, { action: { label: "Ongedaan maken", onClick: () => undo.run({ ids: d.ids }) } }); };
   const take = (list: QuickFood[], text: string) => add.run({ date, items: list.map((q) => ({ foodId: q.foodId, grams: q.grams })) }, added(text));
   return (
@@ -31,9 +33,10 @@ export function QuickFoods({ items, foods, meals, entries, date, other, grams }:
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
         {top.map(({ item: q, at }) => (
           <button key={at} type="button" disabled={busy} aria-label={`${q.label} toevoegen, ${int(gram(q))} g eiwit`} onClick={() => take([q], q.label)}
-            className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border bg-raised px-3 text-left max-sm:last:odd:col-span-2 lg:last:odd:col-span-2 transition-colors duration-150 hover:border-line-strong active:bg-track">
+            className={TILE}>
             <Plus className="size-[18px] shrink-0 text-accent-text" /><span className="line-clamp-2 min-w-0 flex-1 font-semibold leading-tight">{q.label}</span><Grams n={gram(q)} />
           </button>))}
+        <button type="button" disabled={busy} onClick={() => setDinner(true)} className={TILE}><Plus className="size-[18px] shrink-0 text-accent-text" /><span className="min-w-0 flex-1 font-semibold leading-tight">{DINNER}</span><ChevronRight aria-hidden className="size-[18px] shrink-0 text-fg-3" strokeWidth={1.75} /></button>
       </div>
       {(more.length > 0 || meals.length > 0) && <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} className="mt-2 flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-left font-medium hover:bg-raised">Meer<ChevronDown className={cn("size-5 text-fg-3 transition-transform duration-150", menu && "rotate-180")} strokeWidth={1.75} /></button>}
       {menu && (more.length > 0 || meals.length > 0) && (
@@ -48,6 +51,9 @@ export function QuickFoods({ items, foods, meals, entries, date, other, grams }:
         </ul>)}
       <div className="mt-2 grid grid-cols-2 gap-2"><Button size="lg" onClick={grams}><Plus />Gram eiwit</Button><Button size="lg" onClick={other}><Plus />Iets anders</Button></div>
       <div className="-mb-2 mt-1 flex justify-center"><Button variant="ghost" size="sm" onClick={() => setSheet({ at: null })}><SlidersHorizontal />Knoppen aanpassen</Button></div>
+      <Sheet open={dinner} onOpenChange={setDinner} title="Avondeten">
+        <ul className="-mx-2">{DINNERS.map((x) => <li key={x.label}><Row name={x.label} sub={x.example} n={x.protein} disabled={busy} onClick={() => { setDinner(false); free.run({ date, items: [{ name: DINNER, grams: null, protein: x.protein, kcal: null }] }, added(DINNER)); }} /></li>)}</ul>
+      </Sheet>
       <Sheet open={!!sheet} onOpenChange={(o) => !o && setSheet(null)} title={typeof sheet?.at === "number" ? items[sheet.at]?.label ?? "" : "Knoppen en porties"}>
         {sheet && <Edit items={items} foods={foods} at={sheet.at} setAt={(at) => setSheet((s) => s && { at })} close={() => setSheet(null)} once={(q) => { take([q], q.label); setSheet(null); }} />}
       </Sheet>
