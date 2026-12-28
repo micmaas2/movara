@@ -6,6 +6,7 @@ import { MachineRow } from "@/components/machine-picture";
 import { LooseSets } from "@/components/loose-sets";
 import { Empty, PageHeader, Rows } from "@/components/ui";
 import { analyse } from "@/lib/domain/insights";
+import { nextUp } from "@/lib/domain/next-up";
 import { lastSets, looseExercises } from "@/lib/domain/loose-sets";
 import { gymPlan } from "@/lib/domain/plan";
 import { getContext } from "@/server/context";
@@ -15,9 +16,10 @@ export const metadata = { title: "Naar de gym" };
 /** Om op te kijken tijdens het trainen: per apparaat wat je doet. Er valt hier niets te starten. Een set buiten EGYM kun je wel toevoegen. */
 export default async function Gym() {
   const ctx = await getContext(), [d, hidden, library, sets] = await Promise.all([coachData(ctx), hiddenInsights(ctx.profileId), exerciseLibrary(ctx.profileId), looseSets(ctx.profileId)]), p = gymPlan(d, analyse(d).filter((i) => !hidden.has(i.key)), looseExercises(sets, ctx.today));
+  const next = nextUp(d, ctx.weekGoal);
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader back={{ href: "/", label: "Home" }} title="Naar de gym" />
+      <PageHeader back={{ href: "/", label: "Home" }} title="Naar de gym" sub={next.key === "gym" ? `Volgende. ${next.reason}.` : undefined} />
       {p.first && <div className="mb-4"><TipLine t={p.first} /></div>}
       <GymTabs
         strength={<>

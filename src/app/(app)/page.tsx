@@ -9,6 +9,7 @@ import { Card, Empty, KeyValues, Lane, LinkButton, More } from "@/components/ui"
 import { WeekGoal } from "@/components/week-goal";
 import { addDays, isDay, isoWeek } from "@/lib/domain/dates";
 import { muscleAttention, WEEK_DAYS } from "@/lib/domain/muscle-attention";
+import { nextUp } from "@/lib/domain/next-up";
 import { quickFoods } from "@/lib/domain/quick-foods";
 import { lastWeek } from "@/lib/domain/week-goal";
 import { dateLong, dateRelative, dec, int } from "@/lib/format";
@@ -21,6 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const [d, days, foods, meals, entries] = await Promise.all([coachData(ctx), nutritionDays(ctx), foodLibrary(profileId, ctx.settings.quickFoods), mealList(profileId), dayEntries(profileId, date)]), acts = d.activities;
   const goal = days.find((x) => x.date === date)?.goal ?? ctx.protein.grams, sum = (k: "protein" | "kcal" | "carbs" | "fat") => entries.reduce((n, e) => n + (e[k] ?? 0), 0), protein = sum("protein");
   const cals = ctx.settings.trackCalories, cg = ctx.settings.calorieGoal, fresh = !acts.length && !ctx.weight && !days.length;
+  const next = nextUp(d, ctx.weekGoal);
   return (
     <>
       <header className="mb-5 flex items-center justify-between">
@@ -30,7 +32,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
       {fresh && <div className="mb-6"><Empty title="Begin met je eerste gegevens" text="Leg een activiteit vast of bekijk eerst hoe Movara eruitziet met demo-gegevens." action={<div className="flex flex-wrap justify-center gap-2"><LinkButton href="/activiteiten/nieuw" variant="primary">Activiteit toevoegen</LinkButton>{!ctx.isDemo && <DemoButton />}</div>} /></div>}
 
-      {!fresh && <nav aria-label="Waar op letten" className="mb-4 grid grid-cols-3 gap-2">{([["/sportschool", "Gym", <Dumbbell key="i" strokeWidth={1.75} />], ["/hardlopen", "Hardlopen", <Runner key="i" />], ["/voeding", "Voeding", <Utensils key="i" strokeWidth={1.75} />]] as const).map(([to, name, icon]) => <LinkButton key={to} href={to} size="lg" className="h-16 flex-col gap-1 px-1 text-sm">{icon}{name}</LinkButton>)}</nav>}
+      {!fresh && <nav aria-label="Waar op letten" className="mb-4 grid grid-cols-3 gap-2">{([["gym", "/sportschool", "Gym", <Dumbbell key="i" strokeWidth={1.75} />], ["run", "/hardlopen", "Hardlopen", <Runner key="i" />], ["food", "/voeding", "Voeding", <Utensils key="i" strokeWidth={1.75} />]] as const).map(([key, to, name, icon]) => { const first = key === next.key; return (
+        <LinkButton key={to} href={to} size="lg" aria-label={first ? `${name}, aangeraden voor je volgende keer` : undefined} className={`relative h-16 flex-col gap-1 px-1 text-sm ${first ? "border-accent" : ""}`}>{icon}{name}{first && <span className="absolute -top-2 rounded-full bg-accent px-2 text-2xs font-semibold leading-4 text-accent-fg">Volgende</span>}</LinkButton>); })}</nav>}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <FoodDay date={date} entries={entries} foods={foods} meals={meals} quick={quickFoods(ctx.settings.quickFoods, foods)} kcal={cals}>
