@@ -31,12 +31,12 @@ export function FoodDay(p: Props) {
   );
 }
 
-/** Wat er al in staat, in één kleine regel. Een tik klapt de lijst open om iets aan te passen. */
+/** Wat er al in staat, achter een vaste kleine regel die nooit meegroeit. Een tik klapt de lijst open om iets aan te passen. */
 function Eaten({ entries, kcal, edit, save }: Pick<Props, "entries" | "kcal"> & { edit: (e: Props["entries"][number]) => void; save: () => void }) {
-  if (!entries.length) return null;
   return (
     <details data-testid="gegeten" className="group -mb-2 mt-3 border-t text-sm">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-fg-2 [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1 truncate">Gegeten: {[...new Set(entries.map((e) => e.name))].join(", ")}</span><ChevronDown aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-fg-3 group-open:rotate-180" /></summary>
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-fg-2 [&::-webkit-details-marker]:hidden"><span className="flex-1">Gegeten</span><ChevronDown aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-fg-3 group-open:rotate-180" /></summary>
+      {!entries.length && <p className="pb-3 text-fg-2">Nog niets ingevuld.</p>}
       <div className="pb-1">{entries.map((e) => <button key={e.id} type="button" onClick={() => edit(e)} className="-mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-[10px] px-2 text-left hover:bg-raised"><span className="min-w-0 truncate"><span className="font-medium">{e.name}</span> <span className="text-fg-2">{[e.grams && `${dec(e.grams, 0)} g`, kcal && e.kcal !== null && `${int(e.kcal)} kcal`, e.origin === "photo" && "schatting"].filter(Boolean).join(", ") || "Losse invoer"}</span></span><span className="figure shrink-0">{prot(e.protein)}</span></button>)}</div>
       {entries.some((e) => e.foodId) && <Button variant="ghost" size="sm" className="-ml-3" onClick={save}>Bewaar als maaltijd</Button>}
     </details>

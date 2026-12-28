@@ -66,7 +66,7 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       }
       await expect(page.locator("main").getByText(/^65/).first()).toBeVisible();
       // Zonder product, en weer weg te halen via de melding of de lijst.
-      await page.getByRole("button", { name: "Gram eiwit" }).click(); await sheet().getByLabel("Eiwit").fill("12"); await page.keyboard.press("Enter"); await expect(page.getByTestId("eiwit")).toHaveText("77"); await expect(page.getByTestId("gegeten")).toContainText("Gegeten: Eiwit");
+      await page.getByRole("button", { name: "Gram eiwit" }).click(); await sheet().getByLabel("Eiwit").fill("12"); await page.keyboard.press("Enter"); await expect(page.getByTestId("eiwit")).toHaveText("77"); await expect(page.getByTestId("gegeten")).toContainText("12 g");
       await page.locator("li").filter({ hasText: "12 g eiwit toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("65");
     });
 

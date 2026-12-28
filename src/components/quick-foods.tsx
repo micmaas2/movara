@@ -31,7 +31,7 @@ export function QuickFoods({ items, foods, meals, entries, date, other, grams }:
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
         {top.map(({ item: q, at }) => (
           <button key={at} type="button" disabled={busy} aria-label={`${q.label} toevoegen, ${int(gram(q))} g eiwit`} onClick={() => take([q], q.label)}
-            className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border bg-raised px-3 text-left transition-colors duration-150 hover:border-line-strong active:bg-track">
+            className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border bg-raised px-3 text-left max-sm:last:odd:col-span-2 lg:last:odd:col-span-2 transition-colors duration-150 hover:border-line-strong active:bg-track">
             <Plus className="size-[18px] shrink-0 text-accent-text" /><span className="line-clamp-2 min-w-0 flex-1 font-semibold leading-tight">{q.label}</span><Grams n={gram(q)} />
           </button>))}
       </div>
