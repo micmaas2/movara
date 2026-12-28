@@ -1,31 +1,53 @@
-import Link from "next/link";
-import { InsightActions } from "@/components/coach-client";
-import { InsightCard } from "@/components/insight";
-import { CoachTabs } from "@/components/tabs";
-import { Empty, LinkButton, PageHeader, Section } from "@/components/ui";
-import { ensureInsights } from "@/server/coach";
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChoiceCard, Columns, FollowCard } from "@/components/coach";
+import { StartFocus, StopFocus } from "@/components/coach-client";
+import { SetsPerMuscle } from "@/components/muscle-attention";
+import { StrengthTrends } from "@/components/strength-trends";
+import { Card, Empty, LinkButton, PageHeader, Section } from "@/components/ui";
+import { addDays } from "@/lib/domain/dates";
+import { ASK, focusChoices, reply, result, SLEEP_HOURS, type AskId, type Choice, type Reply } from "@/lib/domain/focus";
+import type { CoachData } from "@/lib/domain/insights";
+import { muscleAttention, muscleSources } from "@/lib/domain/muscle-attention";
+import { strengthTrends } from "@/lib/domain/strength-tests";
+import { aiAvailable } from "@/server/ai";
+import { currentFocus, evaluateFocus, fitnessAim } from "@/server/coach";
 import { getContext } from "@/server/context";
-import { latestInsights, recommendations } from "@/server/queries";
+import { coachData, recommendations } from "@/server/queries";
 
 export const metadata = { title: "Coach" };
-export default async function Coach() {
-  const ctx = await getContext(); await ensureInsights(ctx);
-  const [all, adv] = await Promise.all([latestInsights(ctx.profileId), recommendations(ctx.profileId)]), open = adv.filter((a) => a.status === "open"), busy = (i: (typeof all)[number]) => open.some((o) => (i.metric ? o.metric === i.metric : o.title === i.title));
-  const att = all.filter((i) => i.tone === "attention"), top: typeof all = [];
-  // Eerst één punt per onderwerp, zodat de top drie niet over hetzelfde gaat.
-  for (const i of att) if (top.length < 3 && !top.some((t) => t.topic === i.topic)) top.push(i);
-  for (const i of att) if (top.length < 3 && !top.includes(i)) top.push(i);
-  const rest = att.filter((i) => !top.includes(i)), good = all.filter((i) => i.tone !== "attention"), card = (i: (typeof all)[number], act = true) => <InsightCard key={i.id} i={i} actions={act ? <InsightActions id={i.id} busy={busy(i)} /> : undefined} />;
+
+/** Een vraag met een beeld als antwoord. */
+function Answer({ id, a, d, work }: { id: AskId; a: Reply; d: CoachData; /** Spier om aan te beginnen, zolang je nog niets volgt. */ work: Choice | null }) {
+  const verdict = <><p data-testid="oordeel" className="display text-2xl">{a.verdict}</p><p className="mt-1 text-fg-2">{a.text}</p></>;
+  let image: ReactNode = null;
+  if (id === "genoeg") image = <SetsPerMuscle data={muscleAttention(d.activities, d.lifts, d.today).strength} from={muscleSources(d.activities, d.lifts, d.today).strength} />;
+  if (id === "herstel" && a.nights) image = <Columns items={a.nights} target={SLEEP_HOURS} label={`${SLEEP_HOURS} uur slaap`} />;
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title="Coach" back={{ href: "/analyse", label: "Analyse" }} /><CoachTabs />
-      {!all.length ? <Empty title="Nog te weinig gegevens" text="De coach kijkt naar je training, voeding, gewicht en herstel. Na ongeveer vier weken registreren kan hij patronen zien." action={<LinkButton href="/coach/chat">Vragen bekijken</LinkButton>} /> : <>
-        {open.length > 0 && <p className="mb-5 text-fg-2">Je werkt aan {open.length} {open.length === 1 ? "advies" : "adviezen"}. <Link href="/coach/adviezen" className="font-medium text-fg underline underline-offset-4">Bekijk voortgang</Link></p>}
-        {top.length > 0 && <Section title={top.length === 1 ? "Belangrijkste verbeterpunt" : `${top.length === 2 ? "Twee" : "Drie"} belangrijkste verbeterpunten`}><div className="space-y-3">{top.map((i) => card(i))}</div></Section>}
-        {good.length > 0 && <Section title="Gaat goed"><div className="space-y-3">{good.map((i) => card(i, false))}</div></Section>}
-        {rest.length > 0 && <details className="mt-8"><summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-4">{rest.length === 1 ? "Nog één signaal" : `Nog ${rest.length} signalen`}</summary><div className="mt-3 space-y-3">{rest.map((i) => card(i))}</div></details>}
-      </>}
-      <p className="mt-6 text-sm text-fg-3">Deze inzichten volgen uit vaste rekenregels over je eigen gegevens en worden elke dag opnieuw berekend. Ze vervangen geen arts of fysiotherapeut.</p>
+    <div className="mx-auto max-w-xl">
+      <PageHeader back={{ href: "/coach", label: "Coach" }} title={ASK.find((x) => x.id === id)!.q} />
+      <div className="space-y-3"><Card>{verdict}{image && <div className="mt-5">{image}</div>}</Card>
+        {id === "sterker" && <StrengthTrends items={strengthTrends(d.tests, d.today)} />}
+        {id === "genoeg" && work && <StartFocus metric={work.metric}><span className="flex items-center justify-between font-semibold">Werk 3 weken aan: {work.title.toLowerCase()}<ChevronRight aria-hidden className="size-5 text-fg-3" strokeWidth={1.75} /></span></StartFocus>}</div>
+    </div>
+  );
+}
+
+/** Eén ding voor drie weken: kiezen, volgen en dan de uitkomst. Daaronder vragen met een beeld als antwoord. */
+export default async function Coach({ searchParams }: { searchParams: Promise<{ vraag?: string; kies?: string }> }) {
+  const ctx = await getContext(), { vraag, kies } = await searchParams; await evaluateFocus(ctx);
+  const [d, aim, focus, all] = await Promise.all([coachData(ctx), fitnessAim(ctx), currentFocus(ctx), recommendations(ctx.profileId)]), choices = focusChoices(d, aim).filter((c) => c.metric !== focus?.metric);
+  const asks = ASK.flatMap((x) => { const a = reply(x.id, d); return a ? [{ ...x, a }] : []; }), picked = asks.find((x) => x.id === vraag);
+  if (picked) return Answer({ id: picked.id, a: picked.a, d, work: focus ? null : (choices.find((c) => c.metric.startsWith("sets:")) ?? null) });
+  const pick = !focus || !!kies, last = focus ? undefined : all.find((r) => r.status === "evaluated" && r.evaluations.at(-1)!.evaluatedOn > addDays(ctx.today, -14)), ev = last?.evaluations.at(-1);
+  return (
+    <div className="mx-auto max-w-xl">
+      <PageHeader back={focus && kies ? { href: "/coach", label: "Coach" } : { href: "/analyse", label: "Analyse" }} title={focus && kies ? "Kies iets anders" : "Coach"} sub={pick && choices.length > 0 ? "Kies één ding voor de komende 3 weken" : undefined} />
+      {last && ev && <p data-testid="uitkomst" className="mb-4 rounded-2xl border bg-card px-4 py-3 font-medium">{result(last.title, last.metric, last.baseline, ev.value)}.</p>}
+      {pick ? <>{choices.length > 0 ? <div className="space-y-3">{choices.map((c, i) => <ChoiceCard key={c.metric} c={c} best={i === 0 && !focus} />)}</div> : <Empty title={focus ? "Er is nu niets anders" : "Nog niets om aan te werken"} text={focus ? "Movara ziet verder geen duidelijk punt." : "Na een paar trainingen met sets staat hier waar je winst kunt halen."} />}
+        {focus && <div className="mt-3 text-center"><StopFocus>Stoppen met {focus.title.toLowerCase()}</StopFocus></div>}</>
+        : <><FollowCard t={focus} /><div className="mt-2 text-center"><LinkButton href="/coach?kies=1" variant="ghost">Kies iets anders</LinkButton></div></>}
+      {!kies && asks.length > 0 && <Section title="Vraag de coach"><div className="flex flex-wrap gap-2">{asks.map((x) => <LinkButton key={x.id} href={`/coach?vraag=${x.id}`}>{x.q}</LinkButton>)}{aiAvailable(ctx) && <LinkButton href="/coach/chat">Eigen vraag</LinkButton>}</div></Section>}
     </div>
   );
 }

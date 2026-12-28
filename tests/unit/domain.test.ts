@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { heatmap, isDuplicate, moments, monthTrend, runRecords, totals, walkCounts } from "@/lib/domain/activity-stats";
 import { correlate, movingAverage, proteinGoal, weeklySlope } from "@/lib/domain/body";
 import { addDays, addMonths, buckets, dayInZone, isoWeek, weekStart, zonedToUtc } from "@/lib/domain/dates";
-import { analyse, answer, improvements, judge, metric, QUESTIONS, type CoachData } from "@/lib/domain/insights";
+import { analyse, judge, metric, type CoachData } from "@/lib/domain/insights";
 import { e1rm, liftRecords, muscleStats, stagnation, suggest, summarize, volume } from "@/lib/domain/strength";
 import type { ActivityRow, LiftSession, SetRow } from "@/lib/domain/types";
 import { parseDuration, parseNum } from "@/lib/format";
@@ -164,7 +164,6 @@ describe("coach", () => {
   };
   it("zonder gegevens geen conclusies", () => {
     expect(analyse(empty)).toEqual([]);
-    for (const q of QUESTIONS) expect(answer(q.id, empty)!.insights).toEqual([]);
   });
   it("signaleert stagnatie, eiwit, gewicht en slaap, met alle vijf onderdelen", () => {
     const keys = analyse(full).map((i) => i.key);
@@ -173,11 +172,6 @@ describe("coach", () => {
       for (const f of ["observation", "cause", "confidenceReason", "nextStep"] as const) expect(i[f].length).toBeGreaterThan(10);
       expect(i.evidence.length).toBeGreaterThan(0);
     }
-  });
-  it("hooguit drie verbeterpunten, elk een ander onderwerp", () => {
-    const x = improvements(analyse(full));
-    expect(x).toHaveLength(3);
-    expect(new Set(x.map((i) => i.topic)).size).toBe(3);
   });
   it("beoordeelt advies tegen de nulmeting", () => {
     const m = metric(full, "protein_avg");

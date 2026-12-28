@@ -5,7 +5,7 @@ import { Field, Input } from "@/components/client";
 import { Recalculate, Wipe } from "@/components/data-client";
 import { DemoButton } from "@/components/demo-button";
 import { SettingsTabs } from "@/components/tabs";
-import { Badge, Button, Card, KeyValues, Section } from "@/components/ui";
+import { Advanced, Badge, Button, Card, KeyValues, Section } from "@/components/ui";
 import { dayInZone, timeInZone } from "@/lib/domain/dates";
 import { dateRelative } from "@/lib/format";
 import { getContext } from "@/server/context";
@@ -25,7 +25,7 @@ function Save({ today, tz }: { today: string; tz: string }) {
     <Card className="space-y-4"><div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate font-medium">{s.repo}</p><Badge>{problem ? "Fout" : s.busy ? "Bezig" : "Gekoppeld"}</Badge></div>
       <KeyValues rows={[{ label: "Laatst bewaard", value: at ? `${dateRelative(dayInZone(at, tz), today)}, ${timeInZone(at, tz)}` : "Nog niet" }]} />
       {problem && <p role="alert" className="text-sm text-bad">{problem}</p>}
-      <p className="text-sm text-fg-2">Movara bewaart vanzelf bij het openen, na wijzigingen en als je de app wegzet. Een training komt erbij zodra je hem afrondt.</p>
+      <p className="text-sm text-fg-2">Bewaren gaat vanzelf bij het openen en na wijzigingen.</p>
       <div className="flex gap-2"><Button variant="primary" className="flex-1" disabled={busy || s.busy} onClick={() => run(syncNow, "Bewaard")}><RefreshCw className={s.busy ? "animate-spin" : ""} />Nu bewaren</Button><Button onClick={() => { disconnect(); toast.success("Ontkoppeld. Je gegevens blijven staan."); }}>Ontkoppelen</Button></div>
     </Card>
   );
@@ -64,10 +64,12 @@ export default async function Data() {
     <div className="mx-auto max-w-2xl"><SettingsTabs />
       <Section title="Bewaren in GitHub"><Save today={ctx.today} tz={ctx.tz} /></Section>
       <Install />
+      <Advanced>
       <Section title="Back-upbestand"><BackupFile /></Section>
       <Section title="Demo"><Card className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 basis-60 text-fg-2">{ctx.isDemo ? "Je bekijkt nu verzonnen gegevens. Ze staan in een apart profiel en komen nooit in je eigen cijfers." : "Bekijk Movara met verzonnen gegevens. Die staan in een apart profiel, los van je eigen cijfers."}</p>{ctx.isDemo ? <DemoButton on={false}>Naar mijn gegevens</DemoButton> : <DemoButton />}</Card></Section>
       <Section title="Onderhoud"><Card className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 basis-60 text-fg-2">Bouwt alle persoonlijke records opnieuw op uit je trainingen. Normaal gebeurt dat vanzelf.</p><Recalculate /></Card></Section>
       <Section title="Wissen"><Card className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 basis-60 text-fg-2">{ctx.isDemo ? "Verwijdert alleen de demo." : "Verwijdert alles en begint opnieuw, ook in je gekoppelde repo. Oudere versies blijven in de geschiedenis van die repo staan."}</p><Wipe demo={ctx.isDemo} /></Card></Section>
+      </Advanced>
     </div>
   );
 }

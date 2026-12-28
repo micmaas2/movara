@@ -4,7 +4,7 @@ import { GOALS, GOAL_LABEL, type Goal } from "@/lib/domain/types";
 import { dec, inputNum, parseNum } from "@/lib/format";
 import { saveSettings } from "@/server/actions/settings";
 import { Choice, Field, Input, NumberInput, Select, Switch, useAction } from "./client";
-import { Button, Card, Section } from "./ui";
+import { Advanced, Button, Card, Section } from "./ui";
 
 type S = { name: string; birthYear: number | null; heightCm: number | null; primaryGoal: Goal; timezone: string; proteinMode: "auto" | "manual"; proteinPerKg: number | null; proteinManualG: number | null; trackCalories: boolean; calorieGoal: number | null; walkMinMinutes: number; walkMinKm: number; longWalkKm: number; defaultRestSeconds: number; aiEnabled: boolean };
 export function SettingsForm({ initial, weight, perKgDefault, aiMissing }: { initial: S; weight: number | null; perKgDefault: Record<Goal, number>; aiMissing: string | null }) {
@@ -18,7 +18,6 @@ export function SettingsForm({ initial, weight, perKgDefault, aiMissing }: { ini
         <Field label="Naam">{(id) => <Input id={id} maxLength={60} autoComplete="given-name" value={v.name} onChange={(e) => set({ ...v, name: e.target.value })} />}</Field>
         <div className="grid grid-cols-2 gap-3">{num("birthYear", "Geboortejaar", "")}{num("heightCm", "Lengte", "cm")}</div>
         <Field label="Hoofddoel" hint="Stuurt je eiwitdoel en de adviezen van de coach.">{(id) => <Select id={id} value={v.primaryGoal} onChange={(e) => set({ ...v, primaryGoal: e.target.value as Goal })}>{GOALS.map((g) => <option key={g} value={g}>{GOAL_LABEL[g]}</option>)}</Select>}</Field>
-        <Field label="Tijdzone">{(id) => <Input id={id} value={v.timezone} onChange={(e) => set({ ...v, timezone: e.target.value })} />}</Field>
       </Card></Section>
       <div id="eiwit" className="mt-8 scroll-mt-6"><Section title="Voeding"><Card className="space-y-4">
         <Choice label="Eiwitdoel" value={v.proteinMode} onChange={(proteinMode) => set({ ...v, proteinMode })} options={[{ value: "auto", label: "Uit gewicht" }, { value: "manual", label: "Zelf kiezen" }]} />
@@ -26,7 +25,7 @@ export function SettingsForm({ initial, weight, perKgDefault, aiMissing }: { ini
         <Switch label="Calorieën en macro's tonen" hint="Staat standaard uit om het rustig te houden" checked={v.trackCalories} onChange={(trackCalories) => set({ ...v, trackCalories })} />
         {v.trackCalories && num("calorieGoal", "Caloriedoel, optioneel", "kcal")}
       </Card></Section></div>
-      <Section title="Training"><Card className="space-y-4">
+      <Advanced><Section title="Training"><Card className="space-y-4">
         <div className="grid grid-cols-2 gap-3">{num("walkMinMinutes", "Wandeling telt vanaf", "min")}{num("walkMinKm", "of vanaf", "km", "0 telt alles mee")}</div>
         {num("longWalkKm", "Lange wandeling vanaf", "km", "Een geïmporteerde wandeling vanaf deze afstand wordt als lange wandeling opgeslagen.")}
         <p className="text-sm text-fg-2">Kortere wandelingen worden bewaard als dagelijkse beweging en tellen niet als sportmoment. Bestaande wandelingen worden bij een wijziging opnieuw beoordeeld.</p>
@@ -35,6 +34,7 @@ export function SettingsForm({ initial, weight, perKgDefault, aiMissing }: { ini
         <Switch label="AI gebruiken" hint={aiMissing ?? "Voor vrije vragen aan de coach"} checked={v.aiEnabled} onChange={(aiEnabled) => set({ ...v, aiEnabled })} />
         <p className="text-sm text-fg-2">Bij een vrije vraag gaat een berekende samenvatting van je training, voeding, gewicht en herstel naar Anthropic. Bij het standaardmodel bewaart Anthropic die tot 30 dagen. Notities, namen van activiteiten en routes gaan niet mee.</p>
       </Card></Section>
+      <Section title="Tijdzone"><Card><Field label="Tijdzone">{(id) => <Input id={id} value={v.timezone} onChange={(e) => set({ ...v, timezone: e.target.value })} />}</Field></Card></Section></Advanced>
       <Button type="submit" variant="primary" size="lg" className="mt-6 w-full" disabled={a.pending}>{a.pending ? "Opslaan" : "Instellingen opslaan"}</Button>
     </form>
   );

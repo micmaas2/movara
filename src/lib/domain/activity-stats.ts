@@ -39,7 +39,7 @@ export const PLACES = ["gym", "gymCardio", "cardio"] as const;
 export type Place = (typeof PLACES)[number];
 /** Kracht, en alles wat uit COMMIT komt, dus ook alleen fietsen op een apparaat. */
 const inGym = (r: ActivityRow) => r.category === "strength" || r.source === "commit";
-export type Moment = ActivityRow & { place: Place; /** Was je in de gym, ook als je er alleen fietste. */ gym: boolean };
+export type Moment = ActivityRow & { place: Place; /** Was je in de gym, ook als je er alleen fietste. */ gym: boolean; /** Alle activiteiten waar dit moment uit bestaat. */ ids: string[] };
 
 const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
 /**
@@ -48,15 +48,33 @@ const GAP = 30 * 60_000, GYM_GAP = 2 * 3600_000;
  * die je zelf toevoegde zijn nooit een sportmoment, ook niet op een dag zonder training.
  */
 export function moments(rows: ActivityRow[]): Moment[] {
-  const out: { row: ActivityRow; end: number; gym: boolean; cardioS: number }[] = [];
+  const out: { row: ActivityRow; end: number; gym: boolean; cardioS: number; ids: string[] }[] = [];
   for (const r of rows.filter((x) => !x.loose).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
     const start = Date.parse(r.startedAt), end = start + r.durationS * 1000, last = out.at(-1), here = inGym(r), strength = r.category === "strength", cardioS = strength ? 0 : r.durationS;
     if (last && last.row.date === r.date && start - last.end <= (here && last.gym ? GYM_GAP : GAP)) {
       if (strength) last.row = { ...last.row, category: "strength" };
-      last.end = Math.max(last.end, end); last.gym ||= here; last.cardioS += cardioS;
-    } else out.push({ row: r, end, gym: here, cardioS });
+      last.end = Math.max(last.end, end); last.gym ||= here; last.cardioS += cardioS; last.ids.push(r.id);
+    } else out.push({ row: r, end, gym: here, cardioS, ids: [r.id] });
   }
-  return out.map((m) => ({ ...m.row, gym: m.gym, place: m.row.category !== "strength" ? "cardio" : m.cardioS >= CARDIO_MIN_S ? "gymCardio" : "gym" }));
+  return out.map((m) => ({ ...m.row, gym: m.gym, ids: m.ids, place: m.row.category !== "strength" ? "cardio" : m.cardioS >= CARDIO_MIN_S ? "gymCardio" : "gym" }));
+}
+
+/** Eén bezoek aan de gym, of anders gewoon de activiteit. `sets` telt je zelf toegevoegde sets van die dag mee. */
+export type DayItem = { kind: "gym"; rows: ActivityRow[]; sets: number; cardio: ActivityRow[] } | { kind: "one"; row: ActivityRow };
+/**
+ * De activiteiten van één dag, met alles van hetzelfde gymbezoek samen. Losse sets horen bij het eerste bezoek van die dag en
+ * staan zonder bezoek apart onderaan. Een los blokje krachttraining zonder sets blijft de activiteit die je zelf invoerde.
+ */
+export function dayItems(rows: ActivityRow[]): DayItem[] {
+  const loose = rows.filter((r) => r.loose), out: DayItem[] = [];
+  let left = loose;
+  for (const m of moments(rows)) {
+    const own = rows.filter((r) => m.ids.includes(r.id)), withSets = own.some((r) => r.setCount);
+    if (!m.gym || (own.length === 1 && !withSets)) { out.push(...own.map((row) => ({ kind: "one" as const, row }))); continue; }
+    const all = [...own, ...left]; left = [];
+    out.push({ kind: "gym", rows: all, sets: all.reduce((n, r) => n + (r.setCount ?? 0), 0), cardio: all.filter((r) => r.category !== "strength") });
+  }
+  return [...out, ...left.map((row) => ({ kind: "one" as const, row }))];
 }
 
 /** Sportmomenten per week in één maand: totaal, en verdeeld over wat je deed. Niet afgerond. */

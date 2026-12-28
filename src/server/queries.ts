@@ -189,15 +189,6 @@ export const goals = cache(async (profileId: string) => {
 
 /* -------------------------------------------------------------------- Coach */
 
-export const latestInsights = cache(async (profileId: string) => {
-  const [last] = await db.select({ d: sql<string | null>`max(${s.coachInsights.generatedOn})` }).from(s.coachInsights).where(and(eq(s.coachInsights.profileId, profileId), eq(s.coachInsights.origin, "rules")));
-  if (!last?.d) return [];
-  return db.select().from(s.coachInsights).where(and(eq(s.coachInsights.profileId, profileId), eq(s.coachInsights.generatedOn, last.d), isNull(s.coachInsights.dismissedAt))).orderBy(desc(s.coachInsights.priority));
-});
-/** Signalen die de laatste twee weken zijn weggestemd. */
-export const hiddenInsights = cache(async (profileId: string) => new Set((await db.select({ key: s.coachInsights.key }).from(s.coachInsights).where(and(eq(s.coachInsights.profileId, profileId), sql`${s.coachInsights.dismissedAt} > now() - interval '14 days'`))).map((r) => r.key)));
-export type InsightRow = Awaited<ReturnType<typeof latestInsights>>[number];
-
 export const recommendations = cache((profileId: string) =>
   db.query.coachRecommendations.findMany({ where: eq(s.coachRecommendations.profileId, profileId), orderBy: desc(s.coachRecommendations.startedOn), with: { evaluations: { orderBy: asc(s.coachEvaluations.evaluatedOn) } } }));
 

@@ -31,7 +31,7 @@ test("import herkent dubbelen en weigert een verkeerd token", async () => {
   expect((await post("fout", {})).status()).toBe(401);
   const run = (id: string, start: string) => ({ source: "apple_health", activities: [{ id, sport: "running", start, duration_s: 1800, distance_m: 5000 }], weights: [{ date: iso(5), kg: 81 }] }), at = `${iso(5)}T07:00:00Z`;
   expect((await post(TOKEN, run("a1", at))).ok()).toBe(true); expect((await post(TOKEN, run("a1", at))).ok()).toBe(true);
-  await page.goto(`/activiteiten?dag=${iso(5)}`); await expect(page.locator('main a[href*="/activiteiten/"][href*="-"]:not([href*="nieuw"])')).toHaveCount(1);
+  await page.goto(`/activiteiten?dag=${iso(5)}`); await expect(page.getByTestId("rij")).toHaveCount(1);
   expect((await post(TOKEN, { activities: [{ id: "x", sport: "running", start: "gisteren", duration_s: 1 }] })).status()).toBe(422);
 });
 

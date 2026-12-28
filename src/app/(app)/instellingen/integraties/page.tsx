@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { ImportFiles } from "@/components/forms/import-files";
 import { GarminSync } from "@/components/data-client";
 import { SettingsTabs } from "@/components/tabs";
-import { Badge, Card, KeyValues, Rows, Section } from "@/components/ui";
+import { Advanced, Badge, Card, KeyValues, Rows, Section } from "@/components/ui";
 import { db, schema as s } from "@/db";
 import { dayInZone, timeInZone } from "@/lib/domain/dates";
 import { dateRelative } from "@/lib/format";
@@ -23,8 +23,10 @@ export default async function Integrations() {
       <Section title="Apple Health en Health Connect"><Card className="space-y-3"><div className="flex items-center justify-between gap-3"><p className="font-medium">Importadres</p><Badge>{importOn ? "Staat open" : "Niet ingesteld"}</Badge></div>
         <p className="text-fg-2">Apple en Google geven een website geen directe toegang tot deze gegevens. Een app op je telefoon, of de app Opdrachten op een iPhone, kan ze wel naar Movara sturen.</p>
         <KeyValues rows={[{ label: "Adres", value: "/api/import" }, { label: "Methode", value: "POST, met bearer-token" }, ...ext.map((x) => ({ label: SOURCE_LABEL[x.kind], value: at(x.lastSyncAt) }))]} />{!importOn && <p className="text-sm text-fg-2">Kies zelf een wachtwoord van minstens 16 tekens en zet het op de server als IMPORT_TOKEN. De opbouw van het bericht staat in docs/INTEGRATIES.md.</p>}</Card></Section>
+      <Advanced>
       <Section title="Bestanden"><Card className="space-y-3"><p className="text-fg-2">GPX en TCX, met route, splits en hartslag. Hetzelfde bestand twee keer inlezen levert geen dubbele activiteit op.</p>{ctx.isDemo ? <p className="text-sm text-fg-2">Bestanden inlezen kan alleen buiten de demo.</p> : <ImportFiles />}</Card></Section>
       <Section title="Herkomst van je activiteiten"><Rows>{Object.entries(SOURCE_LABEL).map(([k, l]) => ({ l, n: acts.filter((a) => a.source === k).length })).filter((x) => x.n).map((x) => <div key={x.l} className="flex justify-between px-4 py-3"><span>{x.l}</span><span className="figure">{x.n}</span></div>)}{!acts.length && <p className="px-4 py-3 text-fg-2">Nog geen activiteiten.</p>}</Rows><p className="mt-3 text-sm text-fg-3">Komt dezelfde training via twee bronnen binnen, dan telt er één mee en vraagt Movara bij Activiteiten wat je met de andere wilt.</p></Section>
+      </Advanced>
     </div>
   );
 }

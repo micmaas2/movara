@@ -1,42 +1,36 @@
 import "server-only";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, eq, lte } from "drizzle-orm";
+import { cache } from "react";
 import { db, schema as s } from "@/db";
 import { addDays } from "@/lib/domain/dates";
-import { analyse, judge, metric } from "@/lib/domain/insights";
-import { stableId } from "@/lib/uuid";
+import { FOCUS_WEEKS, focusValue, track } from "@/lib/domain/focus";
+import { judge, metric } from "@/lib/domain/insights";
 import type { Ctx } from "./context";
-import { coachData } from "./queries";
+import { coachData, goals, recommendations } from "./queries";
 
-/**
- * Ververst de inzichten van vandaag als de gegevens veranderd zijn, en beoordeelt adviezen waarvan de
- * evaluatiedatum bereikt is. Oudere inzichten blijven als historie staan.
- */
-export async function ensureInsights(ctx: Ctx): Promise<number> {
-  const mine = and(eq(s.coachInsights.profileId, ctx.profileId), eq(s.coachInsights.generatedOn, ctx.today), eq(s.coachInsights.origin, "rules"));
-  const data = await coachData(ctx), found = analyse(data);
-  const [stored, due] = await Promise.all([
-    db.select({ key: s.coachInsights.key, observation: s.coachInsights.observation }).from(s.coachInsights).where(mine),
-    db.select().from(s.coachRecommendations).where(and(eq(s.coachRecommendations.profileId, ctx.profileId), eq(s.coachRecommendations.status, "open"), lte(s.coachRecommendations.evaluateOn, ctx.today))),
-  ]);
-  const print = (xs: { key: string; observation: string }[]) => xs.map((x) => `${x.key}|${x.observation}`).sort().join("\n");
-  if (!due.length && print(stored) === print(found)) return found.length;
+/** Beoordeelt wat je koos zodra de drie weken om zijn. Geeft terug hoeveel dat er waren. */
+export async function evaluateFocus(ctx: Ctx): Promise<number> {
+  const due = await db.select().from(s.coachRecommendations).where(and(eq(s.coachRecommendations.profileId, ctx.profileId), eq(s.coachRecommendations.status, "open"), lte(s.coachRecommendations.evaluateOn, ctx.today)));
+  if (!due.length) return 0;
+  const data = await coachData(ctx);
   await db.transaction(async (tx) => {
-    // Wegstemmen geldt twee weken voor hetzelfde signaal.
-    const hidden = new Set((await tx.select({ key: s.coachInsights.key }).from(s.coachInsights)
-      .where(and(eq(s.coachInsights.profileId, ctx.profileId), sql`${s.coachInsights.dismissedAt} > now() - interval '14 days'`))).map((r) => r.key));
-    const keep = new Set(found.map((f) => f.key));
-    for (const old of await tx.select({ id: s.coachInsights.id, key: s.coachInsights.key }).from(s.coachInsights).where(mine)) if (!keep.has(old.key)) await tx.delete(s.coachInsights).where(eq(s.coachInsights.id, old.id));
-    for (const i of found) {
-      await tx.insert(s.coachInsights).values({ ...i, id: stableId(`inzicht:${ctx.profileId}:${i.key}:${ctx.today}`), profileId: ctx.profileId, generatedOn: ctx.today, dismissedAt: hidden.has(i.key) ? new Date() : null })
-        .onConflictDoUpdate({ target: [s.coachInsights.profileId, s.coachInsights.key, s.coachInsights.generatedOn], set: { ...i } });
-    }
     for (const r of due) {
-      const m = r.metric ? metric(data, r.metric) : null;
-      await tx.insert(s.coachEvaluations).values({ recommendationId: r.id, evaluatedOn: ctx.today, value: m?.value ?? null, outcome: judge(r.baseline, m) });
+      const m = r.metric ? metric(data, r.metric) : null, value = focusValue(data, r);
+      await tx.insert(s.coachEvaluations).values({ recommendationId: r.id, evaluatedOn: ctx.today, value, outcome: judge(r.baseline, m && { ...m, value }) });
       await tx.update(s.coachRecommendations).set({ status: "evaluated" }).where(eq(s.coachRecommendations.id, r.id));
     }
   });
-  return found.length;
+  return due.length;
 }
-export const EVALUATE_AFTER_DAYS = 21;
-export const evaluationDate = (today: string) => addDays(today, EVALUATE_AFTER_DAYS);
+export const evaluationDate = (today: string) => addDays(today, FOCUS_WEEKS * 7);
+
+/** Je eigen doel voor VO2 max, als je er een hebt. */
+export const fitnessAim = async (ctx: Ctx) => (await goals(ctx.profileId)).outcome.find((g) => g.kind === "vo2max")?.target ?? null;
+/** Waar je nu aan werkt, met hoe het gaat. */
+export const currentFocus = cache(async (ctx: Ctx) => {
+  const open = (await recommendations(ctx.profileId)).filter((r) => r.status === "open" && r.evaluateOn > ctx.today);
+  if (!open.length) return null;
+  const [d, aim] = await Promise.all([coachData(ctx), fitnessAim(ctx)]);
+  for (const r of open) { const t = track(d, r, aim); if (t) return { id: r.id, ...t }; }
+  return null;
+});

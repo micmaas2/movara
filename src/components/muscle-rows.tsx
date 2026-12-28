@@ -24,7 +24,7 @@ export function MuscleRows({ rows }: { rows: MuscleRow[] }) {
     <>
       <ul>{rows.map((r) => <li key={r.id}>
         <button type="button" aria-haspopup="dialog" onClick={() => { stop(); setOpen(r); }} onPointerDown={(e) => down(e, r)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onContextMenu={(e) => e.preventDefault()}
-          className="-mx-2 grid min-h-10 w-[calc(100%+1rem)] select-none grid-cols-[6.5rem_1fr_4.25rem] items-center gap-x-3 rounded-[10px] px-2 py-1.5 text-left [-webkit-touch-callout:none] hover:bg-raised active:bg-raised">
+          className="-mx-2 grid min-h-10 w-[calc(100%+1rem)] select-none grid-cols-[6.5rem_1fr_4.75rem] items-center gap-x-3 rounded-[10px] px-2 py-1.5 text-left [-webkit-touch-callout:none] hover:bg-raised active:bg-raised">
           <span className="font-medium">{r.name}</span><EnoughBar level={r.level} /><span className="figure whitespace-nowrap text-right">{r.value} <span className="text-sm text-fg-2">van {r.enough}</span><span className="sr-only"> sets</span></span>
         </button></li>)}</ul>
       <Sheet open={open !== null} onOpenChange={(o) => !o && setOpen(null)} title={open?.name ?? ""} description={open?.sum}>

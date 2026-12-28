@@ -33,12 +33,12 @@ export function StrengthTile({ trends, text }: { trends: StrengthTrend[]; /** Zo
 
 const W = 340, H = 80, PAD = 8;
 /** Het verloop in het klein. De grafiek met assen en tabel staat op de pagina erachter. */
-function Spark({ line, target }: { line: FitnessPoint[]; target: number | null }) {
+export function Spark({ line, target, label = `Doel ${dec(target ?? 0)}` }: { line: FitnessPoint[]; target: number | null; label?: string }) {
   const t = line.map((p) => Date.parse(p.date)), all = [...line.map((p) => p.value), ...(target ? [target] : [])], lo = Math.min(...all), hi = Math.max(...all), long = t.at(-1)! - t[0] || 1, high = hi - lo || 1;
   const x = (n: number) => PAD + ((n - t[0]) / long) * (W - 2 * PAD), y = (v: number) => H - PAD - ((v - lo) / high) * (H - 2 * PAD - (target ? 12 : 0));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Van ${dec(line[0].value)} naar ${dec(line.at(-1)!.value)}${target ? `, doel ${dec(target)}` : ""}`} className="mt-2 w-full">
-      {target && <><line x1="0" x2={W} y1={y(target)} y2={y(target)} stroke="var(--fg-2)" strokeDasharray="5 4" /><text x={W} y={y(target) - 6} textAnchor="end" fontSize="12" fill="var(--fg-2)">Doel {dec(target)}</text></>}
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Van ${dec(line[0].value)} naar ${dec(line.at(-1)!.value)}${target ? `, ${label.toLowerCase()}` : ""}`} className="mt-2 w-full">
+      {target && <><line x1="0" x2={W} y1={y(target)} y2={y(target)} stroke="var(--fg-2)" strokeDasharray="5 4" /><text x={W} y={y(target) - 6} textAnchor="end" fontSize="12" fill="var(--fg-2)">{label}</text></>}
       <polyline points={line.map((p, i) => `${x(t[i])},${y(p.value)}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" /><circle cx={x(t.at(-1)!)} cy={y(line.at(-1)!.value)} r="4.5" fill="var(--accent)" />
     </svg>
   );

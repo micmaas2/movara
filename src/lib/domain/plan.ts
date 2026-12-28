@@ -29,7 +29,7 @@ const CARDIO = "/analyse?deel=cardio";
 /** De volgorde van het rondje langs de apparaten. Wat hier niet in staat, komt daarna. */
 const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
 /** Voor je schouders en armen, want die krijgen in het rondje alleen hulpwerk. Deed je er zelf al een andere oefening voor, dan gaat die voor. */
-const EXTRAS: { muscle: MuscleId; slug: string; name: string }[] = [
+export const EXTRAS: { muscle: MuscleId; slug: string; name: string }[] = [
   { muscle: "shoulders", slug: "shoulder-press-machine", name: "Shoulder press" }, { muscle: "biceps", slug: "dumbbell-curl", name: "Dumbbell curl" }, { muscle: "triceps", slug: "triceps-pushdown", name: "Triceps pushdown" },
 ];
 export const place = (id: string) => (ROUND.indexOf(id) + 1 || ROUND.length + 1);

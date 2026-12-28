@@ -53,5 +53,5 @@ export function PushSwitch() {
     } catch (e) { set(!v); toast.error(e instanceof Error && e.name === "Error" ? e.message : "Aanzetten lukte niet. Probeer het later nog eens."); }
     finally { setBusy(false); }
   };
-  return <Switch checked={on} onChange={(v) => void change(v)} label="Verslag na een training" hint="Een korte melding met je resultaten en waar je de volgende keer op let. Komt als de training is opgehaald, soms pas uren later. De melding is ook op je vergrendelscherm te lezen." />;
+  return <Switch checked={on} onChange={(v) => void change(v)} label="Verslag na een training" hint="Komt soms pas uren later. Ook te lezen op je vergrendelscherm." />;
 }

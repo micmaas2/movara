@@ -1,4 +1,4 @@
-import { averagePerWeek, inMonth, inWeek, totals } from "./activity-stats";
+import { inMonth, inWeek, totals } from "./activity-stats";
 import { movingAverage, weeklySlope, weightVerdict, type DayValue } from "./body";
 import { addDays, addMonths, daysInMonth, monthStart, weekStart } from "./dates";
 import { ENOUGH_TEXT, enoughSets, FOCUS, performance, progress, round, setsPerTraining, stagnation, weeklyMuscleSets } from "./strength";
@@ -308,15 +308,6 @@ export function analyse(d: CoachData): Insight[] {
     .filter((x): x is Insight => x !== null).sort((a, b) => b.priority - a.priority);
 }
 
-/** Hooguit drie verbeterpunten tegelijk, en niet drie keer hetzelfde onderwerp. */
-export function improvements(all: Insight[], max = 3): Insight[] {
-  const out: Insight[] = [];
-  for (const i of all.filter((x) => x.tone === "attention")) {
-    if (out.length < max && !out.some((o) => o.topic === i.topic)) out.push(i);
-  }
-  return out;
-}
-
 /* ------------------------------------------------------- Meetbare grootheden */
 
 export type Metric = { label: string; unit: string; value: number | null; better: "up" | "down" | "none"; tolerance: number };
@@ -342,10 +333,14 @@ export function metric(d: CoachData, key: string): Metric | null {
     }
     case "sets":
       return MUSCLE_IDS.includes(arg as MuscleId)
-        ? { label: `Sets ${MUSCLE_LABEL[arg as MuscleId].toLowerCase()} per week`, unit: "", value: weeklyMuscleSets(d.lifts, d.today)[arg as MuscleId].sets, better: "up", tolerance: 1 } : null;
+        ? { label: `Sets ${MUSCLE_LABEL[arg as MuscleId].toLowerCase()} per week`, unit: "", value: weeklyMuscleSets(d.lifts, d.today)[arg as MuscleId].sets, better: "up", tolerance: 0.5 } : null;
     case "test": {
       const h = d.tests.filter((t) => t.exerciseSlug === arg), last = h.at(-1);
       return last ? { label: `${last.exerciseName}, krachtmeting`, unit: "kg", value: last.date > since(42) ? last.kg : null, better: "up", tolerance: last.kg * 0.01 } : null;
+    }
+    case "vo2max": {
+      const p = d.activities.filter((a) => a.vo2max && a.date > since(42) && a.date <= d.today).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1);
+      return { label: "VO2 max", unit: "", value: p?.vo2max ?? null, better: "up", tolerance: 0.3 };
     }
     case "e1rm": {
       const h = d.lifts.filter((l) => l.exerciseSlug === arg);
@@ -362,82 +357,4 @@ export function judge(baseline: number | null, m: Metric | null): Outcome {
   if (baseline === null || !m || m.value === null || m.better === "none") return "unknown";
   const delta = (m.value - baseline) * (m.better === "up" ? 1 : -1);
   return delta > m.tolerance ? "improved" : delta < -m.tolerance ? "worse" : "unchanged";
-}
-
-/* ----------------------------------------------------------- Vaste vragen */
-
-export const QUESTIONS = [
-  { id: "spiermassa", q: "Waarom bouw ik weinig spiermassa op?", topics: ["voeding", "gewicht", "spieren", "kracht", "herstel"] },
-  { id: "sterker", q: "Waarom word ik niet sterker?", topics: ["kracht", "frequentie", "herstel", "voeding"] },
-  { id: "achterblijvers", q: "Welke spiergroepen blijven achter?", topics: ["spieren"] },
-  { id: "volume", q: "Is mijn trainingsvolume voldoende?", topics: ["spieren"] },
-  { id: "genoeg", q: "Train ik voldoende?", topics: ["frequentie", "belasting"] },
-  { id: "eiwit", q: "Is mijn eiwitinname goed?", topics: ["voeding"] },
-  { id: "gewicht", q: "Past mijn gewichtstrend bij mijn doel?", topics: ["gewicht"] },
-  { id: "balans", q: "Loop ik te veel in verhouding tot mijn krachttraining?", topics: ["belasting"] },
-  { id: "herstel", q: "Herstel ik voldoende?", topics: ["herstel", "belasting"] },
-  { id: "vooruit", q: "Welke oefeningen gaan vooruit?", topics: ["kracht"] },
-  { id: "stagnatie", q: "Waar stagneer ik?", topics: ["kracht"] },
-  { id: "veranderen", q: "Wat moet ik veranderen?", topics: ["kracht", "spieren", "voeding", "gewicht", "herstel", "belasting", "frequentie"] },
-] as const satisfies readonly { id: string; q: string; topics: readonly Topic[] }[];
-
-export type Answer = { text: string; facts: { label: string; value: string }[]; insights: Insight[] };
-
-/** Antwoord zonder AI, volledig uit berekende gegevens. */
-export function answer(id: string, d: CoachData): Answer | null {
-  const q = QUESTIONS.find((x) => x.id === id);
-  if (!q) return null;
-  const all = analyse(d).filter((i) => (q.topics as readonly Topic[]).includes(i.topic));
-  const attention = improvements(all), t4 = totals(d.activities.filter((a) => a.date > addDays(d.today, -28)));
-  const facts: Answer["facts"] = [];
-  const w = weeklyMuscleSets(d.lifts, d.today, 4), sorted = [...MUSCLE_IDS].sort((a, b) => w[a].sets - w[b].sets);
-  const none = (what: string) => `Daar kan ik nog niets over zeggen. ${what}`;
-  const lead = (fine: string, missing: string, enough: boolean) => (attention.length ? attention[0].observation : enough ? fine : none(missing));
-  const enoughLifts = new Set(d.lifts.filter((l) => !l.loose && l.date > addDays(d.today, -28)).map((l) => l.workoutId)).size >= 4;
-
-  switch (id) {
-    case "achterblijvers": case "volume":
-      if (!enoughLifts) return { text: none("Registreer eerst minstens vier krachttrainingen met sets binnen vier weken."), facts, insights: [] };
-      facts.push(...sorted.slice(0, id === "volume" ? 10 : 4).map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} sets per week` })));
-      return { text: attention.length ? attention[0].observation : `Alle spiergroepen krijgen per week genoeg: minstens ${ENOUGH_TEXT}. Voor maximale spiergroei is ongeveer 10 tot 20 een gangbare richtlijn, dus de onderste in deze lijst hebben de meeste ruimte.`, facts, insights: attention };
-    case "vooruit": case "stagnatie": {
-      const rows: { name: string; change: number; stalled: boolean; days: number }[] = [];
-      for (const t of strengthTrends(d.tests, d.today)) rows.push({ name: t.name, change: t.change ?? 0, stalled: t.stalledWeeks !== null, days: (t.stalledWeeks ?? 0) * 7 });
-      for (const h of untested(d)) {
-        if (h.at(-1)!.date < addDays(d.today, -28)) continue;
-        const p = progress(h, d.today), s = stagnation(h);
-        if (p || s) rows.push({ name: h[0].exerciseName, change: p?.change ?? 0, stalled: !!s?.stalled, days: s?.days ?? 0 });
-      }
-      if (!rows.length) return { text: none("Ik heb per oefening minstens vier trainingen nodig."), facts, insights: [] };
-      const pick = id === "vooruit" ? rows.filter((r) => r.change >= 0.02 && !r.stalled).sort((a, b) => b.change - a.change) : rows.filter((r) => r.stalled).sort((a, b) => b.days - a.days);
-      facts.push(...pick.slice(0, 6).map((r) => ({ label: r.name, value: id === "vooruit" ? `+${n1(r.change * 100)}% in 12 weken` : `${Math.floor(r.days / 7)} weken zonder verbetering` })));
-      return {
-        text: id === "vooruit" ? (pick.length ? `${pick.length} van je ${rows.length} gevolgde oefeningen gaan duidelijk vooruit.` : "Geen van je gevolgde oefeningen laat op dit moment duidelijke vooruitgang zien.")
-          : pick.length ? `Je staat stil bij ${list(pick.slice(0, 4).map((r) => r.name))}.` : "Je stagneert nergens. Bij alle gevolgde oefeningen was er de afgelopen vier weken een verbetering.",
-        facts, insights: all.filter((i) => (id === "vooruit" ? i.tone === "positive" : i.tone === "attention")).slice(0, 3),
-      };
-    }
-    case "genoeg": {
-      const perWeek = averagePerWeek(d.activities, addDays(d.today, -27), d.today);
-      facts.push({ label: "Sportmomenten per week", value: n1(perWeek) }, { label: "Krachttrainingen per week", value: n1(t4.byCategory.strength.count / 4) }, { label: "Actieve tijd per week", value: `${n1(t4.seconds / 4 / 3600)} u` });
-      const ok = t4.seconds / 4 / 60 >= 150 && t4.byCategory.strength.count / 4 >= 2;
-      return { text: attention.length ? attention[0].observation : t4.count === 0 ? none("Er zijn in de laatste vier weken geen activiteiten geregistreerd.") : ok ? "Ja. Je zit boven 150 minuten beweging en twee krachttrainingen per week, wat de algemene beweegrichtlijn vraagt." : "Je zit nog onder 150 minuten beweging of twee krachttrainingen per week. Dat is een goed eerste doel.", facts, insights: attention };
-    }
-    case "balans":
-      facts.push({ label: "Hardlopen", value: `${n1(t4.byCategory.run.seconds / 4 / 3600)} u per week` }, { label: "Kracht", value: `${n1(t4.byCategory.strength.seconds / 4 / 3600)} u per week` });
-      return { text: attention.length ? attention[0].observation : t4.count ? `Nee. De verhouding past bij je doel ${GOAL_LABEL[d.goal].toLowerCase()}.` : none("Er zijn nog te weinig activiteiten."), facts, insights: attention };
-    case "eiwit": {
-      const p = d.protein.filter((x) => x.date > addDays(d.today, -15) && x.date < d.today);
-      if (p.length) facts.push({ label: "Gemiddeld per dag", value: `${Math.round(avg(p.map((x) => x.grams))!)} g` }, { label: "Doel", value: `${d.proteinGoal} g` }, { label: "Geregistreerde dagen", value: `${p.length} van 14` });
-      return { text: all[0]?.observation ?? (p.length >= 5 ? "Je zit net onder je doel. Dat verschil is klein genoeg om je geen zorgen over te maken." : none("Registreer je eiwit op minstens vijf dagen binnen twee weken.")), facts, insights: attention };
-    }
-    case "gewicht":
-      return { text: all[0]?.observation ?? none("Ik heb minstens vijf wegingen over twee weken nodig."), facts: all[0]?.evidence ?? [], insights: attention };
-    case "herstel":
-      return { text: lead("Je slaap en ervaren herstel geven geen reden om minder te trainen.", "Vul een paar dagen je slaap en herstel in.", d.sleep.filter((s) => s.date > addDays(d.today, -7)).length >= 3), facts: attention[0]?.evidence ?? [], insights: attention };
-    case "veranderen":
-      return { text: attention.length ? `Dit zijn de ${attention.length === 1 ? "belangrijkste stap" : `${attention.length} stappen met waarschijnlijk het meeste effect`}. Begin met de eerste.` : enoughLifts ? "Er springt niets uit. Houd je huidige aanpak vol en kijk over twee weken opnieuw." : none("Registreer eerst een paar weken je training en voeding."), facts, insights: attention };
-    default:
-      return { text: attention.length ? `Uit je gegevens komen ${attention.length === 1 ? "één mogelijke verklaring" : `${attention.length} mogelijke verklaringen`}. ${attention[0].observation}` : enoughLifts ? "Je gegevens laten geen duidelijke rem zien. Spieropbouw gaat langzaam: beoordeel het over maanden, met metingen en kracht samen." : none("Registreer eerst minstens vier weken training, voeding en gewicht."), facts, insights: attention };
-  }
 }

@@ -2,18 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { CoachData } from "@/lib/domain/insights";
 import type { ActivityRow } from "@/lib/domain/types";
 import { progressRows } from "@/lib/domain/verdict";
-import { goalWeeks, lastWeek } from "@/lib/domain/week-goal";
+import { lastWeek } from "@/lib/domain/week-goal";
 
-const today = "2026-12-27", goal = { strength: 2, cardio: 1 }; // Een zondag.
+const today = "2026-12-27"; // Een zondag.
 const act = (category: ActivityRow["category"], date: string, minutes: number, more: Partial<ActivityRow> = {}) => ({ id: `${category}${date}`, category, date, icon: category, durationS: minutes * 60, distanceM: null, avgHr: null, ...more }) as ActivityRow;
 
 describe("weekdoel", () => {
   it("telt dagen, en kort infietsen niet als cardio", () => {
     expect(lastWeek([act("strength", today, 60), act("strength", today, 30), act("ride", today, 9), act("ride", "2026-12-21", 15), act("strength", "2026-12-20", 60)], today)).toEqual({ strength: 1, cardio: 1 });
-  });
-  it("kijkt terug over volledige weken sinds je eerste activiteit", () => {
-    const rows = [act("strength", "2026-12-14", 60), act("strength", "2026-12-20", 60), act("ride", "2026-12-17", 30), act("strength", "2026-12-10", 60), act("run", today, 30)];
-    expect(goalWeeks(rows, today, goal)).toEqual({ met: 1, total: 2 }); expect(goalWeeks([], today, goal)).toEqual({ met: 0, total: 0 });
   });
 });
 describe("onderdelen van Analyse", () => {

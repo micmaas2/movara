@@ -44,6 +44,13 @@ export function Section({ title, sub, action, children, className }: { title: st
     </section>
   );
 }
+/** Wat je zelden nodig hebt, dicht tot je erop tikt. Eén keer per pagina, onderaan. */
+export const Advanced = ({ children }: { children: ReactNode }) => (
+  <details data-testid="geavanceerd" className="group mt-8">
+    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl border bg-card px-4 font-semibold hover:bg-raised [&::-webkit-details-marker]:hidden">Geavanceerd<ChevronRight aria-hidden className="size-5 text-fg-3 transition-transform duration-150 group-open:rotate-90" strokeWidth={1.75} /></summary>
+    <div className="mt-6">{children}</div>
+  </details>
+);
 export const More = ({ href, children }: { href: string; children: ReactNode }) => (
   <Link href={href} className="-my-2 inline-flex min-h-10 shrink-0 items-center gap-0.5 text-sm font-medium text-fg-2 hover:text-fg">{children}<ChevronRight className="size-4" /></Link>
 );

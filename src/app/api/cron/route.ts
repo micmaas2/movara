@@ -1,5 +1,5 @@
 import { bearerOk } from "@/lib/auth";
-import { ensureInsights } from "@/server/coach";
+import { evaluateFocus } from "@/server/coach";
 import { loadContext } from "@/server/context";
 import { garminConfigured, syncGarmin } from "@/server/integrations/garmin";
 
@@ -11,5 +11,5 @@ export async function GET(req: Request) {
   const ctx = await loadContext(false);
   let garmin = "niet ingesteld";
   if (garminConfigured()) garmin = await syncGarmin(ctx, 7).catch((e: Error) => `mislukt: ${e.message}`);
-  return Response.json({ ok: true, garmin, insights: await ensureInsights(ctx) });
+  return Response.json({ ok: true, garmin, evaluated: await evaluateFocus(ctx) });
 }

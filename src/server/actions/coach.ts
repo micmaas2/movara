@@ -2,26 +2,21 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { metric } from "@/lib/domain/insights";
+import { focusChoices, track } from "@/lib/domain/focus";
 import { action, UserError } from "../action";
-import { evaluationDate } from "../coach";
+import { evaluationDate, fitnessAim } from "../coach";
 import { coachData } from "../queries";
 
-const Id = z.object({ id: z.uuid() });
-export const dismissInsight = action(Id, async (i, ctx) => { await db.update(s.coachInsights).set({ dismissedAt: new Date() }).where(and(eq(s.coachInsights.id, i.id), eq(s.coachInsights.profileId, ctx.profileId))); });
-
-/** Neemt een advies aan en legt de beginwaarde vast, zodat het effect later te beoordelen is. */
-export const acceptAdvice = action(Id, async (i, ctx) => {
-  const [n] = await db.select().from(s.coachInsights).where(and(eq(s.coachInsights.id, i.id), eq(s.coachInsights.profileId, ctx.profileId)));
-  if (!n) throw new UserError("Dit inzicht bestaat niet meer.");
-  const open = await db.select({ metric: s.coachRecommendations.metric, title: s.coachRecommendations.title }).from(s.coachRecommendations).where(and(eq(s.coachRecommendations.profileId, ctx.profileId), eq(s.coachRecommendations.status, "open")));
-  if (open.some((o) => (n.metric ? o.metric === n.metric : o.title === n.title))) throw new UserError("Je werkt al aan dit advies.");
-  if (open.length >= 3) throw new UserError("Je hebt al drie adviezen lopen. Rond er eerst een af.");
-  const m = n.metric ? metric(await coachData(ctx), n.metric) : null, evaluateOn = evaluationDate(ctx.today);
-  await db.insert(s.coachRecommendations).values({ profileId: ctx.profileId, insightId: n.id, title: n.title, action: n.nextStep, metric: n.metric, baseline: m?.value ?? null, startedOn: ctx.today, evaluateOn });
-  return { evaluateOn };
+const open = (profileId: string) => and(eq(s.coachRecommendations.profileId, profileId), eq(s.coachRecommendations.status, "open"));
+/** Begint met één ding en legt de stand van nu vast. Waar je al aan werkte, stopt daarmee. */
+export const startFocus = action(z.object({ metric: z.string().max(80) }), async (i, ctx) => {
+  const [d, aim] = await Promise.all([coachData(ctx), fitnessAim(ctx)]), c = focusChoices(d, aim).find((x) => x.metric === i.metric);
+  if (!c) throw new UserError("Deze keuze past niet meer bij je laatste gegevens. Kies opnieuw.");
+  const row = { title: c.title, metric: c.metric, baseline: c.value, startedOn: ctx.today, evaluateOn: evaluationDate(ctx.today) };
+  await db.transaction(async (tx) => {
+    await tx.update(s.coachRecommendations).set({ status: "stopped" }).where(open(ctx.profileId));
+    await tx.insert(s.coachRecommendations).values({ ...row, profileId: ctx.profileId, action: track(d, row, aim)?.step ?? c.title });
+  });
 });
-const own = (id: string, profileId: string) => and(eq(s.coachRecommendations.id, id), eq(s.coachRecommendations.profileId, profileId));
-export const stopAdvice = action(Id, async (i, ctx) => { await db.update(s.coachRecommendations).set({ status: "stopped" }).where(own(i.id, ctx.profileId)); });
-export const extendAdvice = action(Id, async (i, ctx) => { await db.update(s.coachRecommendations).set({ status: "open", evaluateOn: evaluationDate(ctx.today) }).where(own(i.id, ctx.profileId)); });
+export const stopFocus = action(z.object({}), async (_, ctx) => { await db.update(s.coachRecommendations).set({ status: "stopped" }).where(open(ctx.profileId)); });
 export const clearChat = action(z.object({}), async (_, ctx) => { await db.delete(s.coachMessages).where(eq(s.coachMessages.profileId, ctx.profileId)); });
