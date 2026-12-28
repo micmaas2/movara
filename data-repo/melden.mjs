@@ -12,7 +12,9 @@ function vastleggen(tekst) {
   if (TEST) return;
   git("add", "-A", "inbox", "meldingen");
   try { git("diff", "--cached", "--quiet"); return; } catch { /* er is iets veranderd */ }
-  git("commit", "-m", tekst); git("pull", "--rebase", "-X", "theirs"); git("push");
+  git("commit", "-m", tekst);
+  // De app kan op hetzelfde moment bewaren, dan is een tweede poging nodig.
+  for (let i = 1; ; i++) try { git("pull", "--rebase", "-X", "theirs"); git("push"); return; } catch (e) { if (i === 5) throw e; execFileSync("sleep", [String(i * 2)]); }
 }
 
 /** Verstuurt wat er nog niet gemeld is. `bezig`: de training van vandaag kan nog doorgaan, dus daar komt nu niets over. */

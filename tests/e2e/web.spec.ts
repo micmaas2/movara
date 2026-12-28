@@ -145,11 +145,13 @@ test("COMMIT uit de repo wordt een training met sets, en alleen een vollediger v
 
 test("COMMIT geeft een training die doorloopt een nieuwe code, en die vervangt de kortere versie", async () => {
   const time = (t: string) => `${iso(13)}T${t}:00Z`, set = { reps: { value: 10 }, weight: { value: 47, unit: "kg" } }, source = { code: "fitness_machine" };
-  const lift = (code: string, name: string, t: string, n: number) => ({ code, name, completedAt: time(t), source, attributes: { sets_of_reps_and_weight_or_duration_and_weight: Array(n).fill(set) } }), bike = { code: "e3", name: "Bike Ergometer", completedAt: time("12:00"), source, attributes: { duration: { value: 1200, unit: "sec" } } };
+  const lift = (code: string, name: string, t: string, n: number, reps = 10) => ({ code, name, completedAt: time(t), source, attributes: { sets_of_reps_and_weight_or_duration_and_weight: Array(n).fill({ ...set, reps: { value: reps } }) } }), bike = { code: "e3", name: "Bike Ergometer", completedAt: time("12:00"), source, attributes: { duration: { value: 1200, unit: "sec" } } };
   const put = (sha: string, code: string, t: string, exercises: unknown[]) => repo.set("inbox/commit.json", { sha, content: Buffer.from(JSON.stringify({ at: new Date().toISOString(), workouts: [{ code, completedAt: time(t), timezone: "Europe/Amsterdam", exercises }] })).toString("base64") }), before = count("workouts");
   put("n1", "e2", "11:39", [lift("e1", "EGYM Chest Press", "11:26", 1), lift("e2", "EGYM Leg Press", "11:39", 1)]); await save(page); expect(count("workouts")).toBe(before + 1);
-  put("n2", "e3", "12:00", [lift("e1", "EGYM Chest Press", "11:26", 2), lift("e2", "EGYM Leg Press", "11:39", 1), bike]); await save(page); expect(count("workouts")).toBe(before + 1);
-  await page.goto(`/#/verslag?dag=${iso(13)}`); await expect(page.getByText("3 sets op 2 apparaten")).toBeVisible(); await expect(page.getByText("20 min", { exact: true }).first()).toBeVisible();
+  put("n2", "e3", "12:00", [lift("e1", "EGYM Chest Press", "11:26", 2), lift("e2", "EGYM Leg Press", "11:39", 1), lift("e4", "EGYM Leg Extension", "11:42", 1), lift("e5", "EGYM Leg Curl", "11:45", 1, 5), bike]); await save(page); expect(count("workouts")).toBe(before + 1);
+  await page.goto(`/#/verslag?dag=${iso(13)}`); await expect(page.getByText("5 sets op 4 apparaten")).toBeVisible(); await expect(page.getByText("20 min", { exact: true }).first()).toBeVisible();
+  // Te zwaar op één apparaat: de volgende keer lichter, met de uitleg achter een tik.
+  await page.getByTestId("volgende").first().click(); await expect(page.getByRole("dialog").locator("p").first()).toBeVisible(); await page.getByRole("button", { name: "Sluiten" }).click();
 });
 
 test("back-upbestand, en eerder gemaakte foto's blijven bewaard", async ({ browser }) => {
@@ -204,7 +206,7 @@ test("melding met verslag: aanzetten, versturen vanuit de repo, tonen en openen"
   // Wat de service worker bij een tik naar een open venster stuurt.
   await save(page); await page.evaluate((open) => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open } })), JSON.parse(message).url as string);
   await expect(page.getByRole("heading", { name: "Je loop" })).toBeVisible(); await expect(page.getByText("6:40", { exact: true })).toBeVisible();
-  await page.getByTestId("volgende").first().click(); await expect(page.getByRole("dialog").locator("p").first()).toBeVisible(); await page.getByRole("button", { name: "Sluiten" }).click();
+  await expect(page.getByTestId("volgende")).toHaveCount(0);
 
   await page.goto("/#/instellingen/integraties"); await page.getByRole("switch", { name: "Verslag na een training" }).click(); await expect.poll(() => repo.has("meldingen/toestel.json")).toBe(false); push.close();
 });

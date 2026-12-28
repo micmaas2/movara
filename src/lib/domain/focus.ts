@@ -4,6 +4,7 @@ import { metric, untested, type CoachData } from "./insights";
 import { cleanName } from "./loose-sets";
 import { muscleAttention } from "./muscle-attention";
 import { EXTRAS, gymPlan } from "./plan";
+import { judge } from "./sport-tip";
 import { ARMS, enoughSets, FOCUS, muscleStats, performance, round, setsPerTraining, stagnation } from "./strength";
 import { strengthTrends } from "./strength-tests";
 import { MUSCLE_IDS, MUSCLE_LABEL, type MuscleId } from "./types";
@@ -41,8 +42,10 @@ function strengthLine(d: CoachData, key: string): { name: string; line: Point[];
   const h = d.lifts.filter((l) => l.exerciseSlug === slug && l.date > from && l.date <= d.today).sort((a, b) => a.date.localeCompare(b.date)), line = h.flatMap((l) => { const value = performance(l); return value === null ? [] : [{ date: l.date, value: round(value) }]; });
   return line.length ? { name: cleanName(h[0].exerciseName), line, best: Math.max(...line.map((p) => p.value)), unit: h[0].bodyweight ? "keer" : "kg" } : null;
 }
+/** Een apparaat dat stilstaat. Alleen als er achter Gym ook iets voor klaarstaat: net zwaarder of lichter gezet krijgt eerst de tijd. */
 function stalled(d: CoachData): Choice | null {
-  const t = strengthTrends(d.tests, d.today).filter((x) => x.stalledWeeks !== null).sort((a, b) => b.stalledWeeks! - a.stalledWeeks! || (a.change ?? 0) - (b.change ?? 0))[0];
+  const { by, stuck, weak } = judge(d), ready = new Set([...stuck, ...weak].map((x) => x.slug));
+  const t = strengthTrends(d.tests, d.today).filter((x) => x.stalledWeeks !== null && (!by.has(x.slug) || ready.has(x.slug))).sort((a, b) => b.stalledWeeks! - a.stalledWeeks! || (a.change ?? 0) - (b.change ?? 0))[0];
   const h = t ? null : untested(d).filter((x) => x.at(-1)!.date > addDays(d.today, -21) && stagnation(x)?.stalled).sort((a, b) => +b[0].compound - +a[0].compound)[0], key = t ? `test:${t.slug}` : h ? `e1rm:${h[0].exerciseSlug}` : null, s = key && strengthLine(d, key);
   return key && s ? { metric: key, title: s.name, value: s.line.at(-1)!.value, sub: `${s.unit}, je beste was ${n1(s.best)}`, line: s.line, target: s.best } : null;
 }

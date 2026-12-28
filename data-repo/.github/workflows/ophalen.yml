@@ -36,8 +36,9 @@ jobs:
           test -d inbox || exit 0
           git add inbox
           git commit -m "Nieuwe gegevens opgehaald" || exit 0
-          git pull --rebase -X theirs
-          git push
+          # De app kan op hetzelfde moment bewaren, dan is een tweede poging nodig.
+          for i in 1 2 3 4 5; do git pull --rebase -X theirs && git push && exit 0; sleep $((i * 2)); done
+          exit 1
       # Pas na het bewaren, zodat het verslag er al staat als je op de melding tikt.
       - if: ${{ !cancelled() }}
         id: melden

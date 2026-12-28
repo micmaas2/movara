@@ -22,6 +22,10 @@ describe("kiezen waar je aan werkt", () => {
     expect(all.map((c) => [c.metric, c.sub])).toEqual([["sets:shoulders", "van 4 sets per week"], ["test:row", "kg, je beste was 129"], ["vo2max", "VO2 max, doel 47"]]);
     expect(focusChoices(data({ activities: [run] }), 45)).toEqual([]);
   });
+  it("laat een apparaat dat je net zwaarder zette met rust", () => {
+    const row = (date: string, weightKg: number) => ({ ...lift("lower_back", date, 1), exerciseId: "row", exerciseSlug: "row", exerciseName: "Seated row", incrementKg: 1, repMax: 10, sets: [{ weightKg, reps: 10, rir: null, isWarmup: false }] }) as unknown as LiftSession, keys = (lifts: LiftSession[]) => focusChoices(data({ lifts, tests: still }), null).map((c) => c.metric);
+    expect(keys([row(days[1], 104), row(days[2], 104), row(days[3], 104)])).toContain("test:row"); expect(keys([row(days[1], 90), row(days[2], 104), row(days[3], 104)])).not.toContain("test:row");
+  });
   it("kiest niets zonder gegevens", () => expect(focusChoices(data({}), 47)).toEqual([]));
 });
 describe("volgen", () => {

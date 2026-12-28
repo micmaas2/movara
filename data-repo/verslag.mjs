@@ -732,7 +732,7 @@ function trainingReport(all, date) {
   const enough = acts.reduce((n2, a) => n2 + a.durationS, 0) >= CARDIO_MIN_S, parts = [...lift ? ["strength"] : [], ...enough ? ["cardio"] : []];
   if (!parts.length) return null;
   const main = acts[0]?.category, kind = main === "run" || main === "ride" ? main : "other", won = followed(all, date).slice(0, 2);
-  const s = lift ? tipsFor(d, "strength") : [], c = enough ? tipsFor(d, kind) : [], next = lift && enough ? [s[0], c[0]] : [...s, ...c].slice(0, 2);
+  const s = lift ? tipsFor(d, "strength") : [], c = enough ? tipsFor(d, kind).filter((t) => t.key !== "run_more" && t.key !== "run_start") : [], next = lift && enough ? [s[0], c[0]] : [...s, ...c].slice(0, 2);
   return { date, title: lift && enough ? "Je krachttraining en cardio" : lift ? "Je krachttraining" : `Je ${acts.length === 1 && kind === "run" ? "loop" : acts.length === 1 && kind === "ride" ? "rit" : "cardio"}`, parts, results: [...lift ? [lift] : [], ...acts.map((a) => cardio(a, d))], won, next: next.filter((t) => !!t) };
 }
 function reportPush(r, part) {

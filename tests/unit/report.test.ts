@@ -33,10 +33,13 @@ describe("een tip opvolgen", () => {
 describe("verslag", () => {
   it("vergelijkt met de vorige keer en noemt waar je op let", () => {
     const r = trainingReport(data({ lifts: [...steady, lift("Press", "2026-12-26", 66, [12])], activities: [run("2026-12-20"), run("2026-12-26", { durationS: 2280, vo2max: 46 })] }), "2026-12-26")!;
-    expect(r).toMatchObject({ title: "Je krachttraining en cardio", parts: ["strength", "cardio"] }); expect(r.next).toHaveLength(2);
+    expect(r).toMatchObject({ title: "Je krachttraining en cardio", parts: ["strength", "cardio"] }); expect(r.next.map((t) => t.key)).toEqual(["add:shoulders"]);
     expect(r.results[0]).toMatchObject({ value: "1 oefening, 1 set", notes: ["Press: 12 keer 66 kg, vorige keer 12 keer 63 kg"] });
     expect(r.results[1].notes).toEqual(["6:20 per kilometer, vorige keer 6:40 per kilometer", "Hartslag gemiddeld 150", "VO2 max 46"]);
     expect(reportPush(r, "cardio").title).toBe("Verslag van zaterdag: hardlopen");
+  });
+  it("zegt nooit dat je vaker moet gaan", () => {
+    expect(trainingReport(data({ activities: [run("2026-12-26")] }), "2026-12-26")!.next).toEqual([]);
   });
   it("kijkt niet vooruit, en slaat een korte warming-up over", () => {
     expect(trainingReport(data({ lifts: [...steady, lift("Press", "2026-12-26", 80, [12])] }), "2026-12-18")!.results[0].notes).toEqual(["Nergens zwaarder dan de vorige keer"]);
