@@ -40,7 +40,9 @@ const screen = (x: number, y: number): Part[] => [frame(4, [x, y], [x + 6, FLOOR
 /** Het kleine plaatje: alleen iemand, de zitting en het deel dat beweegt, vierkant om het lichaam heen. */
 export function small(slug: string): { parts: Frame; box: string } {
   const parts = FIGURES[slug].draw(1).filter((p) => p.kind !== "frame"), x = parts.filter((p) => p.kind === "body").flatMap((p) => [...p.d.matchAll(/[ML](-?[\d.]+)/g)].map((m) => +m[1]));
-  return { parts, box: `${((Math.min(...x) + Math.max(...x)) / 2 - 68).toFixed(0)} 16 136 136` };
+  // Wie staat is langer dan wie zit.
+  const stands = parts.some((p) => p.kind === "body") && !parts.some((p) => p.kind === "pad"), size = stands ? 148 : 136;
+  return { parts, box: `${((Math.min(...x) + Math.max(...x)) / 2 - size / 2).toFixed(0)} ${stands ? 8 : 16} ${size} ${size}` };
 }
 
 type Draw = (t: number) => Frame;
@@ -101,5 +103,20 @@ export const FIGURES: Record<string, { name: string; sit: string; go: string; dr
     name: "Biceps curl", sit: "Leun naar voren zodat je bovenarmen op het kussen rusten. Je ellebogen zitten op de hoogte van het draaipunt.", go: "Buig je armen omhoog en laat ze rustig weer zakken, met je armen op het kussen.",
     draw: (t) => { const hip: P = [66, 104], sh = from(hip, -80, TORSO), el = from(sh, 38, UPPER), a = mix(32, -88, t), hand = from(el, a, FORE - 0.5), b = body({ hip, torso: -80, hand, elbow: 1, ankle: flat(hip) });
       return [floor, tower(162, 52), ...seat(hip), frame(5, [100, 92], [100, 148]), pad(9, from(sh, 62, 14), from(from(sh, 62, 14), 38, 19)), ...b.parts, move(5, el, hand), move(9, hand)]; },
+  },
+  "dumbbell-shoulder-press": {
+    name: "Shoulder press met dumbbells", sit: "Zit met je rug recht tegen de leuning en houd de dumbbells op oorhoogte.", go: "Duw ze omhoog tot je armen bijna recht zijn en laat ze rustig weer zakken.",
+    draw: (t) => { const hip: P = [90, 106], hand: P = [mix(114, 101, t), mix(50, 20, t)], b = body({ hip, torso: -93, hand, elbow: 1, ankle: flat(hip) });
+      return [floor, ...seat(hip, -93), ...b.parts, move(5, [hand[0] - 9, hand[1]], [hand[0] + 9, hand[1]]), move(11, [hand[0] - 9, hand[1]]), move(11, [hand[0] + 9, hand[1]])]; },
+  },
+  "dumbbell-curl": {
+    name: "Biceps curl met dumbbells", sit: "Sta rechtop met je armen langs je lichaam en je handpalmen naar voren.", go: "Buig je armen omhoog en laat ze rustig weer zakken. Houd je ellebogen naast je lichaam.",
+    draw: (t) => { const hip: P = [96, 80], el: P = [100, 63], hand = from(el, mix(78, -62, t), FORE - 0.5), b = body({ hip, torso: -90, hand, elbow: 1, ankle: [96, 145], knee: [98, 113] });
+      return [floor, ...b.parts, move(5, [hand[0] - 9, hand[1]], [hand[0] + 9, hand[1]]), move(11, [hand[0] - 9, hand[1]]), move(11, [hand[0] + 9, hand[1]])]; },
+  },
+  "triceps-pushdown": {
+    name: "Triceps pushdown", sit: "Sta voor de kabel met je ellebogen naast je lichaam en pak de stang vast.", go: "Duw de stang omlaag tot je armen bijna recht zijn en laat hem rustig weer omhoog komen.",
+    draw: (t) => { const hip: P = [84, 80], el: P = [90, 63], hand = from(el, mix(-28, 72, t), FORE - 0.5), b = body({ hip, torso: -86, hand, elbow: 1, ankle: [84, 145], knee: [86, 113] });
+      return [floor, tower(160, 18), frame(5, [160, 14], [120, 14]), ...b.parts, move(3, [120, 16], hand), move(8, [hand[0] - 6, hand[1]], [hand[0] + 6, hand[1]])]; },
   },
 };

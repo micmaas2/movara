@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FitnessGoal, type Aim } from "./fitness-goal";
 import { ENOUGH_MINUTES, enoughWord, type Attention, type CardioSource } from "@/lib/domain/muscle-attention";
-import { ENOUGH_SETS } from "@/lib/domain/strength";
+import { ENOUGH_TEXT } from "@/lib/domain/strength";
 import type { StrengthTrend } from "@/lib/domain/strength-tests";
 import { MUSCLE_LABEL } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
@@ -38,7 +38,7 @@ export function StrengthPart({ data, trends }: { data: Attention; trends: Streng
     <div className="mx-auto max-w-xl">
       <Figure data={data} label="kracht" />
       {trends.length > 0 && <StrengthTrends items={trends} />}
-      {data.counted ? <Muscles tab="strength" data={data} title="Sets per spier" sub={`Gemiddeld per week, laatste vier weken. Vanaf ${ENOUGH_SETS} sets is het genoeg, en een set telt half voor spieren die meehelpen.`} />
+      {data.counted ? <Muscles tab="strength" data={data} title="Sets per spier" sub={`Gemiddeld per week, laatste vier weken. Genoeg is ${ENOUGH_TEXT}. Een set telt half voor spieren die meehelpen.`} />
         : <Nothing text={`In de laatste vier weken staan er nog geen sets. Die komen binnen via COMMIT.${data.skipped > 0 ? ` ${skippedText("strength", data.skipped)}` : ""}`} href="/instellingen/integraties" label="COMMIT koppelen" />}
     </div>
   );

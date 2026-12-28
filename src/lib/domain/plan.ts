@@ -3,62 +3,68 @@ import { clock, dateShort, kg, km } from "@/lib/format";
 import { zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
 import { BLOCKS, calmTip, fit, heavier, judge, rest, tiredTip, tipsFor, type Signal, type SportTip } from "./sport-tip";
-import { workSets } from "./strength";
-import type { LiftSession } from "./types";
+import type { LooseExercise } from "./loose-sets";
+import { ARMS, setsPerTraining, workSets } from "./strength";
+import type { LiftSession, MuscleId } from "./types";
 
-export type Move = "lighter" | "heavier" | "approach" | "more_sets" | "fewer_sets" | "same";
-export const MOVE_LABEL: Record<Move, string> = { lighter: "Lichter", heavier: "Zwaarder", approach: "Anders", more_sets: "Extra set", fewer_sets: "Set minder", same: "Zo laten" };
+export type Move = "lighter" | "heavier" | "approach" | "more_sets" | "same";
+export const MOVE_LABEL: Record<Move, string> = { lighter: "Lichter", heavier: "Zwaarder", approach: "Anders", more_sets: "Extra set", same: "Zo laten" };
+/** Hoe vaak je een apparaat vandaag doet, één set per keer. */
+export type Times = 1 | 2 | 3;
 /** `now` is wat je vandaag doet, `why` waarom. */
-export type MachineAdvice = { id: string; name: string; move: Move; now: string; why: string };
-/** `first` gaat over rust nemen en staat boven alles. */
-/** Een ronde is één keer langs alle apparaten, één set per apparaat. */
-export type Rounds = { n: 1 | 2 | 3; why: string };
-export type GymPlan = { first: SportTip | null; rounds: Rounds | null; machines: MachineAdvice[]; strength: SportTip[]; cardio: SportTip[] };
+export type MachineAdvice = { id: string; name: string; times: Times; move: Move; now: string; why: string };
+/** Een oefening buiten het rondje, die je zelf vastlegt. `advice` ontbreekt zolang je hem nog niet deed. */
+export type Extra = { slug: string; name: string; times: Times; mine: LooseExercise | null; advice: MachineAdvice | null };
+/** `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. */
+export type GymPlan = { first: SportTip | null; how: string; machines: MachineAdvice[]; extras: Extra[]; strength: SportTip[]; cardio: SportTip[] };
 
 const CARDIO = "/analyse?deel=cardio";
 /** De volgorde van het rondje langs de apparaten. Wat hier niet in staat, komt daarna. */
 const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
+/** Voor je schouders en armen, want die krijgen in het rondje alleen hulpwerk. Deed je er zelf al een andere oefening voor, dan gaat die voor. */
+const EXTRAS: { muscle: MuscleId; slug: string; name: string }[] = [
+  { muscle: "shoulders", slug: "shoulder-press-machine", name: "Shoulder press" }, { muscle: "biceps", slug: "dumbbell-curl", name: "Dumbbell curl" }, { muscle: "triceps", slug: "triceps-pushdown", name: "Triceps pushdown" },
+];
 const place = (id: string) => (ROUND.indexOf(id) + 1 || ROUND.length + 1);
-const times = (n: number) => `${n} ${n === 1 ? "set" : "sets"}`;
 /** Zakken je herhalingen binnen drie of meer sets ver weg, dan voegt de laatste set weinig toe. */
 function dropsOff(l: LiftSession | undefined) {
   const s = l ? workSets(l) : [], first = s[0], last = s.at(-1);
   return s.length >= 3 && first.weightKg === last!.weightKg && last!.reps <= first.reps * 0.6 ? { sets: s.length, first: first.reps, last: last!.reps } : null;
 }
 
-/** Hoeveel rondes je per training deed, de laatste eerst. Alleen trainingen waarin je echt het rondje deed. */
-function roundsDone(d: CoachData): { date: string; n: number }[] {
-  const by = new Map<string, Map<string, number>>();
-  for (const l of d.lifts) if (ROUND.includes(l.exerciseSlug) && l.date <= d.today) { const m = by.get(l.date) ?? by.set(l.date, new Map()).get(l.date)!; m.set(l.exerciseSlug, (m.get(l.exerciseSlug) ?? 0) + workSets(l).length); }
-  return [...by].filter(([, m]) => m.size >= 5).map(([date, m]) => { const s = [...m.values()].sort((a, b) => a - b); return { date, n: s[(s.length - 1) >> 1] }; }).sort((a, b) => b.date.localeCompare(a.date));
+/** De laatste dag waarop je echt het rondje deed. */
+function lastRound(d: CoachData) {
+  const by = new Map<string, Set<string>>();
+  for (const l of d.lifts) if (ROUND.includes(l.exerciseSlug) && l.date <= d.today && workSets(l).length) by.set(l.date, (by.get(l.date) ?? new Set()).add(l.exerciseSlug));
+  return [...by].filter(([, m]) => m.size >= 5).map(([date]) => date).sort().at(-1) ?? null;
 }
-const laps = (n: number) => `${n} ${n === 1 ? "ronde" : "rondes"}`;
-/**
- * Twee rondes is de standaard: twee keer per week geeft dat de vier sets per spiergroep die Movara genoeg noemt. Eén bij slecht
- * herstel, vlak na een vorige keer of na een lange pauze. Drie pas als twee al een paar weken goed gaat, nooit om iets in te halen.
- */
-export function rounds(d: CoachData, tired: boolean): Rounds | null {
-  const all = roundsDone(d), last = all[0];
-  if (!last) return null;
-  const today = last.date === d.today, ago = diffDays(d.today, last.date), recent = all.slice(0, 4);
-  if (!today) {
-    if (tired) return { n: 1, why: "Je herstel vraagt vandaag om een lichte training." };
-    if (ago === 1) return { n: 1, why: "Je trainde gisteren ook al kracht. Een dag wachten mag ook." };
-    if (ago >= 21) return { n: 1, why: `Je laatste krachttraining is ${Math.floor(ago / 7)} weken geleden. Begin rustig en bouw daarna weer op.` };
-  }
-  const next = today ? `Vandaag deed je al ${laps(last.n)}, dus dit is voor de volgende keer.` : null;
-  if (recent.length === 4 && recent.every((r) => r.n >= 2) && diffDays(last.date, recent[3].date) >= 14 && recent[3].date > addDays(d.today, -42)) return { n: 3, why: next ?? `Je doet al een paar weken ${last.n > 2 ? "twee of drie" : "twee"} rondes. Lukt de derde niet helemaal, dan is dat prima.` };
-  const usual = recent.filter((r) => r.n < 2).length > recent.length / 2;
-  return { n: 2, why: [next, usual ? "Je deed de laatste tijd meestal 1 ronde. Een tweede geeft je spieren meer om van te groeien." : !next && "Twee keer per week twee rondes is genoeg voor elke spiergroep."].filter(Boolean).join(" ") };
+/** Rustig aan: alles één keer. Deed je het rondje vandaag al, dan gaat het overzicht over de volgende keer. */
+function pace(d: CoachData, tired: boolean): { easy: boolean; how: string } {
+  const last = lastRound(d), ago = last ? diffDays(d.today, last) : null, plan = "Doe eerst het hele rondje en daarna de apparaten met 2x nog een keer. Zo ligt de nadruk op je armen en schouders.";
+  if (ago === 0) return { easy: false, how: `Vandaag heb je het rondje al gedaan, dit is voor de volgende keer. ${plan}` };
+  if (tired) return { easy: true, how: "Je herstel vraagt om een lichte training, dus vandaag alles 1x." };
+  if (ago === 1) return { easy: true, how: "Je trainde gisteren ook al kracht, dus vandaag alles 1x. Een dag wachten mag ook." };
+  if (ago !== null && ago >= 21) return { easy: true, how: `Je laatste krachttraining is ${Math.floor(ago / 7)} weken geleden. Begin met alles 1x en bouw daarna weer op.` };
+  return { easy: false, how: plan };
+}
+/** Twee sets gaan al een paar weken goed: vier keer op rij, over minstens twee weken. */
+function settled(lifts: LiftSession[], today: string) {
+  const l = [...lifts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+  return l.length === 4 && l.every((x) => workSets(x).length >= 2) && diffDays(l[0].date, l[3].date) >= 14 && l[3].date > addDays(today, -42) && !dropsOff(l[0]);
 }
 
-/** Wat je in de sportschool per apparaat doet, in de volgorde van het rondje, met daarna wat voor de hele training geldt. */
-export function gymPlan(d: CoachData, signals: Signal[] = []): GymPlan {
-  const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), lap = rounds(d, !!first);
+/**
+ * Wat je in de sportschool per apparaat doet, in de volgorde van het rondje, met daarna de oefeningen die je zelf vastlegt (`mine`).
+ * Hoe vaak volgt uit de spier (`setsPerTraining`): 2x waar de nadruk ligt, 1x om de rest bij te houden. 3x kan alleen bij je armen en
+ * schouders, en pas als 2x al een paar weken goed gaat.
+ */
+export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercise[] = []): GymPlan {
+  const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), { easy, how } = pace(d, !!first), own = new Set(mine.map((m) => m.exerciseId));
   // Van het rondje ook wat je een paar weken oversloeg.
-  const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h));
-  const machines = [...j.all, ...skipped].map((h): MachineAdvice => {
-    const t = h.at(-1)!, as = (move: Move, now: string, why: string) => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), move, now, why }), usual = lap && ROUND.includes(t.slug) ? `${t.reps} herhalingen met ${kg(t.weight)}` : `${times(t.sets)} van ${t.reps} met ${kg(t.weight)}`;
+  const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h)), known = [...j.all, ...skipped];
+  const advise = (h: (typeof known)[number]): MachineAdvice => {
+    const t = h.at(-1)!, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && l.date <= d.today), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
+    const as = (move: Move, now: string, why: string) => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, now, why }), usual = `${t.reps} ${t.reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
     const heavy = j.heavy.find((x) => x.slug === t.slug), light = j.light.find((x) => x.slug === t.slug), back = j.back.find((x) => x.t.slug === t.slug), stuck = j.stuck.find((x) => x.slug === t.slug), weak = j.weak.find((x) => x.slug === t.slug);
     if (skipped.includes(h)) return as("same", usual, `Dit deed je al ${Math.floor(diffDays(d.today, t.date) / 7)} weken niet. Begin gerust iets lichter.`);
     if (heavy) return as("lighter", `${kg(heavy.next)} in plaats van ${kg(t.weight)}`, `Vorige keer haalde je ${t.reps} herhalingen, op je andere apparaten ongeveer ${heavy.goal}.`);
@@ -66,21 +72,26 @@ export function gymPlan(d: CoachData, signals: Signal[] = []): GymPlan {
     if (first) return as("same", usual, "Vandaag liever niet zwaarder of meer.");
     if (light) return as("heavier", `${kg(heavier(t))} in plaats van ${kg(t.weight)}`, `Je haalde ${light.times} keer op rij al je herhalingen.`);
     if (back) return as("heavier", `${kg(fit((back.b.weight + t.weight) / 2, t))} in plaats van ${kg(t.weight)}`, `Op ${dateShort(back.b.date)} deed je ${back.b.reps} keer ${kg(back.b.weight)}. Had je een reden om te verlagen, laat het dan zo.`);
-    // Met rondes volgt het aantal sets daaruit. Alleen een afwijking is dan nog een advies.
-    if (weak && lap && ROUND.includes(t.slug)) return as("same", usual, `Je krachtmeting ging van ${kg(weak.from!.value)} naar ${kg(weak.now)}.${lap.n > 1 ? " Sla dit apparaat in de tweede ronde dus niet over." : ""}`);
-    if (weak) return as("more_sets", `2 sets van ${t.reps} met ${kg(t.weight)}`, `Je krachtmeting ging van ${kg(weak.from!.value)} naar ${kg(weak.now)}.`);
-    const drop = dropsOff(j.recent.filter((l) => l.exerciseSlug === t.slug).sort((a, b) => a.date.localeCompare(b.date)).at(-1));
-    if (drop && lap && ROUND.includes(t.slug)) { if (drop.sets - 1 < lap.n) return as("fewer_sets", `${laps(lap.n - 1)} met ${kg(t.weight)}`, `Je zakte van ${drop.first} naar ${drop.last} herhalingen. Sla dit apparaat in de laatste ronde over.`); }
-    else if (drop) return as("fewer_sets", `${times(drop.sets - 1)} met ${kg(t.weight)}`, `Je zakte van ${drop.first} naar ${drop.last} herhalingen. Neem ook wat langer rust.`);
+    if (weak) return as(easy ? "same" : "more_sets", usual, `Je deed er meestal één set en je krachtmeting ging van ${kg(weak.from!.value)} naar ${kg(weak.now)}.`);
+    if (three) return as("same", usual, "Twee sets gaan al een paar weken goed. Lukt de derde niet helemaal, dan is dat prima.");
+    const drop = dropsOff(lifts.sort((a, b) => a.date.localeCompare(b.date)).at(-1));
+    if (drop) return as("same", usual, `Bij ${drop.sets} sets zakte je van ${drop.first} naar ${drop.last} herhalingen. Minder sets is hier genoeg.`);
     if (stuck) return as("approach", `15 herhalingen met ${kg(fit(t.weight * 0.85, t))}`, `Je kracht staat hier ${stuck.stalledWeeks} weken stil. Doe dit een paar weken en bouw dan weer op.`);
     return as("same", usual, t.reps < t.target ? `Haal eerst ${t.target} herhalingen, dan kan het zwaarder.` : "Haal je dit nog een paar keer, dan kan het zwaarder.");
-  }).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
-  const general = tipsFor(d, "strength").filter((t) => ["tempo", "too_fast", "lean_gain", "fat_gain"].includes(t.key) || (!first && (t.key.startsWith("add:") || ["push", "pull", "reps"].includes(t.key))));
+  };
+  const machines = known.filter((h) => !own.has(h.at(-1)!.id)).map(advise).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
+  // Je eigen oefeningen, per spier de laatst gedane vooraan. Zonder eigen oefening staat er een voorstel, tenzij EGYM die spier al heeft.
+  const ours = mine.map((m): Extra & { muscle?: MuscleId } => { const h = known.find((x) => x.at(-1)!.id === m.exerciseId), l = d.lifts.find((x) => x.exerciseId === m.exerciseId), advice = h ? advise(h) : null, primary = l?.primary ?? []; return { slug: l?.exerciseSlug ?? "", name: m.name, times: advice?.times ?? (easy ? 1 : setsPerTraining(primary)), mine: m, advice, muscle: primary[0] }; });
+  const egym = new Set(j.all.filter((h) => !own.has(h.at(-1)!.id)).map((h) => h.at(-1)!.primary[0])), chosen = new Set<Extra>();
+  const wanted = EXTRAS.flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: easy ? 1 : 2, mine: null, advice: null }]; });
+  const extras: Extra[] = [...wanted, ...ours.filter((x) => !chosen.has(x))].map(({ slug, name, times, mine, advice }) => ({ slug, name, times, mine, advice }));
+  // Hoeveel sets per spier staat al bij de apparaten, dus hier alleen wat daar nog bij komt.
+  const general = tipsFor(d, "strength").filter((t) => ["tempo", "too_fast", "lean_gain", "fat_gain"].includes(t.key) || (!first && (t.key === "reps" || (t.key.startsWith("add:") && !EXTRAS.some((e) => t.key === `add:${e.muscle}`)))));
   // Na de kracht, in dezelfde keer: korte blokken voor je conditie. Bij slecht herstel alleen rustig.
   const cardio: SportTip = first
     ? { key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Doe het na je kracht en laat de blokken vandaag zitten.", step: "Je moet er hele zinnen bij kunnen praten.", href: CARDIO }
     : { key: "ride_blocks", title: "Fiets na je kracht in korte blokken", why: "Dit verbetert je conditie in weinig tijd. Doe het na de apparaten, dan zijn je benen daar nog fris voor.", step: `${BLOCKS} Gaat dat goed, doe er dan de volgende keer acht.`, href: CARDIO };
-  return { first, rounds: lap, machines, strength: general, cardio: [cardio] };
+  return { first, how, machines, extras, strength: general, cardio: [cardio] };
 }
 
 export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null };

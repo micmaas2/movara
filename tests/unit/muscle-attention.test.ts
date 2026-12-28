@@ -17,6 +17,10 @@ it("telt cardio en kracht samen tot genoeg", () => {
   const { both } = muscleAttention([act("a", "run", today, 180), act("k", "strength", today, 60)], [lift("k", today, 5)], today, 7);
   expect(both.counted).toBe(2); expect(of(both, "quads").level).toBe(1); expect(of(both, "chest")).toMatchObject({ value: 1.25, level: 1 }); expect(of(both, "triceps").level).toBe(0.625); expect(of(both, "biceps").level).toBe(0);
 });
+it("vraagt twee keer zoveel sets waar de nadruk ligt", () => {
+  const legs = { ...lift("k", today, 2), primary: ["quads"], secondary: ["glutes"] } as LiftSession, { strength } = muscleAttention([act("k", "strength", today, 60)], [lift("k", today, 2), legs], today, 7);
+  expect(of(strength, "chest").level).toBe(0.5); expect(of(strength, "quads").level).toBe(1); expect(of(strength, "glutes").level).toBe(0.5);
+});
 it("kijkt op verzoek alleen naar de laatste 7 dagen", () => {
   const { cardio } = muscleAttention([act("a", "run", today, 60), act("b", "run", "2026-12-20", 30), act("c", "run", "2026-12-19", 90)], [], today, 7);
   expect(cardio.counted).toBe(2); expect(of(cardio, "calves").value).toBe(5400);

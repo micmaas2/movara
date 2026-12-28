@@ -394,6 +394,13 @@ function weeklySlope(points) {
 
 // src/lib/domain/strength.ts
 var workSets = (s) => s.sets.filter((x) => !x.isWarmup && x.reps > 0);
+var ENOUGH_SETS = 4;
+var KEEP_SETS = 2;
+var ARMS = ["shoulders", "biceps", "triceps"];
+var FOCUS = [...ARMS, "chest", "back"];
+var enoughSets = (m) => FOCUS.includes(m) ? ENOUGH_SETS : KEEP_SETS;
+var setsPerTraining = (primary) => primary.some((m, i) => !i && enoughSets(m) === ENOUGH_SETS) ? 2 : 1;
+var ENOUGH_TEXT = `${ENOUGH_SETS} sets voor je armen, schouders, borst en bovenrug en ${KEEP_SETS} voor de rest`;
 
 // src/lib/domain/strength-tests.ts
 var BACK = 91;
@@ -432,7 +439,7 @@ function top(l) {
   const sets = workSets(l);
   if (!sets.length || l.bodyweight) return null;
   const weight = Math.max(...sets.map((s) => s.weightKg)), main = sets.filter((s) => s.weightKg === weight), rirs = main.flatMap((s) => s.rir === null ? [] : [s.rir]);
-  return weight > 0 ? { slug: l.exerciseSlug, id: l.exerciseId, name: label(l.exerciseName), date: l.date, weight, reps: Math.min(...main.map((s) => s.reps)), first: main[0].reps, target: l.repMax ?? 10, sets: sets.length, step: l.incrementKg, rir: rirs.length ? Math.min(...rirs) : null, planned: l.repMin !== null } : null;
+  return weight > 0 ? { slug: l.exerciseSlug, id: l.exerciseId, name: label(l.exerciseName), date: l.date, weight, reps: Math.min(...main.map((s) => s.reps)), first: main[0].reps, target: l.repMax ?? 10, sets: sets.length, step: l.incrementKg, rir: rirs.length ? Math.min(...rirs) : null, planned: l.repMin !== null, primary: l.primary } : null;
 }
 var fit = (n2, t) => {
   const s = t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1;
@@ -442,8 +449,8 @@ var heavier = (t) => {
   const s = fit(t.weight * 1.05, t);
   return s > t.weight ? s : t.weight + (t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1);
 };
-var MISSING = [["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["shoulders", "de shoulder press", "shoulder-press-machine"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"], ["calves", "calf raises"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["biceps", "een bicepsoefening", "commit-biceps-curl"]];
-var MUSCLE = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", calves: "kuiten", triceps: "triceps", biceps: "biceps" };
+var MISSING = [["shoulders", "de shoulder press", "shoulder-press-machine"], ["biceps", "een bicepsoefening", "commit-biceps-curl"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"]];
+var MUSCLE = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", triceps: "triceps", biceps: "biceps" };
 var onDay = (day, slug) => {
   const l = day.lifts.find((x) => x.exerciseSlug === slug);
   return l ? top(l) : null;
@@ -474,7 +481,7 @@ function judge({ lifts, tests, today }) {
     const n2 = recent.filter((l) => l.exerciseId === id).map((l) => workSets(l).length);
     return n2.length ? n2.reduce((a, b) => a + b, 0) / n2.length : 0;
   };
-  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7);
+  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7 && setsPerTraining(recent.find((l) => l.exerciseId === t.id).primary) > 1);
   const stuck = strengthTrends(tests, today).filter((t) => t.stalledWeeks !== null && sets(t.id) > 0 && !used.has(t.slug) && !weak.some((w) => w.id === t.id)).sort((a, b) => b.stalledWeeks - a.stalledWeeks);
   return { recent, by, all, heavy, light, back, weak, stuck };
 }
@@ -548,7 +555,7 @@ function strengthTips(d) {
     title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`,
     href: STRENGTH,
     why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`,
-    step: `Neem bijvoorbeeld ${gap[1]} mee, twee sets van tien.`,
+    step: `Neem bijvoorbeeld ${gap[1]} mee, ${setsPerTraining([gap[0]]) > 1 ? "twee sets" : "één set"} van tien.`,
     done: (day) => day.lifts.some((l) => l.primary.includes(gap[0]) && workSets(l).length) ? `je trainde je ${MUSCLE[gap[0]]}` : null
   });
   const setsFor = (rows2, m) => rows2.filter((l) => l.primary.some((x) => m.includes(x))).reduce((n2, l) => n2 + workSets(l).length, 0), PUSH = ["chest", "shoulders", "triceps"], PULL = ["back", "biceps"];

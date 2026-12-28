@@ -1,7 +1,7 @@
 import { averagePerWeek, inMonth, inWeek, totals } from "./activity-stats";
 import { movingAverage, weeklySlope, weightVerdict, type DayValue } from "./body";
 import { addDays, addMonths, daysInMonth, monthStart, weekStart } from "./dates";
-import { ENOUGH_SETS, performance, progress, round, stagnation, weeklyMuscleSets } from "./strength";
+import { ENOUGH_TEXT, enoughSets, FOCUS, performance, progress, round, setsPerTraining, stagnation, weeklyMuscleSets } from "./strength";
 import { effort, SAME, strengthTrends, type StrengthTest, type StrengthTrend } from "./strength-tests";
 import { GOAL_LABEL, MUSCLE_IDS, MUSCLE_LABEL, type ActivityRow, type Goal, type LiftSession, type MuscleId } from "./types";
 
@@ -48,6 +48,7 @@ function testStall(d: CoachData): Insight | null {
   const all = strengthTrends(d.tests, d.today).filter((t): t is StrengthTrend & { stalledWeeks: number } => t.stalledWeeks !== null).sort((a, b) => b.stalledWeeks - a.stalledWeeks || (a.change ?? 0) - (b.change ?? 0)), t = all[0];
   if (!t) return null;
   const was = effort(d.lifts, t.id, t.best.date), now = effort(d.lifts, t.id, d.today), fewerSets = now.sets > 0 && was.sets - now.sets >= 0.5, fewer = now.sessions < was.sessions * 0.75;
+  const keep = setsPerTraining(d.lifts.find((l) => l.exerciseId === t.id)?.primary ?? []) === 1;
   const less = [fewer && `trainde je dit apparaat ${was.sessions} keer, nu ${now.sessions} keer`, fewerSets && `deed je gemiddeld ${n1(was.sets)} sets per keer, nu ${n1(now.sets)}`].filter((x): x is string => !!x);
   return {
     key: `teststall:${t.slug}`, tone: "attention", priority: 80 + Math.min(t.stalledWeeks, 8), topic: "kracht", title: `${t.name} staat ${t.stalledWeeks} weken stil`,
@@ -55,7 +56,8 @@ function testStall(d: CoachData): Insight | null {
     evidence: all.slice(0, 4).map((x) => ({ label: x.name, value: `${n1(x.now)} kg, beste ${n1(x.best.value)} kg` })),
     cause: less.length ? `Mogelijk krijgt de spier minder prikkel. In de vier weken tot je beste meting ${less.join(", en ")}.` : "Mogelijk is de prikkel al een tijd hetzelfde. Een meting schommelt ook van dag tot dag.",
     confidence: t.points.length >= 6 ? "high" : "medium", confidenceReason: `Gebaseerd op ${t.points.length} krachtmetingen van EGYM op dit apparaat.`,
-    nextStep: now.sets > 0 && now.sets < 1.5 ? "Doe de komende vier weken twee sets op dit apparaat in plaats van één."
+    nextStep: keep ? now.sessions < 8 ? "Train dit apparaat de komende vier weken twee keer per week." : "Zet het gewicht de komende vier weken een kleine stap hoger. Eén set per keer is hier genoeg."
+      : now.sets > 0 && now.sets < 1.5 ? "Doe de komende vier weken twee sets op dit apparaat in plaats van één."
       : now.sessions < 8 ? "Train dit apparaat de komende vier weken twee keer per week." : "Doe de komende vier weken een extra set op dit apparaat, of zet het gewicht een kleine stap hoger.",
     metric: `test:${t.slug}`,
   };
@@ -138,17 +140,17 @@ function muscles(d: CoachData): Insight | null {
   const sessions = new Set(recent.map((l) => l.workoutId)).size;
   if (sessions < 4) return null;
   const w = weeklyMuscleSets(d.lifts, d.today, 4);
-  const behind = MUSCLE_IDS.filter((m) => w[m].sets < ENOUGH_SETS).sort((a, b) => w[a].sets - w[b].sets).slice(0, 3);
+  const behind = MUSCLE_IDS.filter((m) => w[m].sets < enoughSets(m)).sort((a, b) => +FOCUS.includes(b) - +FOCUS.includes(a) || w[a].sets - w[b].sets).slice(0, 3);
   if (!behind.length) return null;
   const names = behind.map((m) => MUSCLE_LABEL[m].toLowerCase());
   return {
     key: `muscles:${behind[0]}`, tone: "attention", priority: 62, topic: "spieren",
     title: `${names.length === 1 ? `${MUSCLE_LABEL[behind[0]]} krijgt` : `${list(names).replace(/^./, (c) => c.toUpperCase())} krijgen`} weinig sets`,
-    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list(names)} onder de ${ENOUGH_SETS} per week.`,
-    evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} sets per week` })),
+    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list(names)} onder wat genoeg is: ${ENOUGH_TEXT} per week.`,
+    evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} van ${enoughSets(m)} sets per week` })),
     cause: "Je trainingen bevatten er weinig directe oefeningen voor, of die oefeningen vallen vaker af.",
     confidence: sessions >= 8 ? "high" : "medium", confidenceReason: `Gebaseerd op ${sessions} trainingen in vier weken. Secundaire spiergroepen tellen voor een halve set.`,
-    nextStep: `Voeg twee keer per week 2 tot 3 sets toe voor ${names[0]}.`, metric: `sets:${behind[0]}`,
+    nextStep: `Doe twee keer per week ${enoughSets(behind[0]) > 2 ? "2 sets" : "1 set"} speciaal voor ${names[0]}.`, metric: `sets:${behind[0]}`,
   };
 }
 
@@ -395,7 +397,7 @@ export function answer(id: string, d: CoachData): Answer | null {
     case "achterblijvers": case "volume":
       if (!enoughLifts) return { text: none("Registreer eerst minstens vier krachttrainingen met sets binnen vier weken."), facts, insights: [] };
       facts.push(...sorted.slice(0, id === "volume" ? 10 : 4).map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} sets per week` })));
-      return { text: attention.length ? attention[0].observation : `Alle spiergroepen zitten op minstens ${ENOUGH_SETS} sets per week en krijgen dus genoeg. Voor maximale spiergroei is ongeveer 10 tot 20 een gangbare richtlijn, dus de onderste in deze lijst hebben de meeste ruimte.`, facts, insights: attention };
+      return { text: attention.length ? attention[0].observation : `Alle spiergroepen krijgen per week genoeg: minstens ${ENOUGH_TEXT}. Voor maximale spiergroei is ongeveer 10 tot 20 een gangbare richtlijn, dus de onderste in deze lijst hebben de meeste ruimte.`, facts, insights: attention };
     case "vooruit": case "stagnatie": {
       const rows: { name: string; change: number; stalled: boolean; days: number }[] = [];
       for (const t of strengthTrends(d.tests, d.today)) rows.push({ name: t.name, change: t.change ?? 0, stalled: t.stalledWeeks !== null, days: (t.stalledWeeks ?? 0) * 7 });

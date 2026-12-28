@@ -3,7 +3,7 @@ import { weeklySlope } from "./body";
 import { addDays, diffDays } from "./dates";
 import { pacing, zoneShare } from "./fitness";
 import type { CoachData } from "./insights";
-import { workSets } from "./strength";
+import { setsPerTraining, workSets } from "./strength";
 import { SAME, strengthTrends } from "./strength-tests";
 import type { ActivityRow, LiftSession, MuscleId } from "./types";
 
@@ -21,19 +21,19 @@ const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${
 export const label = (name: string) => name.replace(/ \(machine\)$/, "").toLowerCase();
 
 /** Eén oefening in één training: het hoogste gewicht en het laagste aantal herhalingen daarmee. */
-type Top = { slug: string; name: string; date: string; weight: number; reps: number; first: number; target: number; sets: number; step: number; rir: number | null; id: string; planned: boolean };
+type Top = { slug: string; name: string; date: string; weight: number; reps: number; first: number; target: number; sets: number; step: number; rir: number | null; id: string; planned: boolean; primary: MuscleId[] };
 function top(l: LiftSession): Top | null {
   const sets = workSets(l); if (!sets.length || l.bodyweight) return null;
   const weight = Math.max(...sets.map((s) => s.weightKg)), main = sets.filter((s) => s.weightKg === weight), rirs = main.flatMap((s) => (s.rir === null ? [] : [s.rir]));
-  return weight > 0 ? { slug: l.exerciseSlug, id: l.exerciseId, name: label(l.exerciseName), date: l.date, weight, reps: Math.min(...main.map((s) => s.reps)), first: main[0].reps, target: l.repMax ?? 10, sets: sets.length, step: l.incrementKg, rir: rirs.length ? Math.min(...rirs) : null, planned: l.repMin !== null } : null;
+  return weight > 0 ? { slug: l.exerciseSlug, id: l.exerciseId, name: label(l.exerciseName), date: l.date, weight, reps: Math.min(...main.map((s) => s.reps)), first: main[0].reps, target: l.repMax ?? 10, sets: sets.length, step: l.incrementKg, rir: rirs.length ? Math.min(...rirs) : null, planned: l.repMin !== null, primary: l.primary } : null;
 }
 /** Rond af op de stap van de oefening, of op hele kilo's als het gewicht daar nu ook niet op past, zoals bij EGYM. */
 export const fit = (n: number, t: Top) => { const s = t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1; return Math.round(n / s) * s; };
 export const heavier = (t: Top) => { const s = fit(t.weight * 1.05, t); return s > t.weight ? s : t.weight + (t.step > 0 && Number.isInteger(t.weight / t.step) ? t.step : 1); };
 
-/** Oefening om voor te stellen als een spiergroep vier weken lang geen eigen oefening kreeg. Volgorde is volgorde van voorkeur. */
-const MISSING: [MuscleId, string, string?][] = [["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["shoulders", "de shoulder press", "shoulder-press-machine"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"], ["calves", "calf raises"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["biceps", "een bicepsoefening", "commit-biceps-curl"]];
-const MUSCLE: Partial<Record<MuscleId, string>> = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", calves: "kuiten", triceps: "triceps", biceps: "biceps" };
+/** Oefening om voor te stellen als een spiergroep vier weken lang geen eigen oefening kreeg. Volgorde is volgorde van voorkeur. Kuiten staan er niet bij: die werken bij lopen en fietsen al genoeg. */
+const MISSING: [MuscleId, string, string?][] = [["shoulders", "de shoulder press", "shoulder-press-machine"], ["biceps", "een bicepsoefening", "commit-biceps-curl"], ["triceps", "een tricepsoefening", "commit-triceps-press"], ["back", "roeien of de lat pulldown", "lat-pulldown"], ["chest", "de chest press", "chest-press-machine"], ["quads", "de leg press", "leg-press"], ["hamstrings", "de leg curl", "seated-leg-curl"], ["abs", "een buikapparaat", "commit-abdominal-crunch"], ["lower_back", "de back extension", "commit-back-extension"]];
+const MUSCLE: Partial<Record<MuscleId, string>> = { back: "bovenrug", chest: "borst", quads: "bovenbenen", hamstrings: "hamstrings", shoulders: "schouders", abs: "buik", lower_back: "onderrug", triceps: "triceps", biceps: "biceps" };
 
 /** Het hoogste gewicht op één oefening op die dag. */
 const onDay = (day: Day, slug: string) => { const l = day.lifts.find((x) => x.exerciseSlug === slug); return l ? top(l) : null; };
@@ -61,9 +61,9 @@ export function judge({ lifts, tests, today }: CoachData) {
   // Eerder ging er meer: minstens 10% zwaarder met evenveel herhalingen.
   const back = all.flatMap((h) => { const t = h.at(-1)!, b = h.filter((x) => x.reps >= t.reps && x.weight >= t.weight * 1.1).sort((x, y) => y.weight - x.weight || y.date.localeCompare(x.date))[0]; return b && !used.has(t.slug) ? [{ t, b }] : []; }).sort((x, y) => y.b.weight / y.t.weight - x.b.weight / x.t.weight);
 
-  // Een tweede set waar de krachtmeting terugliep of stilstaat en je er nog maar één doet. De laatste liep het verst terug.
+  // Alleen waar twee sets de bedoeling zijn (`setsPerTraining`): een tweede set waar de krachtmeting terugliep of stilstaat en je er nog maar één doet. De laatste liep het verst terug.
   const sets = (id: string) => { const n = recent.filter((l) => l.exerciseId === id).map((l) => workSets(l).length); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0; };
-  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7);
+  const weak = strengthTrends(tests, today).filter((t) => t.change !== null && t.change < SAME && sets(t.id) > 0 && sets(t.id) < 1.7 && setsPerTraining(recent.find((l) => l.exerciseId === t.id)!.primary) > 1);
 
   // Staat het met meer sets nog steeds weken stil, dan helpt een andere aanpak meer dan nog meer van hetzelfde.
   const stuck = strengthTrends(tests, today).filter((t) => t.stalledWeeks !== null && sets(t.id) > 0 && !used.has(t.slug) && !weak.some((w) => w.id === t.id)).sort((a, b) => b.stalledWeeks! - a.stalledWeeks!);
@@ -106,7 +106,7 @@ function strengthTips(d: CoachData): Rule[] {
   const gap = new Set(recent.map((l) => l.date)).size >= 3 && MISSING.find(([m]) => !recent.some((l) => l.primary.includes(m)));
   if (gap) out.push({
     key: `add:${gap[0]}`, machines: gap[2] ? [gap[2]] : [], title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`, href: STRENGTH,
-    why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`, step: `Neem bijvoorbeeld ${gap[1]} mee, twee sets van tien.`,
+    why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`, step: `Neem bijvoorbeeld ${gap[1]} mee, ${setsPerTraining([gap[0]]) > 1 ? "twee sets" : "één set"} van tien.`,
     done: (day) => (day.lifts.some((l) => l.primary.includes(gap[0]) && workSets(l).length) ? `je trainde je ${MUSCLE[gap[0]]}` : null),
   });
 

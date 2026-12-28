@@ -4,7 +4,8 @@ import { gymPlan, runPlan } from "@/lib/domain/plan";
 import type { ActivityRow, LiftSession } from "@/lib/domain/types";
 
 const today = "2026-12-28";
-const lift = (slug: string, date: string, weightKg: number, reps: number[]) => ({ activityId: date, workoutId: date, exerciseId: slug, exerciseSlug: slug, exerciseName: `${slug} (machine)`, date, primary: ["back"], secondary: [], repMin: null, repMax: null, incrementKg: 0, sets: reps.map((r) => ({ weightKg, reps: r, rir: null, isWarmup: false })) }) as unknown as LiftSession;
+const MUSCLE: Record<string, string[]> = { "chest-press-machine": ["chest"], "leg-extension": ["quads"], "leg-press": ["quads"], "commit-abdominal-crunch": ["abs"], "seated-leg-curl": ["hamstrings"], "commit-back-extension": ["lower_back"], "shoulder-press-machine": ["shoulders"], "commit-biceps-curl": ["biceps"] };
+const lift = (slug: string, date: string, weightKg: number, reps: number[]) => ({ activityId: date, workoutId: date, exerciseId: slug, exerciseSlug: slug, exerciseName: `${slug} (machine)`, date, primary: MUSCLE[slug] ?? ["back"], secondary: [], repMin: null, repMax: null, incrementKg: 0, sets: reps.map((r) => ({ weightKg, reps: r, rir: null, isWarmup: false })) }) as unknown as LiftSession;
 const act = (category: ActivityRow["category"], date: string, min: number, kmh = 0) => ({ id: category + date, category, date, startedAt: `${date}T10:00:00Z`, durationS: min * 60, distanceM: kmh ? (kmh / 3.6) * min * 60 : null, avgHr: null }) as ActivityRow;
 const data = (o: Partial<CoachData>): CoachData => ({ today, goal: "muscle", activities: [], lifts: [], tests: [], protein: [], proteinGoal: 150, weights: [], sleep: [], recovery: [], ...o });
 const test = (slug: string, date: string, kg: number) => ({ exerciseId: slug, exerciseSlug: slug, exerciseName: slug, date, kg });
@@ -16,17 +17,31 @@ describe("overzicht voor de sportschool", () => {
   ], tests = [test("chest", "2026-09-25", 85), test("chest", "2026-12-19", 79)];
   it("geeft per apparaat één advies", () => {
     const p = gymPlan(data({ lifts, tests }));
-    expect(p.machines.map((m) => [m.name, m.move])).toEqual([["Ab", "same"], ["Chest", "more_sets"], ["Curl", "heavier"], ["Lat", "lighter"], ["Leg press", "fewer_sets"], ["Row", "same"]]);
+    expect(p.machines.map((m) => [m.name, m.move])).toEqual([["Ab", "same"], ["Chest", "more_sets"], ["Curl", "heavier"], ["Lat", "lighter"], ["Leg press", "same"], ["Row", "same"]]);
     const now = (name: string) => p.machines.find((m) => m.name === name)!.now;
-    expect(now("Lat")).toContain("in plaats van 81 kg"); expect(now("Chest")).toBe("2 sets van 10 met 47 kg"); expect(now("Leg press")).toBe("2 sets met 100 kg"); expect(now("Ab")).toBe("1 set van 10 met 67 kg");
+    expect(now("Lat")).toContain("in plaats van 81 kg"); expect(now("Chest")).toBe("10 herhalingen met 47 kg"); expect(now("Ab")).toBe("10 herhalingen met 67 kg");
+    expect(p.machines.find((m) => m.name === "Leg press")!.why).toContain("van 12 naar 6 herhalingen");
   });
-  it("zegt hoeveel rondes, zonder dat de apparaten iets anders zeggen", () => {
-    const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown"], on = (n: number, sets: number) => { const x = new Date(Date.UTC(2026, 11, 28 - n)).toISOString().slice(0, 10); return round.map((s) => lift(s, x, 60, Array(sets).fill(10))); };
-    const get = (...l: LiftSession[][]) => gymPlan(data({ lifts: l.flat() })).rounds, one = [on(4, 1), on(9, 1), on(12, 1)];
-    expect(get(...one)).toEqual({ n: 2, why: "Je deed de laatste tijd meestal 1 ronde. Een tweede geeft je spieren meer om van te groeien." }); expect(get(on(1, 2), ...one)?.n).toBe(1); expect(get(on(25, 2))?.n).toBe(1);
-    expect(get(on(3, 2), on(7, 2), on(12, 2), on(18, 2))?.n).toBe(3); expect(get(on(3, 2), on(7, 2), on(12, 1), on(18, 2))?.n).toBe(2); expect(get(on(0, 1), ...one)).toMatchObject({ n: 2, why: expect.stringContaining("Vandaag deed je al 1 ronde") }); expect(get()).toBeNull();
-    const weak = gymPlan(data({ lifts: one.flat(), tests: [test("leg-press", "2026-09-25", 85), test("leg-press", "2026-12-19", 79)] })); expect(weak.machines.some((m) => m.move === "more_sets")).toBe(false); expect(weak.machines[0].now).toBe("10 herhalingen met 60 kg");
-    expect(gymPlan(data({ lifts: one.flat(), sleep: [{ date: today, minutes: 300, quality: null }] })).rounds?.n).toBe(1);
+  const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"], ago = (n: number) => new Date(Date.UTC(2026, 11, 28 - n)).toISOString().slice(0, 10), round = (n: number, sets = 1) => ROUND.map((s) => lift(s, ago(n), 60, Array(sets).fill(10)));
+  it("zegt per apparaat hoe vaak, met de nadruk op armen en schouders", () => {
+    const times = (o: Partial<CoachData>) => gymPlan(data(o)).machines.map((m) => m.times).join(""), one = [...round(4), ...round(9)], split = "21211211";
+    expect(times({ lifts: one })).toBe(split); expect(times({ lifts: [...round(0), ...one] })).toBe(split); expect(gymPlan(data({ lifts: [...round(0), ...one] })).how).toContain("Vandaag heb je het rondje al gedaan");
+    // Ook na weken met overal twee sets komt er in het rondje geen derde bij.
+    expect(times({ lifts: [3, 7, 12, 18].flatMap((n) => round(n, 2)) })).toBe(split);
+    for (const o of [{ lifts: [...round(1), ...one] }, { lifts: round(25) }, { lifts: one, sleep: [{ date: today, minutes: 300, quality: null }] }]) expect(times(o)).toBe("11111111");
+    // Een zwakkere krachtmeting vraagt alleen om een extra set waar twee de bedoeling is.
+    const weak = gymPlan(data({ lifts: one, tests: ["leg-press", "chest-press-machine"].flatMap((s) => [test(s, "2026-09-25", 85), test(s, "2026-12-19", 79)]) })).machines;
+    expect(weak[0]).toMatchObject({ move: "more_sets", times: 2, now: "10 herhalingen met 60 kg" }); expect(weak[3]).toMatchObject({ times: 1 }); expect(weak[3].move).not.toBe("more_sets");
+  });
+  it("zet schouders, biceps en triceps na het rondje, met je eigen oefening als je die al deed", () => {
+    const mine = (id: string) => ({ exerciseId: id, name: id, perHand: false, weightKg: 20, reps: 10, today: [] }), slug = "shoulder-press-machine", press = (n: number, sets: number) => lift(slug, ago(n), 20, Array(sets).fill(10));
+    expect(gymPlan(data({})).extras.map((e) => [e.slug, e.times])).toEqual([[slug, 2], ["dumbbell-curl", 2], ["triceps-pushdown", 2]]);
+    const p = gymPlan(data({ lifts: [...round(4), press(4, 1)] }), [], [mine(slug)]);
+    expect(p.extras[0]).toMatchObject({ slug, times: 2, mine: { weightKg: 20 }, advice: { move: "same" } }); expect(p.extras).toHaveLength(3); expect(p.machines).toHaveLength(8);
+    // Drie keer kan alleen hier, en pas als twee een paar weken goed gaat.
+    expect(gymPlan(data({ lifts: [3, 7, 12, 18].map((n) => press(n, 2)) }), [], [mine(slug)]).extras[0].times).toBe(3);
+    // Doet EGYM je biceps al, dan staat er geen tweede bicepsoefening, en is het apparaat 2x.
+    const egym = gymPlan(data({ lifts: [lift("commit-biceps-curl", ago(4), 20, [10])] })); expect(egym.extras).toHaveLength(2); expect(egym.machines[0].times).toBe(2);
   });
   it("houdt de volgorde van het rondje aan, ook voor wat je een tijd oversloeg", () => {
     const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];

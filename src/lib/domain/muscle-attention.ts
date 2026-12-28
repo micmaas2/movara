@@ -1,5 +1,5 @@
 import { addDays } from "./dates";
-import { ENOUGH_SETS, muscleStats } from "./strength";
+import { enoughSets, muscleStats } from "./strength";
 import { MUSCLE_IDS, type ActivityRow, type LiftSession, type MuscleId } from "./types";
 
 type Share = Partial<Record<MuscleId, number>>;
@@ -21,7 +21,7 @@ const BY_ICON: Record<string, Share> = {
 };
 export const ATTENTION_DAYS = 28, WEEK_DAYS = 7;
 
-/** Genoeg per week: 4 sets, 20 minuten zwaar meedoen bij cardio, of een mengsel. Een vuistregel. */
+/** Genoeg per week: 4 sets waar de nadruk ligt en 2 elders (`enoughSets`), 20 minuten zwaar meedoen bij cardio, of een mengsel. Een vuistregel. */
 export const ENOUGH_MINUTES = 20;
 
 export type Attention = {
@@ -45,8 +45,8 @@ export function cardioSources(activities: ActivityRow[], today: string, days = A
   }
   return [...by.values()].sort((a, b) => b.seconds - a.seconds);
 }
-function rank(counted: number, skipped: number, value: (m: MuscleId) => number, enough: number): Attention {
-  return { counted, skipped, muscles: MUSCLE_IDS.map((id) => ({ id, value: value(id), level: Math.min(1, value(id) / enough) })).sort((a, b) => b.value - a.value) };
+function rank(counted: number, skipped: number, value: (m: MuscleId) => number, enough: (m: MuscleId) => number): Attention {
+  return { counted, skipped, muscles: MUSCLE_IDS.map((id) => ({ id, value: value(id), level: Math.min(1, value(id) / enough(id)) })).sort((a, b) => b.value - a.value) };
 }
 
 /** Hoeveel aandacht elke spiergroep kreeg in de laatste `days` dagen, vandaag meegerekend. */
@@ -62,7 +62,7 @@ export function muscleAttention(activities: ActivityRow[], lifts: LiftSession[],
   }
   const l = lifts.filter((x) => recent(x.date)), stats = muscleStats(l), withSets = new Set(l.map((x) => x.activityId));
   const sets = Object.fromEntries(MUSCLE_IDS.map((m) => [m, stats[m].sets])) as Record<MuscleId, number>;
-  const weeks = days / 7, c = rank(counted, cardio.length - counted, (m) => seconds[m] / weeks, ENOUGH_MINUTES * 60), k = rank(withSets.size, acts.filter((a) => a.category === "strength" && !withSets.has(a.id)).length, (m) => sets[m] / weeks, ENOUGH_SETS);
+  const weeks = days / 7, c = rank(counted, cardio.length - counted, (m) => seconds[m] / weeks, () => ENOUGH_MINUTES * 60), k = rank(withSets.size, acts.filter((a) => a.category === "strength" && !withSets.has(a.id)).length, (m) => sets[m] / weeks, enoughSets);
   // Samen: het deel dat kracht dekt plus het deel dat cardio dekt.
-  return { cardio: c, strength: k, both: rank(c.counted + k.counted, c.skipped + k.skipped, (m) => sets[m] / weeks / ENOUGH_SETS + seconds[m] / weeks / (ENOUGH_MINUTES * 60), 1) };
+  return { cardio: c, strength: k, both: rank(c.counted + k.counted, c.skipped + k.skipped, (m) => sets[m] / weeks / enoughSets(m) + seconds[m] / weeks / (ENOUGH_MINUTES * 60), () => 1) };
 }
