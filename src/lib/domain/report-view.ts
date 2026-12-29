@@ -1,13 +1,14 @@
 import { clock, dec, km } from "@/lib/format";
 import { diffDays } from "./dates";
 import { specialFact, type Fact } from "./fact";
-import { trusted } from "./fitness";
-import type { CoachData } from "./insights";
+import { fitnessRuns, pacing, trusted } from "./fitness";
+import { analyse, type CoachData } from "./insights";
 import { cleanName } from "./loose-sets";
-import { gymPlan, place, type Move } from "./plan";
+import { gymPlan, place, runPlan, type Move, type RunPlan } from "./plan";
 import { trainingReport, type Report } from "./report";
 import { REST_MS } from "./commit-parse";
-import { asOf } from "./sport-tip";
+import { runAnalysis, type RunAnalysis } from "./run-analysis";
+import { asOf, tipsFor } from "./sport-tip";
 import { workSets } from "./strength";
 import type { ActivityRow, LiftSession } from "./types";
 
@@ -16,10 +17,10 @@ export type Trend = "up" | "same" | "down" | "new";
 export type LiftRow = { slug: string; name: string; weight: number; reps: number; sets: number; trend: Trend; /** Verschil in kracht met de vorige keer, 0,1 is 10% sterker. */ change: number; /** Wat er veranderde: "+14 kg" of "+2 keer". */ delta: string | null };
 export type StrengthView = { verdict: string; rows: LiftRow[]; up: number; same: number; down: number; sets: number };
 export type Effort = { key: "easy" | "firm" | "hard"; label: string; seconds: number };
-export type CardioView = { id: string; verdict: string; category: ActivityRow["category"]; icon: string; seconds: number; effort: Effort[]; stats: { label: string; value: string; delta?: string; better?: boolean }[]; splits: { km: number; pace: number }[]; gpsOff: boolean };
+export type CardioView = { id: string; verdict: string; category: ActivityRow["category"]; icon: string; seconds: number; effort: Effort[]; stats: { label: string; value: string; delta?: string; better?: boolean }[]; splits: { km: number; pace: number }[]; gpsOff: boolean; /** Alleen bij een loop. */ analysis: RunAnalysis | null };
 /** Eén blokje voor de volgende keer. De uitleg staat achter een tik. */
 export type NextStep = { key: string; title: string; value: string | null; was: string | null; move: Move | "cardio"; slug: string | null; why: string; step: string | null };
-export type ReportView = { report: Report; strength: StrengthView | null; cardio: CardioView[]; next: NextStep[]; /** Alleen als er echt iets bijzonders was, dus meestal null. */ fact: Fact | null; /** Je was net nog bezig, dus er kan nog iets bij komen. */ busy: boolean };
+export type ReportView = { report: Report; strength: StrengthView | null; cardio: CardioView[]; next: NextStep[]; /** Je volgende loop, als je die dag liep. */ nextRun: RunPlan | null; /** Alleen als er echt iets bijzonders was, dus meestal null. */ fact: Fact | null; /** Je was net nog bezig, dus er kan nog iets bij komen. */ busy: boolean };
 
 /** Kleiner verschil dan dit is gelijk. */
 const SAME = 0.02;
@@ -57,7 +58,7 @@ function cardio(raw: ActivityRow, d: CoachData): CardioView {
   if (a.avgHr) stats.push({ label: "Hartslag", value: String(a.avgHr) });
   if (a.vo2max) { const last = d.activities.filter((x) => x.vo2max && x.startedAt < a.startedAt).sort((x, y) => y.startedAt.localeCompare(x.startedAt))[0], diff = last ? Math.round((a.vo2max - last.vo2max!) * 10) / 10 : 0; stats.push({ label: "VO2 max", value: dec(a.vo2max), ...(diff && { delta: signed(diff), better: diff > 0 }) }); }
   const full = (a.splits ?? []).filter((s) => s.km >= 0.99).map((s) => s.seconds / s.km);
-  return { id: a.id, verdict, category: a.category, icon: a.icon, seconds: a.durationS, effort, stats: stats.slice(0, 4), splits: run && full.length >= 3 ? full.map((p, i) => ({ km: i + 1, pace: p })) : [], gpsOff: !!raw.gpsOff };
+  return { id: a.id, verdict, category: a.category, icon: a.icon, seconds: a.durationS, effort, stats: stats.slice(0, 4), splits: run && full.length >= 3 ? full.map((p, i) => ({ km: i + 1, pace: p })) : [], gpsOff: !!raw.gpsOff, analysis: run ? runAnalysis(a, d.activities, fitnessRuns(d.activities, a.date).count, d.easyHr) : null };
 }
 
 /** Het belangrijkste eerst: wat lichter of zwaarder moet, dan een extra set. */
@@ -70,8 +71,10 @@ export function reportView(all: CoachData, date: string, now = Date.now()): Repo
   // Deed je die extra set deze keer al, dan is hij geen tip meer.
   const did = (id: string, times: number) => (s?.rows.find((r) => r.slug === id)?.sets ?? 0) >= times;
   if (lifted) for (const m of gymPlan(d).machines.filter((x) => x.move !== "same" && x.next && !(x.move === "more_sets" && did(x.id, x.times))).sort((a, b) => ORDER.indexOf(a.move) - ORDER.indexOf(b.move)).slice(0, moved ? 2 : 3)) next.push({ key: m.id, title: m.name, ...m.next!, move: m.move, slug: m.id, why: m.why, step: m.now });
-  const tip = moved && report.next.find((t) => /^(run|ride)_/.test(t.key));
+  // Na een loop staat de volgende loop bovenaan. Hier dan alleen nog iets als je te snel begon of inzakte.
+  const ran = moved ? d.activities.filter((a) => a.date === date && a.category === "run").sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] : undefined, uneven = ran && pacing(ran);
+  const tip = ran ? (uneven && uneven.kind !== "fast_finish" ? tipsFor(d, "run").find((t) => t.key === "run_even") : undefined) : moved ? report.next.find((t) => /^(run|ride)_/.test(t.key)) : undefined;
   if (tip) next.push({ key: tip.key, title: tip.title, value: null, was: null, move: "cardio", slug: null, why: tip.why, step: tip.step });
   const end = Math.max(0, ...d.activities.filter((a) => a.date === date).map((a) => Date.parse(a.startedAt) + a.durationS * 1000));
-  return { report, fact: specialFact(all, date), busy: now - end < REST_MS, strength: s, cardio: moved ? d.activities.filter((a) => a.date === date && a.category !== "strength").sort((a, b) => b.durationS - a.durationS).map((a) => cardio(a, d)) : [], next };
+  return { report, fact: specialFact(all, date), busy: now - end < REST_MS, strength: s, cardio: moved ? d.activities.filter((a) => a.date === date && a.category !== "strength").sort((a, b) => b.durationS - a.durationS).map((a) => cardio(a, d)) : [], next, nextRun: ran ? runPlan(d, analyse(d)) : null };
 }

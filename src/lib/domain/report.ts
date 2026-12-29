@@ -1,7 +1,8 @@
 import { clock, dateLong, dec, duration, kg, km } from "@/lib/format";
 import { diffDays } from "./dates";
 import { zoneShare } from "./fitness";
-import type { CoachData } from "./insights";
+import { analyse, type CoachData } from "./insights";
+import { runPlan } from "./plan";
 import { asOf, followed, tipsFor, type SportTip } from "./sport-tip";
 import { workSets } from "./strength";
 import { CATEGORY_LABEL, type ActivityRow, type LiftSession } from "./types";
@@ -54,13 +55,14 @@ export function trainingReport(all: CoachData, date: string): Report | null {
   if (!parts.length) return null;
   const main = acts[0]?.category, kind = main === "run" || main === "ride" ? main : "other", won = followed(all, date).slice(0, 2);
   // Een verslag gaat over hoe je de volgende keer traint. Dat je vaker moet gaan, hoort daar niet in.
-  const s = lift ? tipsFor(d, "strength") : [], c = enough ? tipsFor(d, kind).filter((t) => t.key !== "run_more" && t.key !== "run_start") : [], next = lift && enough ? [s[0], c[0]] : [...s, ...c].slice(0, 2);
+  const s = lift ? tipsFor(d, "strength") : [], c = enough ? kind === "run" ? [runPlan(d, analyse(d)).today] : tipsFor(d, kind).filter((t) => t.key !== "run_more" && t.key !== "run_start") : [], next = lift && enough ? [s[0], c[0]] : [...s, ...c].slice(0, 2);
   return { date, title: lift && enough ? "Je krachttraining en cardio" : lift ? "Je krachttraining" : `Je ${acts.length === 1 && kind === "run" ? "loop" : acts.length === 1 && kind === "ride" ? "rit" : "cardio"}`, parts, results: [...(lift ? [lift] : []), ...acts.map((a) => cardio(a, d))], won, next: next.filter((t) => !!t) };
 }
 
 /** De tekst van de pushmelding. `part` als maar één deel van de dag nieuw is. */
 export function reportPush(r: Report, part?: Part): { title: string; body: string } {
   const rows = r.results.filter((x) => !part || x.part === part), first = rows[0] ?? r.results[0];
+  const next = (part === "cardio" && r.next.find((t) => /^(run|ride)_/.test(t.key))) || r.next[0];
   const good = r.won[0]?.title ?? first.notes[0];
-  return { title: `Verslag van ${dateLong(r.date).split(" ")[0]}: ${first.label.toLowerCase()}`, body: [`${first.value}.`, good && `${good}.`, r.next[0] && `Volgende keer: ${r.next[0].title[0].toLowerCase()}${r.next[0].title.slice(1)}.`].filter(Boolean).join("\n") };
+  return { title: `Verslag van ${dateLong(r.date).split(" ")[0]}: ${first.label.toLowerCase()}`, body: [`${first.value}.`, good && `${good}.`, next && `Volgende keer: ${next.title[0].toLowerCase()}${next.title.slice(1)}.`].filter(Boolean).join("\n") };
 }

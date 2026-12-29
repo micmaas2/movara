@@ -214,7 +214,8 @@ test("melding met verslag: aanzetten, versturen vanuit de repo, tonen en openen"
   // Wat de service worker bij een tik naar een open venster stuurt.
   await save(page); await page.evaluate((open) => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open } })), JSON.parse(message).url as string);
   await expect(page.getByRole("heading", { name: "Je loop" })).toBeVisible(); await expect(page.getByText("6:40", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("volgende")).toHaveCount(0);
+  await expect(page.getByTestId("volgende")).toHaveCount(0); await expect(page.getByTestId("volgende-loop")).toContainText("Je volgende loop");
+  await page.getByTestId("loop-doel").click(); await expect(page.getByRole("dialog")).toContainText("minuten cardio"); await page.keyboard.press("Escape");
 
   await page.goto("/#/instellingen/integraties"); await page.getByRole("switch", { name: "Verslag na een training" }).click(); await expect.poll(() => repo.has("meldingen/toestel.json")).toBe(false); push.close();
 });

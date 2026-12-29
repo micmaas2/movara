@@ -89,7 +89,7 @@ describe("overzicht voor het hardlopen", () => {
   });
   it("houdt de loop rustig en bewaart de rest", () => {
     const p = runPlan(data({ activities: [ride("2026-12-27"), ...["2026-12-26", "2026-12-23", "2026-12-19", "2026-12-15"].map((x) => act("run", x, 30, 10))] }));
-    expect(p.today).toMatchObject({ key: "run_easier", title: "Loop 30 tot 45 minuten rustig" }); expect(p.later.map((t) => t.key)).toContain("run_harder"); expect(p.later.map((t) => t.key)).not.toContain("run_easier"); expect(p.last).toEqual({ date: "2026-12-26", text: "5 km, 6:00 per kilometer" });
+    expect(p.today).toMatchObject({ key: "run_easier", title: "Loop 30 minuten rustig" }); expect(p.later.map((t) => t.key)).toContain("run_harder"); expect(p.later.map((t) => t.key)).not.toContain("run_easier"); expect(p.last).toEqual({ date: "2026-12-26", text: "5 km, 6:00 per kilometer" });
   });
   it("begint rustig zonder eerdere loop, en houdt het licht als je herstel daarom vraagt", () => {
     expect(runPlan(data({}))).toMatchObject({ today: { key: "run_start" }, length: "15 min", lastHr: null }); expect(runPlan({ ...data({}), easyHr: 145 }).limit).toBe(144); expect(runPlan(data({})).shape).toHaveLength(15);
