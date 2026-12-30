@@ -1,3 +1,4 @@
+import { dayInZone, timeInZone } from "./dates";
 import { round } from "./strength";
 import type { ActivityRow } from "./types";
 
@@ -14,8 +15,20 @@ type Input = {
   activities: ActivityRow[];
 };
 
+/** De knop op Home. Een maaltijd kan ook je lunch zijn. */
+export const MEAL_NAME = "Maaltijd";
+/** Zo heette de knop eerst. Eerder ingevulde dagen houden die naam. */
 export const DINNER = "Avondeten";
-/** Schattingen voor een Nederlandse avondmaaltijd. Het stukje vlees of vis maakt het verschil. */
+export const isMeal = (name: string) => name === MEAL_NAME || name === DINNER;
+export type Eaten = { name: string; createdAt: Date };
+/** Vanaf drie uur 's middags is een maaltijd je avondeten, net als een die je op een latere dag invult. */
+const DINNER_FROM = "15:00";
+/** Staat het avondeten er al? Een lunch alleen telt daar niet voor, een tweede maaltijd wel. */
+export function hasDinner(items: Eaten[], date: string, tz: string): boolean {
+  const meals = items.filter((i) => i.name === MEAL_NAME);
+  return items.some((i) => i.name === DINNER) || meals.length > 1 || meals.some((m) => dayInZone(m.createdAt, tz) > date || timeInZone(m.createdAt, tz) >= DINNER_FROM);
+}
+/** Schattingen voor een Nederlandse warme maaltijd. Het stukje vlees of vis maakt het verschil. */
 export const DINNERS = [
   { label: "Weinig", protein: 15, example: "Pasta met tomatensaus, of soep met brood" },
   { label: "Gewoon", protein: 30, example: "Aardappels, groente en een stukje vlees" },
@@ -26,7 +39,7 @@ export const SNACKS = 5;
 /** Het eiwit van een dag, met de kleine dingen erbij. Vulde je niets in, dan blijft het nul en telt de dag niet als ingevuld. */
 export const dayProtein = (items: { protein: number }[]) => (items.length ? items.reduce((n, x) => n + x.protein, SNACKS) : 0);
 /** Tot acht uur 's avonds rekenen we op een gewoon avondeten, zolang het er nog niet staat. */
-export const dinnerAhead = (names: string[], hour: number) => (hour < 20 && !names.includes(DINNER) ? DINNERS[1].protein : 0);
+export const dinnerAhead = (eaten: boolean, hour: number) => (hour < 20 && !eaten ? DINNERS[1].protein : 0);
 
 const and = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n.at(-1)}` : n[0]);
 const NAMES: [RegExp, string, string][] = [[/kwark/i, "een bak kwark", "twee bakken kwark"], [/yoghurt/i, "een bak yoghurt", "twee bakken yoghurt"], [/skyr/i, "een bak skyr", "twee bakken skyr"], [/scoop|whey|shake/i, "een scoop whey", "twee scoops whey"], [/^(gekookt )?ei(eren)?$/i, "een ei", "twee eieren"]];

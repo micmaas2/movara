@@ -24,10 +24,10 @@ export const mealList = cache(async (profileId: string) =>
 export type Meal = Awaited<ReturnType<typeof mealList>>[number];
 
 export const dayEntries = (profileId: string, date: string) =>
-  db.select({ id: s.mealEntries.id, name: s.mealEntries.name, grams: s.mealEntries.grams, protein: s.mealEntries.protein, kcal: s.mealEntries.kcal, carbs: s.mealEntries.carbs, fat: s.mealEntries.fat, foodId: s.mealEntries.foodId, origin: s.mealEntries.origin })
+  db.select({ id: s.mealEntries.id, name: s.mealEntries.name, grams: s.mealEntries.grams, protein: s.mealEntries.protein, kcal: s.mealEntries.kcal, carbs: s.mealEntries.carbs, fat: s.mealEntries.fat, foodId: s.mealEntries.foodId, origin: s.mealEntries.origin, createdAt: s.mealEntries.createdAt })
     .from(s.mealEntries).where(and(eq(s.mealEntries.profileId, profileId), eq(s.mealEntries.localDate, date))).orderBy(desc(s.mealEntries.createdAt), desc(s.mealEntries.id));
 export type Entry = Awaited<ReturnType<typeof dayEntries>>[number];
 
 /** Wat er sinds `from` per dag is gegeten, voor de patronen bij Voeding. */
 export const entriesSince = (profileId: string, from: string) =>
-  db.select({ date: s.mealEntries.localDate, name: s.mealEntries.name, foodId: s.mealEntries.foodId, protein: s.mealEntries.protein }).from(s.mealEntries).where(and(eq(s.mealEntries.profileId, profileId), gte(s.mealEntries.localDate, from))).orderBy(asc(s.mealEntries.localDate));
+  db.select({ date: s.mealEntries.localDate, name: s.mealEntries.name, foodId: s.mealEntries.foodId, protein: s.mealEntries.protein, createdAt: s.mealEntries.createdAt }).from(s.mealEntries).where(and(eq(s.mealEntries.profileId, profileId), gte(s.mealEntries.localDate, from))).orderBy(asc(s.mealEntries.localDate));

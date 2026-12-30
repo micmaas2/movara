@@ -1,8 +1,8 @@
 import { addDays, isoWeekday } from "./dates";
-import { combine, dayProtein, DINNER, type Portion } from "./food-plan";
+import { combine, dayProtein, type Portion } from "./food-plan";
 
 export type FoodItem = { name: string; foodId: string | null; protein: number };
-export type FoodDay = { date: string; goal: number; items: FoodItem[] };
+export type FoodDay = { date: string; goal: number; items: FoodItem[]; /** Het avondeten staat erbij, zie `hasDinner`. */ dinner: boolean };
 /** Twee balken tegenover je doel, met wat je kunt doen. `why` legt uit waar de cijfers vandaan komen. */
 export type FoodPattern = { key: "falling" | "weekend" | "free" | "product" | "fixed"; title: string; step: string; why: string; goal: number; bars: { label: string; grams: number }[] };
 type Input = { today: string; days: FoodDay[]; /** Dagen waarop je sportte. */ sport: Set<string>; portions: (Portion & { foodId: string })[] };
@@ -16,7 +16,7 @@ const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length, share = (
  * Alleen dagen die af zijn. Zonder avondeten weten we niet of iemand weinig at of weinig invulde, dus zo'n dag telt pas mee als
  * het doel toch al gehaald is.
  */
-const complete = (d: FoodDay) => d.goal > 0 && ((d.items.length >= 2 && d.items.some((i) => i.name === DINNER)) || dayProtein(d.items) >= d.goal);
+const complete = (d: FoodDay) => d.goal > 0 && ((d.items.length >= 2 && d.dinner) || dayProtein(d.items) >= d.goal);
 
 /** Wat opvalt in je eten en waar je iets aan kunt doen, hooguit twee. Is er niets, dan blijft de lijst leeg. */
 export function foodPatterns({ today, days, sport, portions }: Input): FoodPattern[] {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/cn";
-import { DINNER, DINNERS } from "@/lib/domain/food-plan";
+import { DINNERS, MEAL_NAME } from "@/lib/domain/food-plan";
 import { dailyLeft, layoutQuickFoods, portionText, proteinOf, putQuickFood, type QuickFood } from "@/lib/domain/quick-foods";
 import { dec, inputNum, int, parseNum } from "@/lib/format";
 import { addEntries, addFreeEntries, addMeal, deleteEntries, saveQuickFoods } from "@/server/actions/nutrition";
@@ -36,7 +36,7 @@ export function QuickFoods({ items, foods, meals, entries, date, grams }: { item
             className={TILE}>
             <Plus className="size-[18px] shrink-0 text-accent-text" /><span className="line-clamp-2 min-w-0 flex-1 font-semibold leading-tight">{q.label}</span><Grams n={gram(q)} />
           </button>))}
-        <button type="button" disabled={busy} onClick={() => setDinner(true)} className={TILE}><Plus className="size-[18px] shrink-0 text-accent-text" /><span className="min-w-0 flex-1 font-semibold leading-tight">{DINNER}</span><ChevronRight aria-hidden className="size-[18px] shrink-0 text-fg-3" strokeWidth={1.75} /></button>
+        <button type="button" disabled={busy} onClick={() => setDinner(true)} className={TILE}><Plus className="size-[18px] shrink-0 text-accent-text" /><span className="min-w-0 flex-1 font-semibold leading-tight">{MEAL_NAME}</span><ChevronRight aria-hidden className="size-[18px] shrink-0 text-fg-3" strokeWidth={1.75} /></button>
       </div>
       {(more.length > 0 || meals.length > 0) && <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} className="mt-2 flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-left font-medium hover:bg-raised">Meer<ChevronDown className={cn("size-5 text-fg-3 transition-transform duration-150", menu && "rotate-180")} strokeWidth={1.75} /></button>}
       {menu && (more.length > 0 || meals.length > 0) && (
@@ -50,8 +50,8 @@ export function QuickFoods({ items, foods, meals, entries, date, grams }: { item
           {meals.length > 0 && <li className="px-3 py-2"><Link href="/instellingen/voeding" className="text-sm font-medium text-accent-text">Maaltijden beheren</Link></li>}
         </ul>)}
       <Button size="lg" className="mt-2 w-full" onClick={grams}><Plus />Gram eiwit</Button>
-      <Sheet open={dinner} onOpenChange={setDinner} title="Avondeten">
-        <ul className="-mx-2">{DINNERS.map((x) => <li key={x.label}><Row name={x.label} sub={x.example} n={x.protein} disabled={busy} onClick={() => { setDinner(false); free.run({ date, items: [{ name: DINNER, grams: null, protein: x.protein, kcal: null }] }, added(DINNER)); }} /></li>)}</ul>
+      <Sheet open={dinner} onOpenChange={setDinner} title={MEAL_NAME}>
+        <ul className="-mx-2">{DINNERS.map((x) => <li key={x.label}><Row name={x.label} sub={x.example} n={x.protein} disabled={busy} onClick={() => { setDinner(false); free.run({ date, items: [{ name: MEAL_NAME, grams: null, protein: x.protein, kcal: null }] }, added(MEAL_NAME)); }} /></li>)}</ul>
       </Sheet>
       <EditSheet items={items} foods={foods} at={at} close={() => setAt(null)} once={(q) => { take([q], q.label); setAt(null); }} />
     </div>

@@ -78,9 +78,9 @@ export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Prom
       // Zonder product, en weer weg te halen via de melding of de lijst.
       await page.getByRole("button", { name: "Gram eiwit" }).click(); await sheet().getByLabel("Eiwit").fill("12"); await page.keyboard.press("Enter"); await expect(page.getByTestId("eiwit")).toHaveText("82"); await expect(page.getByTestId("gegeten")).toContainText("12 g");
       await page.locator("li").filter({ hasText: "12 g eiwit toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("70");
-      // Avondeten in twee tikken.
-      await page.getByRole("button", { name: "Avondeten", exact: true }).click(); await expect(sheet().getByRole("listitem")).toHaveCount(3); await sheet().getByRole("button", { name: "Gewoon toevoegen, 30 g eiwit" }).click(); await expect(sheet()).toHaveCount(0); await expect(page.getByTestId("eiwit")).toHaveText("100"); await expect(page.getByTestId("gegeten")).toContainText(/Avondeten\s*30 g/);
-      await page.locator("li").filter({ hasText: "Avondeten toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("70");
+      // Een maaltijd in twee tikken.
+      await page.getByRole("button", { name: "Maaltijd", exact: true }).click(); await expect(sheet().getByRole("listitem")).toHaveCount(3); await sheet().getByRole("button", { name: "Gewoon toevoegen, 30 g eiwit" }).click(); await expect(sheet()).toHaveCount(0); await expect(page.getByTestId("eiwit")).toHaveText("100"); await expect(page.getByTestId("gegeten")).toContainText(/Maaltijd\s*30 g/);
+      await page.locator("li").filter({ hasText: "Maaltijd toegevoegd" }).getByRole("button", { name: "Ongedaan maken" }).click(); await expect(page.getByTestId("eiwit")).toHaveText("70");
     });
 
     test("vaste porties in één tik, met grammen eiwit en ongedaan maken", async () => {
