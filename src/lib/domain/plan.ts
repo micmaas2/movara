@@ -24,14 +24,14 @@ export type Phase = "round" | "after";
  * `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. Is `roundDone` waar, dan gaan de apparaten over de
  * volgende keer. `extras` is het advies voor vandaag, `own` wat je er zelf bij doet.
  */
-export type GymPlan = { first: SportTip | null; phase: Phase; roundDone: boolean; how: string; machines: MachineAdvice[]; extras: Extra[]; own: Extra[]; strength: SportTip[]; cardio: SportTip[]; /** Seconden gefietst in de gym vandaag, vanaf een kwartier. */ rode: number };
+export type GymPlan = { first: SportTip | null; phase: Phase; roundDone: boolean; how: string; machines: MachineAdvice[]; extras: Extra[]; /** Wat je thuis doet, los van de gym. */ home: Extra[]; own: Extra[]; strength: SportTip[]; cardio: SportTip[]; /** Seconden gefietst in de gym vandaag, vanaf een kwartier. */ rode: number };
 
 const CARDIO = "/analyse?deel=cardio";
 /** De volgorde van het rondje langs de apparaten. Wat hier niet in staat, komt daarna. */
 const ROUND = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
-/** Voor je schouders en armen, want die krijgen in het rondje alleen hulpwerk. Deed je er zelf al een andere oefening voor, dan gaat die voor. */
-export const EXTRAS: { muscle: MuscleId; slug: string; name: string }[] = [
-  { muscle: "shoulders", slug: "shoulder-press-machine", name: "Shoulder press" }, { muscle: "biceps", slug: "dumbbell-curl", name: "Dumbbell curl" }, { muscle: "triceps", slug: "triceps-pushdown", name: "Triceps pushdown" },
+/** Voor je schouders en armen, want die krijgen in het rondje alleen hulpwerk. Deed je er zelf al een andere oefening voor, dan gaat die voor. `home` doe je thuis, met dumbbells. */
+export const EXTRAS: { muscle: MuscleId; slug: string; name: string; home?: boolean }[] = [
+  { muscle: "shoulders", slug: "shoulder-press-machine", name: "Shoulder press" }, { muscle: "biceps", slug: "dumbbell-curl", name: "Dumbbell curl", home: true }, { muscle: "triceps", slug: "dumbbell-triceps-extension", name: "Overhead triceps extension", home: true },
 ];
 export const place = (id: string) => (ROUND.indexOf(id) + 1 || ROUND.length + 1);
 /** Zakken je herhalingen binnen drie of meer sets ver weg, dan voegt de laatste set weinig toe. */
@@ -104,8 +104,8 @@ export function gymPlan(all: CoachData, signals: Signal[] = [], mine: LooseExerc
   // Je eigen oefeningen, per spier de laatst gedane vooraan. Zonder eigen oefening staat er een voorstel, tenzij EGYM die spier al heeft.
   const ours = mine.map((m): Extra & { muscle?: MuscleId } => { const h = known.find((x) => x.at(-1)!.id === m.exerciseId), l = d.lifts.find((x) => x.exerciseId === m.exerciseId), advice = h ? advise(h) : null, primary = l?.primary ?? []; return { slug: l?.exerciseSlug ?? "", name: m.name, times: advice?.times ?? (today.easy ? 1 : setsPerTraining(primary)), mine: m, /* Na je eerste set van vandaag gaat dit advies al over de volgende keer. */ advice: m.today.length ? null : advice, done: false, muscle: primary[0] }; });
   const egym = new Set(j.all.filter((h) => !own.has(h.at(-1)!.id)).map((h) => h.at(-1)!.primary[0])), chosen = new Set<Extra>();
-  const wanted = EXTRAS.flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: today.easy ? 1 : 2, mine: null, advice: null, done: false }]; });
-  const tidy = ({ slug, name, times, mine, advice }: Extra): Extra => ({ slug, name, times, mine, advice, done: (mine?.today.length ?? 0) >= times }), extras = wanted.map(tidy), extra = ours.filter((x) => !chosen.has(x)).map(tidy);
+  const wanted = (home: boolean) => EXTRAS.filter((e) => !!e.home === home).flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle && (!e.home || x.mine?.home)); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: today.easy ? 1 : 2, mine: null, advice: null, done: false }]; });
+  const tidy = ({ slug, name, times, mine, advice }: Extra): Extra => ({ slug, name, times, mine, advice, done: (mine?.today.length ?? 0) >= times }), extras = wanted(false).map(tidy), home = wanted(true).map(tidy), extra = ours.filter((x) => !chosen.has(x)).map(tidy);
   // Je eigen sets doe je ook tussendoor, dus die zetten de pagina niet om.
   const phase: Phase = roundDone ? "after" : "round";
   // Hoeveel sets per spier staat al bij de apparaten, dus hier alleen wat daar nog bij komt.
@@ -114,7 +114,7 @@ export function gymPlan(all: CoachData, signals: Signal[] = [], mine: LooseExerc
   const cardio: SportTip = first
     ? { key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Doe het na je kracht en laat de blokken vandaag zitten.", step: "Je moet er hele zinnen bij kunnen praten.", href: CARDIO }
     : { key: "ride_blocks", title: "Fiets na je kracht in korte blokken", why: "Dit verbetert je conditie in weinig tijd. Doe het na de apparaten, dan zijn je benen daar nog fris voor.", step: `${BLOCKS} Gaat dat goed, doe er dan de volgende keer acht.`, href: CARDIO };
-  return { first, phase, roundDone, how: later.how, machines, extras, own: extra, strength: general, cardio: [cardio], rode: d.activities.filter((a) => a.date === d.today && a.source === "commit" && a.category === "ride" && a.durationS >= CARDIO_MIN_S).reduce((n, a) => n + a.durationS, 0) };
+  return { first, phase, roundDone, how: later.how, machines, extras, home, own: extra, strength: general, cardio: [cardio], rode: d.activities.filter((a) => a.date === d.today && a.source === "commit" && a.category === "ride" && a.durationS >= CARDIO_MIN_S).reduce((n, a) => n + a.durationS, 0) };
 }
 
 export type RunPlan = { first: SportTip | null; today: SportTip; later: SportTip[]; last: { date: string; text: string } | null; limit: number | null; /** De loop van vandaag als tijdlijn. */ shape: Segment[]; /** Kort, zoals "40 min". */ length: string; /** Je rustige tempo in seconden per kilometer, als dat uit een loop te halen was. */ pace: number | null; /** Gemiddelde hartslag van je laatste loop, om naast `limit` te zetten. */ lastHr: number | null };

@@ -45,25 +45,28 @@ describe("overzicht voor de gym", () => {
     expect(weak[0]).toMatchObject({ move: "more_sets", times: 2, now: "10 herhalingen met 60 kg" }); expect(weak[3]).toMatchObject({ times: 1 }); expect(weak[3].move).not.toBe("more_sets");
   });
   it("zet schouders, biceps en triceps na het rondje, met je eigen oefening als je die al deed", () => {
-    const mine = (id: string) => ({ exerciseId: id, name: id, perHand: false, weightKg: 20, reps: 10, today: [] }), slug = "shoulder-press-machine", press = (n: number, sets: number) => lift(slug, ago(n), 20, Array(sets).fill(10));
-    expect(gymPlan(data({})).extras.map((e) => [e.slug, e.times])).toEqual([[slug, 2], ["dumbbell-curl", 2], ["triceps-pushdown", 2]]);
+    const mine = (id: string) => ({ exerciseId: id, name: id, perHand: false, home: false, weightKg: 20, reps: 10, today: [] }), slug = "shoulder-press-machine", press = (n: number, sets: number) => lift(slug, ago(n), 20, Array(sets).fill(10));
+    const none = gymPlan(data({})); expect(none.extras.map((e) => [e.slug, e.times])).toEqual([[slug, 2]]); expect(none.home.map((e) => [e.slug, e.times])).toEqual([["dumbbell-curl", 2], ["dumbbell-triceps-extension", 2]]);
+    // Een eigen oefening aan de kabel hoort in de gym, dus die neemt de plek thuis niet over. Een andere met dumbbells wel.
+    const curl = (home: boolean) => gymPlan(data({ lifts: [{ ...lift("hammer-curl", ago(4), 10, [10]), primary: ["biceps"] }] as CoachData["lifts"] }), [], [{ ...mine("hammer-curl"), home }]);
+    expect(curl(true).home[0].slug).toBe("hammer-curl"); expect(curl(false).home[0].slug).toBe("dumbbell-curl"); expect(curl(false).own.map((e) => e.slug)).toEqual(["hammer-curl"]);
     const p = gymPlan(data({ lifts: [...round(4), press(4, 1)] }), [], [mine(slug)]);
-    expect(p.extras[0]).toMatchObject({ slug, times: 2, mine: { weightKg: 20 }, advice: { move: "same" } }); expect(p.extras).toHaveLength(3); expect(p.machines).toHaveLength(8);
+    expect(p.extras[0]).toMatchObject({ slug, times: 2, mine: { weightKg: 20 }, advice: { move: "same" } }); expect(p.extras).toHaveLength(1); expect(p.machines).toHaveLength(8);
     // Drie keer kan alleen hier, en pas als twee een paar weken goed gaat.
     expect(gymPlan(data({ lifts: [3, 7, 12, 18].map((n) => press(n, 2)) }), [], [mine(slug)]).extras[0].times).toBe(3);
     // Doet EGYM je biceps al, dan staat er geen tweede bicepsoefening, en is het apparaat 2x.
-    const egym = gymPlan(data({ lifts: [lift("commit-biceps-curl", ago(4), 20, [10])] })); expect(egym.extras).toHaveLength(2); expect(egym.machines[0].times).toBe(2);
+    const egym = gymPlan(data({ lifts: [lift("commit-biceps-curl", ago(4), 20, [10])] })); expect(egym.home).toHaveLength(1); expect(egym.machines[0].times).toBe(2);
   });
   it("zet na het rondje je armen en schouders voorop, met een vinkje als het genoeg is", () => {
-    const slug = "shoulder-press-machine", sets = (id: string, n: number, name = id) => ({ exerciseId: id, name, perHand: false, weightKg: 20, reps: 10, today: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, date: today, exerciseId: id, name, equipment: "Machine", weightKg: 20, reps: 10 })) }), press = (n: number, c: number) => lift(slug, ago(n), 20, Array(c).fill(10));
+    const slug = "shoulder-press-machine", sets = (id: string, n: number, name = id) => ({ exerciseId: id, name, perHand: false, home: false, weightKg: 20, reps: 10, today: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, date: today, exerciseId: id, name, equipment: "Machine", weightKg: 20, reps: 10 })) }), press = (n: number, c: number) => lift(slug, ago(n), 20, Array(c).fill(10));
     expect(gymPlan(data({ lifts: round(4) }))).toMatchObject({ phase: "round", roundDone: false });
     // Je eigen set doe je ook tussendoor, dus het rondje blijft staan.
-    const one = gymPlan(data({ lifts: [...round(4), press(0, 1)] }), [], [sets(slug, 1)]); expect(one).toMatchObject({ phase: "round", roundDone: false }); expect(one.machines).toEqual(gymPlan(data({ lifts: round(4) })).machines); expect(one.extras.map((e) => e.done)).toEqual([false, false, false]);
-    const two = gymPlan(data({ lifts: [...round(0), press(0, 2)] }), [], [sets(slug, 2)]); expect(two.extras.map((e) => e.done)).toEqual([true, false, false]); expect(two.extras[0].advice).toBeNull();
+    const one = gymPlan(data({ lifts: [...round(4), press(0, 1)] }), [], [sets(slug, 1)]); expect(one).toMatchObject({ phase: "round", roundDone: false }); expect(one.machines).toEqual(gymPlan(data({ lifts: round(4) })).machines); expect(one.extras.map((e) => e.done)).toEqual([false]);
+    const two = gymPlan(data({ lifts: [...round(0), press(0, 2)] }), [], [sets(slug, 2)]); expect(two.extras.map((e) => e.done)).toEqual([true]); expect(two.home.map((e) => e.done)).toEqual([false, false]); expect(two.extras[0].advice).toBeNull();
     // Trainde je gisteren ook, dan blijft het vandaag bij één set, en gaat alleen het rondje over de volgende keer.
-    const again = gymPlan(data({ lifts: [...round(0), ...round(1)] })); expect(again.extras.map((e) => e.times)).toEqual([1, 1, 1]); expect(again.machines[0].times).toBe(2);
+    const again = gymPlan(data({ lifts: [...round(0), ...round(1)] })); expect([...again.extras, ...again.home].map((e) => e.times)).toEqual([1, 1, 1]); expect(again.machines[0].times).toBe(2);
     // Wat geen advies is staat apart, en zet het overzicht niet om.
-    const own = gymPlan(data({ lifts: [...round(4), lift("hip-thrust", ago(0), 20, [10])] }), [], [sets("hip-thrust", 1)]); expect(own.phase).toBe("round"); expect(own.extras).toHaveLength(3); expect(own.own.map((e) => e.name)).toEqual(["hip-thrust"]);
+    const own = gymPlan(data({ lifts: [...round(4), lift("hip-thrust", ago(0), 20, [10])] }), [], [sets("hip-thrust", 1)]); expect(own.phase).toBe("round"); expect(own.extras).toHaveLength(1); expect(own.own.map((e) => e.name)).toEqual(["hip-thrust"]);
   });
   it("laat het advies staan zolang je mogelijk nog bezig bent", () => {
     const at = Date.parse(`${today}T11:00:00Z`), busy = { ...act("strength", today, 40), source: "commit", startedAt: `${today}T10:15:00Z` }, start = gymPlan(data({ lifts: round(4) })), d = data({ activities: [busy], lifts: [...round(4), ...ROUND.map((s) => lift(s, today, 70, [12]))] });

@@ -18,7 +18,7 @@ type Pick = { id: string; name: string; hand: boolean };
 const line = (x: { reps: number; weightKg: number }, hand: boolean) => (x.weightKg ? `${x.reps} keer ${kg(x.weightKg)}${hand ? " per hand" : ""}` : `${x.reps} keer`);
 
 /** Oefeningen buiten EGYM, na het rondje: eerst het advies, daaronder wat je er zelf bij doet. Een set vastleggen is één tik, de eerste keer vul je het gewicht in. */
-export function LooseSets({ today, phase, extras, own, last, library }: { today: string; phase: Phase; extras: Extra[]; own: Extra[]; last: Last; library: LibraryExercise[] }) {
+export function LooseSets({ today, phase, extras, home, own, last, library }: { today: string; phase: Phase; extras: Extra[]; home: Extra[]; own: Extra[]; last: Last; library: LibraryExercise[] }) {
   const [open, setOpen] = useState(false), [pick, setPick] = useState<Pick | null>(null), add = useAction(addSet), del = useAction(removeSet, { success: "Set weggehaald" });
   const start = (p: Pick | null) => { setPick(p); setOpen(true); };
   const form = (e: Extra) => { const x = library.find((l) => (e.mine ? l.id === e.mine.exerciseId : l.slug === e.slug)); start(x ? { id: x.id, name: e.name, hand: perHand(x.equipment) } : null); };
@@ -34,16 +34,17 @@ export function LooseSets({ today, phase, extras, own, last, library }: { today:
           {m && m.today.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="text-fg-2">Vandaag</span>{m.today.map((s) => <button key={s.id} type="button" disabled={del.pending} aria-label={`Haal ${line(s, m.perHand)} weg`} onClick={() => del.run({ id: s.id })} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-raised px-2.5">{s.weightKg ? `${s.reps} × ${kg(s.weightKg)}` : `${s.reps} ×`}<X className="size-3.5 text-fg-3" /></button>)}</div>}
         </li>); };
   const ready = phase === "after" && extras.length > 0 && extras.every((e) => e.done);
-  const [title, sub] = ready ? ["Klaar voor vandaag", "Je armen en schouders zijn ook gedaan."] : phase === "after" ? ["Nu nog: armen en schouders", "Tik op + na elke set."] : ["Armen en schouders", "Tussendoor of na het rondje. Tik op + na elke set."];
+  const [title, sub] = ready ? ["Klaar voor vandaag", "Je schouders zijn ook gedaan."] : phase === "after" ? ["Nu nog: schouders", "Tik op + na elke set."] : ["Schouders", "Tussendoor of na het rondje. Tik op + na elke set."];
   return (
-    <Card data-testid="losse-sets">
+    <><Card data-testid="losse-sets">
       <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">{title}</h2><p className="text-sm text-fg-2">{sub}</p></div><Button onClick={() => start(null)}>Andere</Button></div>
       {extras.length > 0 && <ul className="mt-2 divide-y border-t">{extras.map((e) => item(e, true))}</ul>}
       {own.length > 0 && <><h3 className="mt-4 text-sm font-semibold text-fg-2">Zelf toegevoegd</h3><ul data-testid="zelf" className="mt-1 divide-y border-t">{own.map((e) => item(e, false))}</ul></>}
+    </Card>
+    {home.length > 0 && <Card data-testid="thuis" className="mt-4"><h2 className="font-semibold">Thuis</h2><p className="text-sm text-fg-2">Met dumbbells, wanneer het uitkomt. Tik op + na elke set.</p><ul className="mt-2 divide-y border-t">{home.map((e) => item(e, true))}</ul></Card>}
       <Sheet open={open} onOpenChange={setOpen} title={pick ? pick.name : "Welke oefening"}>
         {pick ? <SetForm key={pick.id} pick={pick} today={today} last={last[pick.id]} back={() => setPick(null)} done={() => setOpen(false)} /> : <PickExercise library={library} onPick={(e) => setPick({ id: e.id, name: cleanName(e.name), hand: perHand(e.equipment) })} />}
-      </Sheet>
-    </Card>
+      </Sheet></>
   );
 }
 

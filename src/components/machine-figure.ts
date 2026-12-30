@@ -114,6 +114,11 @@ export const FIGURES: Record<string, { name: string; sit: string; go: string; dr
     draw: (t) => { const hip: P = [96, 80], el: P = [100, 63], hand = from(el, mix(78, -62, t), FORE - 0.5), b = body({ hip, torso: -90, hand, elbow: 1, ankle: [96, 145], knee: [98, 113] });
       return [floor, ...b.parts, move(5, [hand[0] - 9, hand[1]], [hand[0] + 9, hand[1]]), move(11, [hand[0] - 9, hand[1]]), move(11, [hand[0] + 9, hand[1]])]; },
   },
+  "dumbbell-triceps-extension": {
+    name: "Overhead triceps extension", sit: "Zit rechtop en houd één dumbbell met twee handen boven je hoofd.", go: "Laat hem achter je hoofd zakken en strek je armen weer. Houd je ellebogen naar voren.",
+    draw: (t) => { const hip: P = [90, 114], sh = from(hip, -90, TORSO), el = from(sh, mix(-72, -80, t), UPPER), hand = from(el, mix(152, 264, t), FORE - 0.5), b = body({ hip, torso: -90, hand, elbow: 1, ankle: flat(hip) });
+      return [floor, ...seat(hip, -93), move(5, [hand[0] - 9, hand[1]], [hand[0] + 9, hand[1]]), move(11, [hand[0] - 9, hand[1]]), move(11, [hand[0] + 9, hand[1]]), ...b.parts]; },
+  },
   "triceps-pushdown": {
     name: "Triceps pushdown", sit: "Sta voor de kabel met je ellebogen naast je lichaam en pak de stang vast.", go: "Duw de stang omlaag tot je armen bijna recht zijn en laat hem rustig weer omhoog komen.",
     draw: (t) => { const hip: P = [84, 80], el: P = [90, 63], hand = from(el, mix(-28, 72, t), FORE - 0.5), b = body({ hip, torso: -86, hand, elbow: 1, ankle: [84, 145], knee: [86, 113] });
