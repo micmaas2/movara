@@ -70,7 +70,7 @@ export function reportView(all: CoachData, date: string, now = Date.now()): Repo
   const s = lifted ? strength(d, date) : null;
   // Deed je die extra set deze keer al, dan is hij geen tip meer.
   const did = (id: string, times: number) => (s?.rows.find((r) => r.slug === id)?.sets ?? 0) >= times;
-  if (lifted) for (const m of gymPlan(d).machines.filter((x) => x.move !== "same" && x.next && !(x.move === "more_sets" && did(x.id, x.times))).sort((a, b) => ORDER.indexOf(a.move) - ORDER.indexOf(b.move)).slice(0, moved ? 2 : 3)) next.push({ key: m.id, title: m.name, ...m.next!, move: m.move, slug: m.id, why: m.why, step: m.now });
+  if (lifted) for (const m of gymPlan(d, [], [], Infinity).machines.filter((x) => x.move !== "same" && x.next && !(x.move === "more_sets" && did(x.id, x.times))).sort((a, b) => ORDER.indexOf(a.move) - ORDER.indexOf(b.move)).slice(0, moved ? 2 : 3)) next.push({ key: m.id, title: m.name, ...m.next!, move: m.move, slug: m.id, why: m.why, step: m.now });
   // Na een loop staat de volgende loop bovenaan. Hier dan alleen nog iets als je te snel begon of inzakte.
   const ran = moved ? d.activities.filter((a) => a.date === date && a.category === "run").sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] : undefined, uneven = ran && pacing(ran);
   const tip = ran ? (uneven && uneven.kind !== "fast_finish" ? tipsFor(d, "run").find((t) => t.key === "run_even") : undefined) : moved ? report.next.find((t) => /^(run|ride)_/.test(t.key)) : undefined;

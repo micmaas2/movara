@@ -18,7 +18,7 @@ export type Times = 1 | 2 | 3;
 export type MachineAdvice = { id: string; name: string; times: Times; move: Move; /** Wat er verandert in een of twee woorden, of null als het zo kan blijven. */ label: string | null; now: string; why: string; /** Kort, naast wat het nu is: "63 kg" en "was 68 kg". */ next?: { value: string; was: string } };
 /** Een oefening buiten het rondje, die je zelf vastlegt. `advice` ontbreekt zolang je hem nog niet deed. */
 export type Extra = { slug: string; name: string; times: Times; mine: LooseExercise | null; advice: MachineAdvice | null; /** Vandaag al zo vaak gedaan als het advies. */ done: boolean };
-/** Waar je bent: voor of tijdens het rondje, of erna, als alleen je armen en schouders nog overblijven. */
+/** Waar je bent: voor of tijdens de training, of erna. Tijdens de training blijft de pagina staan zoals aan het begin. */
 export type Phase = "round" | "after";
 /**
  * `first` gaat over rust nemen en staat boven alles, `how` legt de aantallen uit. Is `roundDone` waar, dan gaan de apparaten over de
@@ -47,6 +47,10 @@ function lastRound(d: CoachData, until: string) {
   for (const l of d.lifts) if (ROUND.includes(l.exerciseSlug) && l.date <= until && workSets(l).length) by.set(l.date, (by.get(l.date) ?? new Set()).add(l.exerciseSlug));
   return [...by].filter(([, m]) => m.size >= 5).map(([date]) => date).sort().at(-1) ?? null;
 }
+/** Drie kwartier: COMMIT geeft een tweede set de tijd van de eerste, dus een tweede ronde is aan de tijden niet te zien. */
+const DONE_MS = 45 * 60_000;
+/** Kwam de laatste oefening van vandaag korter geleden, dan ben je mogelijk nog bezig. Je eigen sets zeggen dat niet. */
+const trainingNow = (d: CoachData, now: number) => d.activities.some((a) => a.date === d.today && a.source === "commit" && !a.loose && Math.abs(now - Date.parse(a.startedAt) - a.durationS * 1000) < DONE_MS);
 /** Rustig aan: alles één keer. Het rondje van vandaag telt hier niet mee. */
 function pace(d: CoachData, tired: boolean): { easy: boolean; how: string } {
   const last = lastRound(d, addDays(d.today, -1)), ago = last ? diffDays(d.today, last) : null;
@@ -66,14 +70,16 @@ function settled(lifts: LiftSession[], today: string) {
  * Hoe vaak volgt uit de spier (`setsPerTraining`): 2x waar de nadruk ligt, 1x om de rest bij te houden. 3x kan alleen bij je armen en
  * schouders, en pas als 2x al een paar weken goed gaat.
  */
-export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercise[] = []): GymPlan {
-  const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), roundDone = lastRound(d, d.today) === d.today, now = pace(d, !!first), own = new Set(mine.map((m) => m.exerciseId));
+export function gymPlan(all: CoachData, signals: Signal[] = [], mine: LooseExercise[] = [], now = Date.now()): GymPlan {
+  // COMMIT geeft al sets terug terwijl je nog bezig bent. Die tellen hier pas mee als je klaar bent, anders verandert het advies onderweg.
+  const busy = trainingNow(all, now), d = busy ? { ...all, lifts: all.lifts.filter((l) => l.date < all.today || l.loose) } : all;
+  const j = judge(d), calm = signals.find(rest), first = calm ? calmTip(calm) : tiredTip(d), roundDone = lastRound(d, d.today) === d.today, today = pace(d, !!first), own = new Set(mine.map((m) => m.exerciseId));
   // Na het rondje gaan de apparaten over de volgende keer, je eigen oefeningen nog steeds over vandaag.
-  const later = roundDone ? { easy: false, how: ROUND_HOW } : now;
+  const later = roundDone ? { easy: false, how: ROUND_HOW } : today;
   // Van het rondje ook wat je een paar weken oversloeg.
   const skipped = [...j.by.values()].filter((h) => ROUND.includes(h[0].slug) && !j.all.includes(h)), known = [...j.all, ...skipped];
   const advise = (h: (typeof known)[number]): MachineAdvice => {
-    const t = h.at(-1)!, mineToo = own.has(t.id), { easy } = mineToo ? now : later, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && (mineToo ? l.date < d.today : l.date <= d.today)), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
+    const t = h.at(-1)!, mineToo = own.has(t.id), { easy } = mineToo ? today : later, lifts = d.lifts.filter((l) => l.exerciseSlug === t.slug && (mineToo ? l.date < d.today : l.date <= d.today)), base = setsPerTraining(t.primary), three = !easy && ARMS.includes(t.primary[0]) && settled(lifts, d.today), times: Times = easy ? 1 : three ? 3 : base;
     const as = (move: Move, now: string, why: string, value?: string, was = kg(t.weight), label = move === "same" ? null : MOVE_LABEL[move]): MachineAdvice => ({ id: t.slug, name: t.name[0].toUpperCase() + t.name.slice(1), times, move, label, now, why, ...(value && { next: { value, was: `was ${was}` } }) }), reps = mineToo ? t.reps : Math.min(t.reps, MAX_REPS), usual = `${reps} ${reps === 1 ? "herhaling" : "herhalingen"} met ${kg(t.weight)}`;
     const heavy = j.heavy.find((x) => x.slug === t.slug), light = j.light.find((x) => x.slug === t.slug), back = j.back.find((x) => x.t.slug === t.slug), stuck = j.stuck.find((x) => x.slug === t.slug), weak = j.weak.find((x) => x.slug === t.slug);
     if (skipped.includes(h)) return as("same", usual, `Dit deed je al ${Math.floor(diffDays(d.today, t.date) / 7)} weken niet. Begin gerust iets lichter.`);
@@ -96,12 +102,12 @@ export function gymPlan(d: CoachData, signals: Signal[] = [], mine: LooseExercis
   };
   const machines = known.filter((h) => !own.has(h.at(-1)!.id)).map(advise).sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
   // Je eigen oefeningen, per spier de laatst gedane vooraan. Zonder eigen oefening staat er een voorstel, tenzij EGYM die spier al heeft.
-  const ours = mine.map((m): Extra & { muscle?: MuscleId } => { const h = known.find((x) => x.at(-1)!.id === m.exerciseId), l = d.lifts.find((x) => x.exerciseId === m.exerciseId), advice = h ? advise(h) : null, primary = l?.primary ?? []; return { slug: l?.exerciseSlug ?? "", name: m.name, times: advice?.times ?? (now.easy ? 1 : setsPerTraining(primary)), mine: m, /* Na je eerste set van vandaag gaat dit advies al over de volgende keer. */ advice: m.today.length ? null : advice, done: false, muscle: primary[0] }; });
+  const ours = mine.map((m): Extra & { muscle?: MuscleId } => { const h = known.find((x) => x.at(-1)!.id === m.exerciseId), l = d.lifts.find((x) => x.exerciseId === m.exerciseId), advice = h ? advise(h) : null, primary = l?.primary ?? []; return { slug: l?.exerciseSlug ?? "", name: m.name, times: advice?.times ?? (today.easy ? 1 : setsPerTraining(primary)), mine: m, /* Na je eerste set van vandaag gaat dit advies al over de volgende keer. */ advice: m.today.length ? null : advice, done: false, muscle: primary[0] }; });
   const egym = new Set(j.all.filter((h) => !own.has(h.at(-1)!.id)).map((h) => h.at(-1)!.primary[0])), chosen = new Set<Extra>();
-  const wanted = EXTRAS.flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: now.easy ? 1 : 2, mine: null, advice: null, done: false }]; });
+  const wanted = EXTRAS.flatMap((e): Extra[] => { const m = ours.find((x) => x.muscle === e.muscle); if (m) chosen.add(m); return m ? [m] : egym.has(e.muscle) ? [] : [{ slug: e.slug, name: e.name, times: today.easy ? 1 : 2, mine: null, advice: null, done: false }]; });
   const tidy = ({ slug, name, times, mine, advice }: Extra): Extra => ({ slug, name, times, mine, advice, done: (mine?.today.length ?? 0) >= times }), extras = wanted.map(tidy), extra = ours.filter((x) => !chosen.has(x)).map(tidy);
-  // Trainingen uit COMMIT komen soms later binnen. Een eigen set voor je armen of schouders telt daarom ook als "na het rondje".
-  const phase: Phase = roundDone || extras.some((e) => e.mine?.today.length) ? "after" : "round";
+  // Je eigen sets doe je ook tussendoor, dus die zetten de pagina niet om.
+  const phase: Phase = roundDone ? "after" : "round";
   // Hoeveel sets per spier staat al bij de apparaten, dus hier alleen wat daar nog bij komt.
   const general = tipsFor(d, "strength").filter((t) => ["tempo", "too_fast", "lean_gain", "fat_gain"].includes(t.key) || (!first && (t.key === "reps" || (t.key.startsWith("add:") && !EXTRAS.some((e) => t.key === `add:${e.muscle}`)))));
   // Na de kracht, in dezelfde keer: korte blokken voor je conditie. Bij slecht herstel alleen rustig.

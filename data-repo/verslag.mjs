@@ -1269,6 +1269,7 @@ function nextMinutes(last) {
 
 // src/lib/domain/plan.ts
 var CARDIO2 = "/analyse?deel=cardio";
+var DONE_MS = 45 * 6e4;
 function hardDone(d) {
   const week = d.activities.filter((a) => a.date > addDays(d.today, -7) && a.date <= d.today);
   if (week.some((a) => a.source === "commit" && a.category === "ride" && a.durationS >= CARDIO_MIN_S)) return "ride";

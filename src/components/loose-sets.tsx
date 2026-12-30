@@ -34,7 +34,7 @@ export function LooseSets({ today, phase, extras, own, last, library }: { today:
           {m && m.today.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="text-fg-2">Vandaag</span>{m.today.map((s) => <button key={s.id} type="button" disabled={del.pending} aria-label={`Haal ${line(s, m.perHand)} weg`} onClick={() => del.run({ id: s.id })} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-raised px-2.5">{s.weightKg ? `${s.reps} × ${kg(s.weightKg)}` : `${s.reps} ×`}<X className="size-3.5 text-fg-3" /></button>)}</div>}
         </li>); };
   const ready = phase === "after" && extras.length > 0 && extras.every((e) => e.done);
-  const [title, sub] = ready ? ["Klaar voor vandaag", "Je armen en schouders zijn ook gedaan."] : phase === "after" ? ["Nu nog: armen en schouders", "Tik op + na elke set."] : ["Na het rondje", "Voor je armen en schouders. Tik op + na elke set."];
+  const [title, sub] = ready ? ["Klaar voor vandaag", "Je armen en schouders zijn ook gedaan."] : phase === "after" ? ["Nu nog: armen en schouders", "Tik op + na elke set."] : ["Armen en schouders", "Tussendoor of na het rondje. Tik op + na elke set."];
   return (
     <Card data-testid="losse-sets">
       <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">{title}</h2><p className="text-sm text-fg-2">{sub}</p></div><Button onClick={() => start(null)}>Andere</Button></div>

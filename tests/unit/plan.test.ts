@@ -57,13 +57,18 @@ describe("overzicht voor de gym", () => {
   it("zet na het rondje je armen en schouders voorop, met een vinkje als het genoeg is", () => {
     const slug = "shoulder-press-machine", sets = (id: string, n: number, name = id) => ({ exerciseId: id, name, perHand: false, weightKg: 20, reps: 10, today: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, date: today, exerciseId: id, name, equipment: "Machine", weightKg: 20, reps: 10 })) }), press = (n: number, c: number) => lift(slug, ago(n), 20, Array(c).fill(10));
     expect(gymPlan(data({ lifts: round(4) }))).toMatchObject({ phase: "round", roundDone: false });
-    // COMMIT is nog niet binnen, maar je eigen set telt al.
-    const one = gymPlan(data({ lifts: [...round(4), press(0, 1)] }), [], [sets(slug, 1)]); expect(one).toMatchObject({ phase: "after", roundDone: false }); expect(one.extras.map((e) => e.done)).toEqual([false, false, false]);
+    // Je eigen set doe je ook tussendoor, dus het rondje blijft staan.
+    const one = gymPlan(data({ lifts: [...round(4), press(0, 1)] }), [], [sets(slug, 1)]); expect(one).toMatchObject({ phase: "round", roundDone: false }); expect(one.machines).toEqual(gymPlan(data({ lifts: round(4) })).machines); expect(one.extras.map((e) => e.done)).toEqual([false, false, false]);
     const two = gymPlan(data({ lifts: [...round(0), press(0, 2)] }), [], [sets(slug, 2)]); expect(two.extras.map((e) => e.done)).toEqual([true, false, false]); expect(two.extras[0].advice).toBeNull();
     // Trainde je gisteren ook, dan blijft het vandaag bij één set, en gaat alleen het rondje over de volgende keer.
     const again = gymPlan(data({ lifts: [...round(0), ...round(1)] })); expect(again.extras.map((e) => e.times)).toEqual([1, 1, 1]); expect(again.machines[0].times).toBe(2);
     // Wat geen advies is staat apart, en zet het overzicht niet om.
     const own = gymPlan(data({ lifts: [...round(4), lift("hip-thrust", ago(0), 20, [10])] }), [], [sets("hip-thrust", 1)]); expect(own.phase).toBe("round"); expect(own.extras).toHaveLength(3); expect(own.own.map((e) => e.name)).toEqual(["hip-thrust"]);
+  });
+  it("laat het advies staan zolang je mogelijk nog bezig bent", () => {
+    const at = Date.parse(`${today}T11:00:00Z`), busy = { ...act("strength", today, 40), source: "commit", startedAt: `${today}T10:15:00Z` }, start = gymPlan(data({ lifts: round(4) })), d = data({ activities: [busy], lifts: [...round(4), ...ROUND.map((s) => lift(s, today, 70, [12]))] });
+    const during = gymPlan(d, [], [], at); expect(during).toMatchObject({ phase: "round", roundDone: false, how: start.how }); expect(during.machines).toEqual(start.machines);
+    expect(gymPlan(d, [], [], at + 60 * 60_000)).toMatchObject({ phase: "after", roundDone: true });
   });
   it("houdt de volgorde van het rondje aan, ook voor wat je een tijd oversloeg", () => {
     const round = ["chest-press-machine", "leg-extension", "commit-seated-row", "leg-press", "commit-abdominal-crunch", "lat-pulldown", "seated-leg-curl", "commit-back-extension"];
