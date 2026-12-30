@@ -109,7 +109,7 @@ export function gymPlan(all: CoachData, signals: Signal[] = [], mine: LooseExerc
   // Je eigen sets doe je ook tussendoor, dus die zetten de pagina niet om.
   const phase: Phase = roundDone ? "after" : "round";
   // Hoeveel sets per spier staat al bij de apparaten, dus hier alleen wat daar nog bij komt.
-  const general = tipsFor(d, "strength").filter((t) => ["tempo", "too_fast", "lean_gain", "fat_gain"].includes(t.key) || (!first && (t.key === "reps" || (t.key.startsWith("add:") && !EXTRAS.some((e) => t.key === `add:${e.muscle}`)))));
+  const general = tipsFor(d, "strength").filter((t) => ["too_fast", "lean_gain", "fat_gain"].includes(t.key) || (!first && (t.key === "reps" || (t.key.startsWith("add:") && !EXTRAS.some((e) => t.key === `add:${e.muscle}`)))));
   // Na de kracht, in dezelfde keer: korte blokken voor je conditie. Bij slecht herstel alleen rustig.
   const cardio: SportTip = first
     ? { key: "ride_easy", title: "Fiets een kwartier in een rustig tempo", why: "Doe het na je kracht en laat de blokken vandaag zitten.", step: "Je moet er hele zinnen bij kunnen praten.", href: CARDIO }

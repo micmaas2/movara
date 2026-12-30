@@ -1146,8 +1146,6 @@ function strengthTips(d) {
       return (usual > 8 ? m <= usual - 2 : m >= usual + 2) ? `je deed je sets nu met ongeveer ${Math.round(m)} herhalingen in plaats van ${Math.round(usual)}` : null;
     }
   });
-  const last = recent.reduce((a, b) => b.date >= a.date ? b : a);
-  out.push({ key: "tempo", machines: [last.exerciseSlug], title: "Laat het gewicht langzamer zakken", href: STRENGTH, why: "Zo werkt je spier langer met hetzelfde gewicht, en je houdt de beweging beter onder controle.", step: `Tel tot drie op de terugweg. Begin ermee op de ${label(last.exerciseName)}.` });
   return out;
 }
 var minutes = (a) => a.durationS / 60;
