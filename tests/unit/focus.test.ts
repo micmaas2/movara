@@ -30,6 +30,11 @@ describe("kiezen waar je aan werkt", () => {
     const row = (date: string, weightKg: number) => ({ ...lift("lower_back", date, 1), exerciseId: "row", exerciseSlug: "row", exerciseName: "Seated row", incrementKg: 1, repMax: 10, sets: [{ weightKg, reps: 10, rir: null, isWarmup: false }] }) as unknown as LiftSession, keys = (lifts: LiftSession[]) => focusChoices(data({ lifts, tests: still }), null).map((c) => c.metric);
     expect(keys([row(days[1], 104), row(days[2], 104), row(days[3], 104)])).toContain("test:row"); expect(keys([row(days[1], 90), row(days[2], 104), row(days[3], 104)])).not.toContain("test:row");
   });
+  it("volgt de spieren die je zelf koos, ook als ze al genoeg krijgen", () => {
+    const own = data({ ...trained, emphasis: ["quads", "hamstrings"], lifts: [...trained.lifts, { ...lift("shoulders", days[3], 4), exerciseId: "curl", exerciseSlug: "seated-leg-curl", exerciseName: "Leg curl", primary: ["hamstrings"] }] });
+    expect(focusChoices(own, null).map((c) => [c.metric, c.value, c.sub])).toEqual([["sets:hamstrings", 1, "van 4 sets per week"], ["sets:quads", 4, "van 4 sets per week"]]);
+    expect(track(own, chosen("sets:hamstrings", 1), null)).toMatchObject({ target: 4, step: "Leg curl, 2x per training" });
+  });
   it("kiest niets zonder gegevens", () => expect(focusChoices(data({}), 47)).toEqual([]));
 });
 describe("volgen", () => {

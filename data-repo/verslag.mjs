@@ -580,9 +580,14 @@ var ENOUGH_SETS = 4;
 var KEEP_SETS = 2;
 var ARMS = ["shoulders", "biceps", "triceps"];
 var FOCUS = [...ARMS, "chest", "back"];
-var enoughSets = (m) => FOCUS.includes(m) ? ENOUGH_SETS : KEEP_SETS;
-var setsPerTraining = (primary) => primary.some((m, i) => !i && enoughSets(m) === ENOUGH_SETS) ? 2 : 1;
-var ENOUGH_TEXT = `${ENOUGH_SETS} sets voor je armen, schouders, borst en bovenrug en ${KEEP_SETS} voor de rest`;
+var focusOf = (e) => e?.length ? e : FOCUS;
+var enoughSets = (m, e) => focusOf(e).includes(m) ? ENOUGH_SETS : KEEP_SETS;
+var setsPerTraining = (primary, e) => primary.some((m, i) => !i && enoughSets(m, e) === ENOUGH_SETS) ? 2 : 1;
+var names = (e) => {
+  const n2 = e.map((m) => MUSCLE_LABEL[m].toLowerCase());
+  return n2.length < 2 ? n2.join("") : `${n2.slice(0, -1).join(", ")} en ${n2.at(-1)}`;
+};
+var enoughText = (e) => `${ENOUGH_SETS} sets voor je ${e?.length ? names(e) : "armen, schouders, borst en bovenrug"} en ${KEEP_SETS} voor de rest`;
 
 // src/lib/domain/strength-tests.ts
 var BACK = 91;
@@ -744,21 +749,21 @@ function muscles(d) {
   const sessions = new Set(recent.filter((l) => !l.loose).map((l) => l.workoutId)).size;
   if (sessions < 4) return null;
   const w = weeklyMuscleSets(d.lifts, d.today, 4);
-  const behind = MUSCLE_IDS.filter((m) => w[m].sets < enoughSets(m)).sort((a, b) => +FOCUS.includes(b) - +FOCUS.includes(a) || w[a].sets - w[b].sets).slice(0, 3);
+  const behind = MUSCLE_IDS.filter((m) => w[m].sets < enoughSets(m, d.emphasis)).sort((a, b) => +focusOf(d.emphasis).includes(b) - +focusOf(d.emphasis).includes(a) || w[a].sets - w[b].sets).slice(0, 3);
   if (!behind.length) return null;
-  const names = behind.map((m) => MUSCLE_LABEL[m].toLowerCase());
+  const names2 = behind.map((m) => MUSCLE_LABEL[m].toLowerCase());
   return {
     key: `muscles:${behind[0]}`,
     tone: "attention",
     priority: 62,
     topic: "spieren",
-    title: `${names.length === 1 ? `${MUSCLE_LABEL[behind[0]]} krijgt` : `${list2(names).replace(/^./, (c) => c.toUpperCase())} krijgen`} weinig sets`,
-    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list2(names)} onder wat genoeg is: ${ENOUGH_TEXT} per week.`,
-    evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} van ${enoughSets(m)} sets per week` })),
+    title: `${names2.length === 1 ? `${MUSCLE_LABEL[behind[0]]} krijgt` : `${list2(names2).replace(/^./, (c) => c.toUpperCase())} krijgen`} weinig sets`,
+    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list2(names2)} onder wat genoeg is: ${enoughText(d.emphasis)} per week.`,
+    evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} van ${enoughSets(m, d.emphasis)} sets per week` })),
     cause: "Je trainingen bevatten er weinig directe oefeningen voor, of die oefeningen vallen vaker af.",
     confidence: sessions >= 8 ? "high" : "medium",
     confidenceReason: `Gebaseerd op ${sessions} trainingen in vier weken. Secundaire spiergroepen tellen voor een halve set.`,
-    nextStep: `Doe twee keer per week ${enoughSets(behind[0]) > 2 ? "2 sets" : "1 set"} speciaal voor ${names[0]}.`,
+    nextStep: `Doe twee keer per week ${enoughSets(behind[0], d.emphasis) > 2 ? "2 sets" : "1 set"} speciaal voor ${names2[0]}.`,
     metric: `sets:${behind[0]}`
   };
 }
@@ -1129,7 +1134,7 @@ function strengthTips(d) {
     title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`,
     href: STRENGTH,
     why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`,
-    step: `Neem bijvoorbeeld ${gap[1]} mee, ${setsPerTraining([gap[0]]) > 1 ? "twee sets" : "één set"} van tien.`,
+    step: `Neem bijvoorbeeld ${gap[1]} mee, ${setsPerTraining([gap[0]], d.emphasis) > 1 ? "twee sets" : "één set"} van tien.`,
     done: (day) => day.lifts.some((l) => l.primary.includes(gap[0]) && workSets(l).length) ? `je trainde je ${MUSCLE[gap[0]]}` : null
   });
   const setsFor = (rows2, m) => rows2.filter((l) => l.primary.some((x) => m.includes(x))).reduce((n2, l) => n2 + workSets(l).length, 0), PUSH = ["chest", "shoulders", "triceps"], PULL = ["back", "biceps"];

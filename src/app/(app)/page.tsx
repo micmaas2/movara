@@ -51,7 +51,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <Card>
           <div className="mb-2 flex items-start justify-between"><h2 className="font-semibold">Afgelopen 7 dagen</h2><More href="/analyse">Meer</More></div>
           <div className="mb-4"><WeekGoal done={lastWeek(acts, today)} goal={ctx.weekGoal} /></div>
-          <MuscleWeek {...muscleAttention(acts, d.lifts, today, WEEK_DAYS)} />
+          <MuscleWeek {...muscleAttention(acts, d.lifts, today, WEEK_DAYS, d.emphasis)} />
         </Card>
       </div>
     </>

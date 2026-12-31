@@ -9,6 +9,7 @@
  *    volledig te herbouwen uit de ruwe tabellen.
  */
 import { relations, sql } from "drizzle-orm";
+import type { MuscleId } from "../lib/domain/types";
 import {
   boolean, check, customType, date, index, integer, jsonb, numeric, pgTable,
   primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
@@ -61,6 +62,8 @@ export const userSettings = pgTable("user_settings", {
   easyHr: smallint("easy_hr"),
   /** Snelknoppen op Home. Leeg betekent: de beginstand uit `quick-foods.ts`. */
   quickFoods: jsonb("quick_foods").$type<QuickFood[]>(),
+  /** Spieren waar je zelf de nadruk op legt. Leeg betekent: de beginstand uit `strength.ts`. */
+  focusMuscles: jsonb("focus_muscles").$type<MuscleId[]>(),
   updatedAt: updatedAt(),
 }, (t) => [
   check("user_settings_protein_ck", sql`${t.proteinMode} in ('auto','manual')`),
