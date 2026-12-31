@@ -18,7 +18,7 @@ const INFO: Record<MetricKey, { label: string; unit: Unit; note: string; night: 
 };
 const ORDER: MetricKey[] = ["wakker", "opladen", "verbruik", "rust", "stress", "slaap", "score", "adem"];
 export const COLOR: Record<RecoveryState, string> = { goed: "var(--good)", normaal: "var(--fg-3)", minder: "var(--enough-low)" };
-const WORD: Record<RecoveryState, string> = { goed: "Gunstiger", normaal: "Normaal", minder: "Ongunstiger" };
+const WORD: Record<RecoveryState, string> = { goed: "Gunstiger", normaal: "Zoals meestal", minder: "Ongunstiger" };
 const show = (v: number, u: Unit) => (u === "sleep" ? duration(v * 60) : u === "bpm" ? dec(v, 0) : dec(v));
 
 const W = 340, H = 120, L = 26, B = 18;
@@ -41,8 +41,8 @@ function Line({ m }: { m: RecoveryMetric }) {
   const i = INFO[m.key];
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3">
-      <span><span className="block">{i.label}</span><span className="block text-2xs text-fg-2">{i.night ? "Vandaag" : "Gisteren"}{m.usual !== null && `, normaal ${show(m.usual, i.unit)}`}</span></span>
-      <span className="text-right"><span className="figure block text-lg leading-tight">{m.now ? show(m.now.value, i.unit) : "-"}</span>{m.state && <span className={cn("flex items-center justify-end gap-1 text-2xs text-fg-2")}><span aria-hidden className="size-2 rounded-full" style={{ background: COLOR[m.state] }} />{WORD[m.state]}</span>}</span>
+      <span><span className="block">{i.label}</span><span className="block text-2xs text-fg-2">{i.night ? "Vandaag" : "Gisteren"}{m.usual !== null && `, meestal ${show(m.usual, i.unit)}`}</span></span>
+      <span className="text-right"><span className="figure block text-lg leading-tight">{m.now ? show(m.now.value, i.unit) : "-"}</span>{m.state && m.state !== "normaal" && <span className={cn("flex items-center justify-end gap-1 text-2xs text-fg-2")}><span aria-hidden className="size-2 rounded-full" style={{ background: COLOR[m.state] }} />{WORD[m.state]}</span>}</span>
     </div>
   );
 }
@@ -53,7 +53,7 @@ export function RecoveryPart({ view }: { view: RecoveryView }) {
     <>
       <Card data-testid="herstel"><h2 className="text-lg leading-snug">{view.verdict.title}</h2><p className="mt-1 text-fg-2">{view.verdict.text}</p></Card>
       {view.curve.points.length > 2 && <Card className="mt-3"><h3 className="leading-snug">Verloop van je Body Battery</h3><p className="mb-3 text-sm text-fg-2">Groen is opladen, oranje is verbruik. Garmin geeft een paar punten per dag</p><BatteryCurve curve={view.curve} /></Card>}
-      <Section title="Tegenover wat voor jou normaal is" sub="Je laatste zes weken"><Rows>{ORDER.map((k) => view.metrics[k]).filter((m) => m.points.length).map((m) => <Line key={m.key} m={m} />)}</Rows></Section>
+      <Section title="Vergeleken met je laatste zes weken" sub="Er staat alleen iets bij als het duidelijk anders is dan meestal"><Rows>{ORDER.map((k) => view.metrics[k]).filter((m) => m.points.length).map((m) => <Line key={m.key} m={m} />)}</Rows></Section>
       <Section title="Laatste drie maanden" sub="De lijn is het gemiddelde over 7 dagen"><div className="space-y-3">{ORDER.map((k) => view.metrics[k]).filter((m) => m.points.length > 1).map((m) => {
         const avg = movingAverage(m.points), pts = m.points.map((p, i) => ({ date: p.date, value: avg[i].value, raw: p.value })).filter((p) => p.date >= since), i = INFO[m.key];
         return <ChartCard key={m.key} title={i.label} sub={i.note} table={{ head: ["Datum", "Waarde", "Gemiddeld"], rows: [...pts].reverse().map((p) => [dateShort(p.date), show(p.raw, i.unit), show(p.value, i.unit)]) }}><Trend data={pts} unit={i.unit} valueLabel="Gemiddeld" rawLabel="Die dag" height={160} /></ChartCard>;

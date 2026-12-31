@@ -21,7 +21,7 @@ describe("herstel van het horloge", () => {
     expect(levelAt([[t(T, 0), 20], [t(T, 20), 70]], t(T, 5))).toBeNull();
   });
   it("schat een slaapscore, en niet zonder slaapfasen", () => {
-    expect(sleepScore(480, { deepMin: 96, remMin: 96, awakeMin: 10 })).toBe(100); expect(sleepScore(240, { deepMin: 0, remMin: 0, awakeMin: 90 })).toBe(0);
+    expect(sleepScore(540, { deepMin: 135, remMin: 146, awakeMin: 0 })).toBe(100); expect(sleepScore(480, { deepMin: 96, remMin: 104, awakeMin: 6 })).toBe(82); expect(sleepScore(240, { deepMin: 0, remMin: 0, awakeMin: 90 })).toBe(0);
     expect(sleepScore(450, { deepMin: null, remMin: 90, awakeMin: 10 })).toBeNull();
   });
   it("vergelijkt met je eigen zes weken en slaat niet aan op een klein verschil", () => {

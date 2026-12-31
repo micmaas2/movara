@@ -13,12 +13,13 @@ export type RecoveryMetric = { key: MetricKey; points: DayValue[]; now: DayValue
 const HOUR = 3_600_000, round1 = (n: number) => Math.round(n * 10) / 10, clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
- * Eigen schatting van 0 tot 100, want niet elk horloge geeft een slaapscore door. Duur telt voor de helft (vol vanaf 7,5 uur, niets onder 4 uur),
- * diepe slaap en REM samen voor 30 (vol vanaf 40% van de nacht) en wakker liggen voor 20 (vol tot 15 minuten, niets vanaf 90).
+ * Eigen schatting van 0 tot 100, want niet elk horloge geeft een slaapscore door. Duur telt voor 40 (niets onder 4 uur, vol vanaf 9 uur), diepe slaap
+ * voor 20 (vol vanaf een kwart van de nacht), REM voor 20 (vol vanaf 27%) en doorslapen voor 20 (niets vanaf een uur wakker). Streng genoeg dat
+ * gewone nachten van elkaar verschillen: met een jaar echte nachten lagen twee van de drie tussen 76 en 90.
  */
 export function sleepScore(minutes: number, w: Pick<WatchDay, "deepMin" | "remMin" | "awakeMin">): number | null {
   if (w.deepMin === null || w.remMin === null || w.awakeMin === null || minutes <= 0) return null;
-  return Math.round(50 * clamp((minutes - 240) / 210) + 30 * clamp((w.deepMin + w.remMin) / minutes / 0.4) + 20 * clamp((90 - w.awakeMin) / 75));
+  return Math.round(40 * clamp((minutes - 240) / 300) + 20 * clamp(w.deepMin / minutes / 0.25) + 20 * clamp(w.remMin / minutes / 0.27) + 20 * clamp((60 - w.awakeMin) / 60));
 }
 
 /** Body Battery op een moment, recht getrokken tussen de punten van Garmin. Buiten de punten of over een gat van meer dan 14 uur: onbekend. */
