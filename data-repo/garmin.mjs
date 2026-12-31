@@ -7,8 +7,10 @@ const BASE = process.env.GARMIN_PERSONAL_API_BASE_URL || "https://personal.conne
 if (!KEY) { console.log("Geen GARMIN_PERSONAL_API_KEY ingesteld, niets te doen."); process.exit(0); }
 
 const day = (ago) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
-async function request(path, init, bytes = false) {
+/** Garmin is soms even overbelast (5xx). Dan nog twee keer proberen, met wat rust ertussen. */
+async function request(path, init, bytes = false, tries = 3) {
   const r = await fetch(BASE + path, { ...init, signal: AbortSignal.timeout(30_000) });
+  if (r.status >= 500 && tries > 1) { await new Promise((ok) => setTimeout(ok, (4 - tries) * 5_000)); return request(path, init, bytes, tries - 1); }
   if (r.ok) return bytes ? Buffer.from(await r.arrayBuffer()) : r.text();
   throw new Error([401, 403].includes(r.status) ? "Garmin weigert de sleutel. Maak een nieuwe aan in Garmin Connect." : `Garmin gaf foutcode ${r.status}.`);
 }
