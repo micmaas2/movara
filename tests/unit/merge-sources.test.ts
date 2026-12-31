@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sameCardio } from "@/lib/domain/activity-stats";
-import { commitWeights, garminWeights } from "@/lib/domain/weight-parse";
+import { commitWeights, estimateFat, garminWeights } from "@/lib/domain/weight-parse";
 import * as s from "@/db/schema";
 
 vi.mock("server-only", () => ({}));
@@ -59,7 +59,12 @@ describe("COMMIT en Garmin samenvoegen", () => {
 describe("gewicht", () => {
   it("leest beide bronnen en laat onzin weg", () => {
     expect(garminWeights([{ date: "2026-06-01", kg: 70.123, fat: null }, { date: "x", kg: 70 }, { date: "2026-06-02", kg: 0 }])).toEqual([{ date: "2026-06-01", kg: 70.12, fatPct: null }]);
-    expect(commitWeights([{ type: "WEIGHT_KG", history: [{ date: "2026-06-01", value: 71 }, { date: "2026-06-05", value: 70 }] }, { type: "BODY_FAT_PERCENT", history: [{ date: "2026-06-01", value: 20.04 }] }, { type: "WATER", history: null }])).toEqual([{ date: "2026-06-01", kg: 71, fatPct: 20 }, { date: "2026-06-05", kg: 70, fatPct: null }]);
+    expect(commitWeights([{ type: "WEIGHT_KG", history: [{ date: "2026-06-01", value: 71 }, { date: "2026-06-05", value: 70 }] }, { type: "BODY_FAT_PERCENTS", history: [{ date: "2026-06-01", value: 20.04 }] }, { type: "WATER", history: null }])).toEqual([{ date: "2026-06-01", kg: 71, fatPct: 20 }, { date: "2026-06-05", kg: 70, fatPct: null }]);
+  });
+  it("schat het vet tussen twee metingen uit het gewicht, en niet te ver erna", () => {
+    const p = (date: string, value: number, fat?: number) => ({ date, value, fat }), est = estimateFat([p("2026-01-01", 80), p("2026-02-01", 80, 20), p("2026-03-01", 82), p("2026-03-29", 80, 20), p("2026-04-20", 78), p("2026-08-01", 78)]);
+    expect(est).toEqual([{ date: "2026-02-01", value: 20, measured: true }, { date: "2026-03-01", value: 22, measured: false }, { date: "2026-03-29", value: 20, measured: true }, { date: "2026-04-20", value: 17.9, measured: false }]);
+    expect(estimateFat([p("2026-02-01", 80, 20), p("2026-02-20", 82)])).toEqual([{ date: "2026-02-01", value: 20, measured: true }]);
   });
   it("houdt wat er staat en vult alleen het vetpercentage aan", async () => {
     await importWeights(tx, P, [{ date: "2026-06-01", kg: 70, fatPct: null }]); await importWeights(tx, P, [{ date: "2026-06-01", kg: 72, fatPct: 20 }, { date: "2026-06-02", kg: 71, fatPct: null }]);
