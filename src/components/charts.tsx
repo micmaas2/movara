@@ -114,7 +114,7 @@ export function Trend({ data, unit, color = "var(--accent)", target, reversed, h
           {!reversed && <Area dataKey="value" stroke="none" fill={color} fillOpacity={0.08} baseValue={yt[0]} isAnimationActive={false} activeDot={false} />}
           <Line dataKey="value" stroke={color} strokeWidth={2} strokeDasharray={estimate ? "4 5" : undefined} strokeLinecap="round" strokeLinejoin="round" dot={dots ? { r: 3.5, fill: color, stroke: "var(--card)", strokeWidth: 2 } : false} activeDot={{ r: 5, fill: color, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
           {pts.some((p) => p.raw != null) && <Line dataKey="raw" stroke="none" dot={estimate ? { r: 5, fill: color, stroke: "var(--card)", strokeWidth: 2 } : { r: 2, fill: "var(--fg-3)", stroke: "none", opacity: 0.55 }} activeDot={false} isAnimationActive={false} />}
-          {target && <ReferenceLine y={target.value} stroke="var(--fg-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: `${target.label} ${fmt(target.value, unit)}`, position: "insideTopLeft", fill: "var(--fg-2)", fontSize: 12 }} />}
+          {target && <ReferenceLine y={target.value} stroke="var(--fg-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: `${target.label} ${fmt(target.value, unit)}`, position: target.value <= lo ? "insideBottomLeft" : "insideTopLeft", fill: "var(--fg-2)", fontSize: 12 }} />}
         </ComposedChart>
       </ResponsiveContainer>
     </div>

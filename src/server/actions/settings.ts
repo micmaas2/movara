@@ -67,6 +67,11 @@ export const saveEmphasis = action(z.object({ muscles: z.array(z.enum(MUSCLE_IDS
   await db.update(s.userSettings).set({ focusMuscles: i.muscles.length ? MUSCLE_IDS.filter((m) => i.muscles.includes(m)) : null }).where(eq(s.userSettings.profileId, ctx.profileId));
 });
 
+/** Je doel voor visceraal vet. Leeg: geen doel. */
+export const saveVisceralGoal = action(z.object({ target: z.number().min(1, "Vul een getal van 1 tot 30 in.").max(30, "Vul een getal van 1 tot 30 in.").nullable() }), async (i, ctx) => {
+  await db.update(s.userSettings).set({ visceralGoal: i.target }).where(eq(s.userSettings.profileId, ctx.profileId));
+});
+
 export const addRecurringGoal = action(z.object({ category: z.enum(CATEGORIES).nullable(), metric: z.enum(["count", "distance_km", "hours"]), period: z.enum(["week", "month", "year"]), target: z.number("Vul een doel in.").gt(0, "Vul een doel in.").max(100_000) }), async (i, ctx) => {
   if (i.metric === "distance_km" && i.category === "strength") throw new UserError("Afstand past niet bij krachttraining.");
   await db.insert(s.activityGoals).values({ ...i, profileId: ctx.profileId });

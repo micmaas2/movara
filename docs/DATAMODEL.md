@@ -36,6 +36,7 @@ erDiagram
 
   user_profiles ||--o{ body_weights : ""
   user_profiles ||--o{ body_measurements : ""
+  user_profiles ||--o{ body_compositions : "meting in de gym"
   user_profiles ||--o{ progress_photos : ""
   user_profiles ||--o{ recovery_logs : ""
   user_profiles ||--o{ sleep_records : ""

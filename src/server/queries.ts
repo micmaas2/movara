@@ -127,6 +127,10 @@ export const nutritionDays = cache(async (ctx: Ctx) => {
 export const weightPoints = cache(async (profileId: string) =>
   (await db.select({ id: s.bodyWeights.id, date: s.bodyWeights.localDate, value: s.bodyWeights.weightKg, fat: s.bodyWeights.fatPct }).from(s.bodyWeights).where(eq(s.bodyWeights.profileId, profileId)).orderBy(asc(s.bodyWeights.localDate))));
 
+/** De uitgebreide metingen uit de gym, van oud naar nieuw. */
+export const compositions = cache(async (profileId: string) =>
+  db.select({ date: s.bodyCompositions.localDate, fatKg: s.bodyCompositions.fatKg, leanKg: s.bodyCompositions.leanKg, muscleKg: s.bodyCompositions.muscleKg, waterL: s.bodyCompositions.waterL, visceral: s.bodyCompositions.visceral }).from(s.bodyCompositions).where(eq(s.bodyCompositions.profileId, profileId)).orderBy(asc(s.bodyCompositions.localDate)));
+
 export const recoveryData = cache(async (profileId: string) => {
   const [sleep, logs, watch] = await Promise.all([
     db.select({ date: s.sleepRecords.localDate, minutes: s.sleepRecords.minutes, quality: s.sleepRecords.quality }).from(s.sleepRecords).where(eq(s.sleepRecords.profileId, profileId)).orderBy(asc(s.sleepRecords.localDate)),

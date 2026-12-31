@@ -9,13 +9,13 @@ const row = (date: unknown, kg: unknown, fat: unknown): IncomingWeight[] => {
   return isDate(date) && w !== null ? [{ date, kg: Math.round(w * 100) / 100, fatPct: f === null ? null : Math.round(f * 10) / 10 }] : [];
 };
 
-/** Garmin, zoals data-repo/garmin.mjs het bewaart: per dag de laatste meting in kilo's. */
-export const garminWeights = (list: Obj[]) => list.flatMap((x) => row(x.date, x.kg, x.fat));
+/** Garmin, zoals data-repo/garmin.mjs het bewaart: per dag de laatste meting in kilo's. Een vetpercentage nemen we niet over: een weegschaal voor thuis meet alleen via je voeten en wijkt te veel af van de meting in de gym. */
+export const garminWeights = (list: Obj[]) => list.flatMap((x) => row(x.date, x.kg, null));
 
+const history = (body: Obj[], type: string) => body.filter((x) => x.type === type).flatMap((x) => (Array.isArray(x.history) ? (x.history as Obj[]) : [])).filter((x) => x && isDate(x.date));
 /** De lichaamsmetingen van COMMIT: per soort een lijst met dagen. Vet telt alleen op een dag met een gewicht. COMMIT neemt ook je gewicht uit Garmin over, dus de meeste dagen zijn van je eigen weegschaal; vet komt alleen van de meting in de gym. */
 export function commitWeights(body: Obj[]): IncomingWeight[] {
-  const of = (type: string) => body.filter((x) => x.type === type).flatMap((x) => (Array.isArray(x.history) ? (x.history as Obj[]) : [])).filter((x) => x && isDate(x.date));
-  const fat = new Map(of("BODY_FAT_PERCENTS").map((x) => [x.date, x.value]));
+  const of = (type: string) => history(body, type), fat = new Map(of("BODY_FAT_PERCENTS").map((x) => [x.date, x.value]));
   return of("WEIGHT_KG").flatMap((x) => row(x.date, x.value, fat.get(x.date)));
 }
 
@@ -37,4 +37,14 @@ export function estimateFat(points: { date: string; value: number; fat?: number 
     const dry = b ? a.kg + ((b.kg - a.kg) * (at - a.at)) / (b.at - a.at) : a.kg, pct = (1 - dry / kg[i].value) * 100;
     return pct >= 2 && pct <= 75 ? [{ date: p.date, value: Math.round(pct * 10) / 10, measured: false }] : [];
   });
+}
+
+export type Composition = { date: string; fatKg: number | null; leanKg: number | null; muscleKg: number | null; waterL: number | null; visceral: number | null };
+/** De uitgebreide meting van COMMIT. `VISCERAL_FAT_LEVEL_CM2` heet zo, maar is een niveau: onder de 10 waar het oppervlak onder de 100 cm² ligt. Een waarde boven 30 is wel een oppervlak en gaat gedeeld door tien. */
+export function commitComposition(body: Obj[]): Composition[] {
+  const out = new Map<string, Composition>();
+  const add = (type: string, key: Exclude<keyof Composition, "date">, max: number, fix = (n: number) => n) => { for (const x of history(body, type)) { const v = num(x.value, 0.5, max), date = x.date as string; if (v !== null) (out.get(date) ?? out.set(date, { date, fatKg: null, leanKg: null, muscleKg: null, waterL: null, visceral: null }).get(date)!)[key] = Math.round(fix(v) * 100) / 100; } };
+  add("BODY_FAT_MASS_KG", "fatKg", 250); add("FAT_FREE_MASS_KG", "leanKg", 250); add("SKELETAL_MUSCLE_MASS_KG", "muscleKg", 150); add("BODY_WATER_LITER", "waterL", 150);
+  add("VISCERAL_FAT_LEVEL_CM2", "visceral", 400, (n) => (n > 30 ? n / 10 : n));
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
