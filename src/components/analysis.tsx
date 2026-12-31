@@ -4,9 +4,11 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { armWord, type StrengthRows } from "@/lib/domain/arm-strength";
 import { WEEK_MINUTES, type FitnessPoint } from "@/lib/domain/fitness";
+import type { RecoveryView } from "@/lib/domain/recovery-day";
 import { SAME } from "@/lib/domain/strength-tests";
 import { dateRelative, dec, pct } from "@/lib/format";
 import { WeighButton } from "./body-client";
+import { BatteryCurve } from "./recovery";
 import { Card } from "./ui";
 
 const Big = ({ value, children }: { value: string; children?: ReactNode }) => <p className="leading-tight"><span className="figure mr-1 text-3xl">{value}</span> <span className="text-sm text-fg-2">{children}</span></p>;
@@ -63,6 +65,17 @@ export function FitnessTile({ minutes, line, target, text }: { minutes: Minutes;
   return (
     <Tile href="/analyse?deel=cardio" title="Conditie">
       {now ? <><Big value={dec(now)}>VO2 max{left !== null && (left > 0 ? `, nog ${dec(left)} tot je doel` : ", doel gehaald")}</Big>{line.length > 1 && <Spark line={line} target={target} />}</> : minutes.weeks.some((w) => w.minutes) ? <><Big value={dec(minutes.now)}>min cardio per week</Big><WeekBars weeks={minutes.weeks} /><p className="mt-2 text-2xs text-fg-2">Laatste 8 weken, streep is {WEEK_MINUTES} min</p></> : <p className="mt-1 text-fg-2">{text}</p>}
+    </Tile>
+  );
+}
+
+export function RecoveryTile({ view }: { view: RecoveryView }) {
+  const { wakker, opladen, verbruik } = view.metrics, one = (label: string, v: number | undefined) => <div className="flex flex-col-reverse justify-end rounded-[10px] bg-raised px-3 py-2"><dt className="text-2xs text-fg-2">{label}</dt><dd className="figure text-lg leading-tight">{v === undefined ? "-" : dec(v)}</dd></div>;
+  return (
+    <Tile href="/analyse?deel=herstel" title="Herstel">
+      <p className="mt-1 text-fg-2">{view.verdict.title}</p>
+      {wakker.points.length > 0 && <dl className="mb-3 mt-2 grid grid-cols-3 gap-2">{one("bij opstaan", wakker.now?.value)}{one("erbij per uur slaap", opladen.now?.value)}{one("eraf per uur, gisteren", verbruik.now?.value)}</dl>}
+      <BatteryCurve curve={view.curve} />
     </Tile>
   );
 }

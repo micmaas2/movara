@@ -95,9 +95,9 @@ export function SimpleBars({ data, unit, color = "var(--accent)", target, height
   );
 }
 
-export type TrendPoint = { date: string; value: number; raw?: number | null; id?: string };
+export type TrendPoint = { date: string; value: number; raw?: number | null; id?: string; /** In plaats van `valueLabel`, voor een lijn met gemeten en geschatte punten. */ label?: string };
 /** Trendlijn. `raw` toont losse metingen als punten achter het gemiddelde. */
-export function Trend({ data, unit, color = "var(--accent)", target, reversed, height = 220, valueLabel = "Waarde", rawLabel = "Meting", href }: { data: TrendPoint[]; unit: Unit; color?: string; target?: { value: number; label: string }; reversed?: boolean; height?: number; valueLabel?: string; rawLabel?: string; href?: string }) {
+export function Trend({ data, unit, color = "var(--accent)", target, reversed, height = 220, valueLabel = "Waarde", rawLabel = "Meting", href, estimate }: { /** De lijn is een schatting, de punten zijn gemeten. */ estimate?: boolean; data: TrendPoint[]; unit: Unit; color?: string; target?: { value: number; label: string }; reversed?: boolean; height?: number; valueLabel?: string; rawLabel?: string; href?: string }) {
   const router = useRouter();
   if (data.length < 2) return <NoData>{data.length ? "Nog één meting erbij en je ziet hier een trend." : undefined}</NoData>;
   const pts = data.map((d) => ({ ...d, t: Date.parse(d.date) })), all = [...pts.flatMap((p) => [p.value, ...(p.raw != null ? [p.raw] : [])]), ...(target ? [target.value] : [])];
@@ -110,10 +110,10 @@ export function Trend({ data, unit, color = "var(--accent)", target, reversed, h
           <CartesianGrid vertical={false} stroke="var(--grid)" />
           <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} {...axis} minTickGap={36} tickFormatter={(t) => dateShort(new Date(t).toISOString().slice(0, 10))} />
           <YAxis {...axis} width={52} reversed={reversed} domain={[yt[0], yt.at(-1)!]} ticks={yt} tickFormatter={(v) => tick(unit === "pace" ? Math.round(v) : v, unit)} />
-          <Tooltip cursor={{ stroke: "var(--line-strong)" }} isAnimationActive={false} content={({ active, payload }) => { const p = payload?.[0]?.payload; return active && p ? <Tip title={dateShort(p.date)} rows={[{ label: valueLabel, value: fmt(p.value, unit), color }, ...(p.raw != null ? [{ label: rawLabel, value: fmt(p.raw, unit) }] : [])]} hint={href && p.id ? "Tik om te openen" : undefined} /> : null; }} />
-          {pts.some((p) => p.raw != null) && <Line dataKey="raw" stroke="none" dot={{ r: 2, fill: "var(--fg-3)", stroke: "none", opacity: 0.55 }} activeDot={false} isAnimationActive={false} />}
+          <Tooltip cursor={{ stroke: "var(--line-strong)" }} isAnimationActive={false} content={({ active, payload }) => { const p = payload?.[0]?.payload; return active && p ? <Tip title={dateShort(p.date)} rows={[{ label: p.label ?? valueLabel, value: fmt(p.value, unit), color }, ...(p.raw != null && !p.label ? [{ label: rawLabel, value: fmt(p.raw, unit) }] : [])]} hint={href && p.id ? "Tik om te openen" : undefined} /> : null; }} />
           {!reversed && <Area dataKey="value" stroke="none" fill={color} fillOpacity={0.08} baseValue={yt[0]} isAnimationActive={false} activeDot={false} />}
-          <Line dataKey="value" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dot={dots ? { r: 3.5, fill: color, stroke: "var(--card)", strokeWidth: 2 } : false} activeDot={{ r: 5, fill: color, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+          <Line dataKey="value" stroke={color} strokeWidth={2} strokeDasharray={estimate ? "4 5" : undefined} strokeLinecap="round" strokeLinejoin="round" dot={dots ? { r: 3.5, fill: color, stroke: "var(--card)", strokeWidth: 2 } : false} activeDot={{ r: 5, fill: color, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+          {pts.some((p) => p.raw != null) && <Line dataKey="raw" stroke="none" dot={estimate ? { r: 5, fill: color, stroke: "var(--card)", strokeWidth: 2 } : { r: 2, fill: "var(--fg-3)", stroke: "none", opacity: 0.55 }} activeDot={false} isAnimationActive={false} />}
           {target && <ReferenceLine y={target.value} stroke="var(--fg-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: `${target.label} ${fmt(target.value, unit)}`, position: "insideTopLeft", fill: "var(--fg-2)", fontSize: 12 }} />}
         </ComposedChart>
       </ResponsiveContainer>

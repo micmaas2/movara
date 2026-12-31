@@ -128,12 +128,14 @@ export const weightPoints = cache(async (profileId: string) =>
   (await db.select({ id: s.bodyWeights.id, date: s.bodyWeights.localDate, value: s.bodyWeights.weightKg, fat: s.bodyWeights.fatPct }).from(s.bodyWeights).where(eq(s.bodyWeights.profileId, profileId)).orderBy(asc(s.bodyWeights.localDate))));
 
 export const recoveryData = cache(async (profileId: string) => {
-  const [sleep, logs] = await Promise.all([
+  const [sleep, logs, watch] = await Promise.all([
     db.select({ date: s.sleepRecords.localDate, minutes: s.sleepRecords.minutes, quality: s.sleepRecords.quality }).from(s.sleepRecords).where(eq(s.sleepRecords.profileId, profileId)).orderBy(asc(s.sleepRecords.localDate)),
     db.select({ date: s.recoveryLogs.localDate, fatigue: s.recoveryLogs.fatigue, soreness: s.recoveryLogs.soreness, recovery: s.recoveryLogs.recovery, restingHr: s.recoveryLogs.restingHr, hrvMs: s.recoveryLogs.hrvMs })
       .from(s.recoveryLogs).where(eq(s.recoveryLogs.profileId, profileId)).orderBy(asc(s.recoveryLogs.localDate)),
+    db.select({ date: s.watchDays.localDate, deepMin: s.watchDays.deepMin, lightMin: s.watchDays.lightMin, remMin: s.watchDays.remMin, awakeMin: s.watchDays.awakeMin, sleepStart: s.watchDays.sleepStart, sleepEnd: s.watchDays.sleepEnd, breaths: s.watchDays.breaths, stress: s.watchDays.stress, stressHighMin: s.watchDays.stressHighMin, battery: s.watchDays.battery })
+      .from(s.watchDays).where(eq(s.watchDays.profileId, profileId)).orderBy(asc(s.watchDays.localDate)),
   ]);
-  return { sleep, logs };
+  return { sleep, logs, watch };
 });
 
 export const strengthTests = cache(async (profileId: string): Promise<StrengthTest[]> =>
@@ -144,7 +146,7 @@ export const coachData = cache(async (ctx: Ctx): Promise<CoachData> => {
   const [activities, l, protein, weights, rec, tests] = await Promise.all([sportActivities(ctx.profileId), lifts(ctx.profileId), nutritionDays(ctx), weightPoints(ctx.profileId), recoveryData(ctx.profileId), strengthTests(ctx.profileId)]);
   return {
     today: ctx.today, goal: ctx.goal, easyHr: ctx.settings.easyHr, emphasis: ctx.settings.focusMuscles, activities: withEasy(trusted(activities), ctx.settings.easyHr), lifts: l, tests, protein: protein.map((p) => ({ date: p.date, grams: p.protein, goal: p.goal })), proteinGoal: ctx.protein.grams,
-    weights: weights.map(({ date, value, fat }) => ({ date, value, fat })), sleep: rec.sleep, recovery: rec.logs,
+    weights: weights.map(({ date, value, fat }) => ({ date, value, fat })), sleep: rec.sleep, recovery: rec.logs, watch: rec.watch,
   };
 });
 

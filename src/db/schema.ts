@@ -11,7 +11,7 @@
 import { relations, sql } from "drizzle-orm";
 import type { MuscleId } from "../lib/domain/types";
 import {
-  boolean, check, customType, date, index, integer, jsonb, numeric, pgTable,
+  bigint,  boolean, check, customType, date, index, integer, jsonb, numeric, pgTable,
   primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 import type { QuickFood } from "@/lib/domain/quick-foods";
@@ -497,6 +497,24 @@ export const sleepRecords = pgTable("sleep_records", {
   primaryKey({ columns: [t.profileId, t.localDate] }),
   check("sleep_records_ck", sql`${t.minutes} between 0 and 1440 and (${t.quality} is null or ${t.quality} between 1 and 5)`),
 ]).enableRLS();
+
+/** Wat het horloge over een dag weet, voor het hersteloverzicht. Alles wat daaruit volgt, zoals opladen per uur, rekent `recovery-day.ts` uit. */
+export const watchDays = pgTable("watch_days", {
+  profileId: uuid("profile_id").notNull().references(() => userProfiles.id, { onDelete: "cascade" }),
+  localDate: day("local_date").notNull(),
+  deepMin: smallint("deep_min"),
+  lightMin: smallint("light_min"),
+  remMin: smallint("rem_min"),
+  awakeMin: smallint("awake_min"),
+  /** Milliseconden sinds 1970, net als in `battery`. */
+  sleepStart: bigint("sleep_start", { mode: "number" }),
+  sleepEnd: bigint("sleep_end", { mode: "number" }),
+  breaths: num("breaths", 4, 1),
+  stress: smallint("stress"),
+  stressHighMin: smallint("stress_high_min"),
+  /** Body Battery als [tijd, stand]. */
+  battery: jsonb("battery").$type<[number, number][]>(),
+}, (t) => [primaryKey({ columns: [t.profileId, t.localDate] })]).enableRLS();
 
 /** Krachtmeting op een EGYM-apparaat: het hoogste gewicht voor één herhaling. Per dag telt de laatste. */
 export const strengthTests = pgTable("strength_tests", {

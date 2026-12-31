@@ -78,6 +78,13 @@
       "when": 1798710100075,
       "tag": "0010_nadruk",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798712023039,
+      "tag": "0011_herstel",
+      "breakpoints": true
     }
   ]
 }

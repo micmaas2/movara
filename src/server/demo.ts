@@ -98,12 +98,17 @@ export async function fillDemo() {
     await batch(acts, (r) => tx.insert(s.activities).values(r)); await batch(metrics, (r) => tx.insert(s.activityMetrics).values(r));
     await batch(ws, (r) => tx.insert(s.workouts).values(r)); await batch(wes, (r) => tx.insert(s.workoutExercises).values(r)); await batch(sets, (r) => tx.insert(s.workoutSets).values(r));
 
-    const weights: (typeof s.bodyWeights.$inferInsert)[] = [], sleep: (typeof s.sleepRecords.$inferInsert)[] = [], logs: (typeof s.recoveryLogs.$inferInsert)[] = [], entries: (typeof s.mealEntries.$inferInsert)[] = [], goals: (typeof s.dailyNutrition.$inferInsert)[] = [], steps: (typeof s.dailyMovement.$inferInsert)[] = [];
+    const weights: (typeof s.bodyWeights.$inferInsert)[] = [], sleep: (typeof s.sleepRecords.$inferInsert)[] = [], logs: (typeof s.recoveryLogs.$inferInsert)[] = [], entries: (typeof s.mealEntries.$inferInsert)[] = [], goals: (typeof s.dailyNutrition.$inferInsert)[] = [], steps: (typeof s.dailyMovement.$inferInsert)[] = [], watch: (typeof s.watchDays.$inferInsert)[] = [];
     for (let i = DAYS; i >= 0; i--) {
       const localDate = addDays(today, -i), t = 1 - i / DAYS, kg = 77.4 + 3.6 * Math.min(1, t * 1.12);
       if (rand() < 0.55) weights.push({ profileId, localDate, weightKg: round(kg + between(-0.6, 0.6), 1), fatPct: i < 90 ? round(17.4 + Math.sin(i) * 0.7, 1) : null });
       if (i < 200 && rand() < 0.86) { const m = Math.round(between(385, 480) - (i < 9 ? 30 : 0)); sleep.push({ profileId, localDate, minutes: m, quality: Math.min(5, Math.max(1, Math.round((m - 330) / 35))) }); }
       if (i < 200 && rand() < 0.6) logs.push({ profileId, localDate, fatigue: Math.round(between(1.6, 3.8)), soreness: Math.round(between(1, 4)), recovery: Math.round(between(2.5, 4.6)), restingHr: Math.round(54 - 3 * t + between(-2, 2)), hrvMs: Math.round(58 + 6 * t + between(-7, 7)) });
+      if (i < 200) {
+        // Vaste golven in plaats van toeval, zodat de rest van de voorbeeldgegevens gelijk blijft.
+        const w = Math.sin(i * 1.7), v = Math.cos(i * 2.3), start = zonedToUtc(addDays(localDate, -1), "23:10", TZ).getTime(), end = zonedToUtc(localDate, "07:00", TZ).getTime(), top = Math.round(82 + w * 8), low = Math.round(24 + v * 6);
+        watch.push({ profileId, localDate, deepMin: Math.round(85 + w * 20), lightMin: 230, remMin: Math.round(95 + v * 20), awakeMin: Math.round(22 + w * 12), sleepStart: start, sleepEnd: end, breaths: round(14 + v * 0.4, 1), stress: Math.round(31 - w * 5), stressHighMin: 40, battery: [[start, Math.round(24 + Math.cos((i + 1) * 2.3) * 6)], [end, top], ...(i ? [[zonedToUtc(localDate, "14:00", TZ).getTime(), Math.round((top + low) / 2) + 4] as [number, number], [zonedToUtc(localDate, "23:10", TZ).getTime() - 60_000, low] as [number, number]] : [])] });
+      }
       steps.push({ profileId, localDate, steps: Math.round(between(4200, 11_500)) });
       if (i < 150 && rand() < 0.9) {
         const eat = (slug: string, g: number) => { const f = foods.get(slug)!, x = (v: number | null) => (v === null ? null : round((v * g) / 100, 1)); entries.push({ profileId, localDate, foodId: f.id, name: f.name, grams: g, protein: x(f.protein)!, kcal: x(f.kcal), carbs: x(f.carbs), fat: x(f.fat), createdAt: new Date(zonedToUtc(localDate, "08:00", TZ).getTime() + entries.length % 9 * 60_000) }); };
@@ -120,7 +125,7 @@ export async function fillDemo() {
       }
     }
     await batch(weights, (r) => tx.insert(s.bodyWeights).values(r)); await batch(sleep, (r) => tx.insert(s.sleepRecords).values(r)); await batch(logs, (r) => tx.insert(s.recoveryLogs).values(r));
-    await batch(steps, (r) => tx.insert(s.dailyMovement).values(r)); await batch(entries, (r) => tx.insert(s.mealEntries).values(r)); await batch(goals, (r) => tx.insert(s.dailyNutrition).values(r));
+    await batch(watch, (r) => tx.insert(s.watchDays).values(r)); await batch(steps, (r) => tx.insert(s.dailyMovement).values(r)); await batch(entries, (r) => tx.insert(s.mealEntries).values(r)); await batch(goals, (r) => tx.insert(s.dailyNutrition).values(r));
     // Krachtmetingen zoals EGYM die elke vijf weken doet. De leg extension staat stil, zodat dat signaal te zien is.
     const tested = [["leg-press", 168, 231], ["lat-pulldown", 92, 113], ["chest-press-machine", 74, 83], ["seated-leg-curl", 71, 90], ["leg-extension", 118, 121]] as const;
     await tx.insert(s.strengthTests).values(tested.flatMap(([slug, a, b]) => Array.from({ length: 9 }, (_, k) => ({ profileId, exerciseId: exs.get(slug)!.id, localDate: addDays(today, -(8 - k) * 35 - 4), kg: slug === "leg-extension" && k > 4 ? 129 - k : Math.round(a + ((b - a) * k) / 8 + between(-1.5, 1.5)) }))));
