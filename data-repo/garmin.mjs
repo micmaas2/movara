@@ -16,7 +16,7 @@ async function request(path, init, bytes = false, tries = 3) {
 }
 const list = (x) => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x).find(Array.isArray) ?? [] : []);
 
-const out = { at: new Date().toISOString(), activities: [], nights: [], rest: {}, details: {}, zones: [], weights: [] };
+const out = { at: new Date().toISOString(), activities: [], nights: [], rest: {}, days: {}, details: {}, zones: [], weights: [] };
 /** Je naam en profielfoto heeft Movara niet nodig. */
 const anonymous = (a) => Object.fromEntries(Object.entries(a).filter(([k]) => !/^owner/.test(k)));
 try {
@@ -32,15 +32,28 @@ try {
   const old = (await vorige("garmin")) ?? {};
   // Wat eerder is opgehaald blijft staan. De laatste dagen kunnen nog veranderen.
   out.rest = { ...old.rest };
-  const known = Object.keys(out.rest).length ? Math.min(DAYS, 14) : DAYS;
+  out.days = { ...old.days };
+  /** De nieuwste periode altijd, een oudere alleen als daar nog niets van is. Zo vult een onderbroken ronde zich de volgende keer aan. */
+  const periods = (n, has) => { const all = []; for (let end = 0; end < DAYS; end += n) { const to = Math.min(DAYS, end + n - 1); if (!end || !Array.from({ length: to - end + 1 }, (_, i) => day(end + i)).some(has)) all.push([day(to), day(end)]); } return all; };
+  const put = (date, x) => { out.days[date] = { ...out.days[date], ...x }; };
   try {
-    for (let end = 0; end < known; end += 14) for (const d of await get(`/usersummary-service/v2/dailysummaries?startDate=${day(Math.min(DAYS, end + 13))}&endDate=${day(end)}`)) if (d.calendarDate && d.heartRate?.restingValue) out.rest[d.calendarDate] = d.heartRate.restingValue;
-  } catch (e) { console.log(`Rusthartslag niet opgehaald. ${e.message}`); }
+    for (const [from, to] of periods(14, (d) => out.rest[d] && out.days[d]?.stress !== undefined)) for (const d of await get(`/usersummary-service/v2/dailysummaries?startDate=${from}&endDate=${to}`)) if (d.calendarDate) {
+      if (d.heartRate?.restingValue) out.rest[d.calendarDate] = d.heartRate.restingValue;
+      put(d.calendarDate, { stress: d.stress?.avgLevel ?? null, stressHigh: Math.round((d.stress?.highStressDurationInMillis ?? 0) / 60_000) });
+    }
+  } catch (e) { console.log(`Rusthartslag en stress niet opgehaald. ${e.message}`); }
+  // Body Battery: per dag een paar punten van [tijd, stand], hooguit 28 dagen per keer.
+  try {
+    for (const [from, to] of periods(28, (d) => out.days[d]?.battery)) for (const d of await get(`/wellness-service/wellness/bodyBattery/reports/daily?startDate=${from}&endDate=${to}`)) {
+      const names = (d.bodyBatteryValueDescriptorDTOList ?? []).map((x) => x.bodyBatteryValueDescriptorKey), t = Math.max(0, names.indexOf("timestamp")), l = names.includes("bodyBatteryLevel") ? names.indexOf("bodyBatteryLevel") : 1;
+      if (d.date && d.bodyBatteryValuesArray?.length) put(d.date, { battery: d.bodyBatteryValuesArray.map((p) => [p[t], p[l]]) });
+    }
+  } catch (e) { console.log(`Body Battery niet opgehaald. ${e.message}`); }
   try { out.zones = await get("/biometric-service/heartRateZones/v2"); } catch (e) { out.zones = old.zones ?? []; console.log(`Hartslagzones niet opgehaald. ${e.message}`); }
   // Gewicht, per dag de laatste meting. Garmin rekent in grammen.
-  const kilos = new Map((old.weights ?? []).map((w) => [w.date, w])), since = kilos.size ? Math.min(DAYS, 28) : DAYS;
+  const kilos = new Map((old.weights ?? []).map((w) => [w.date, w]));
   try {
-    for (let end = 0; end < since; end += 28) for (const d of await get(`/weight-service/weight/range/${day(Math.min(DAYS, end + 27))}/${day(end)}?includeAll=true`)) {
+    for (const [from, to] of periods(28, (d) => kilos.has(d))) for (const d of await get(`/weight-service/weight/range/${from}/${to}?includeAll=true`)) {
       const w = d.latestWeight;
       if (w?.calendarDate && w.weight > 0) kilos.set(w.calendarDate, { date: w.calendarDate, kg: Math.round(w.weight / 10) / 100, fat: w.bodyFat ?? null });
     }
@@ -60,4 +73,4 @@ try {
   out.error = /^Garmin /.test(e.message) ? e.message : "Garmin is niet bereikbaar. De repo probeert het later opnieuw.";
 }
 await bewaar("garmin", out);
-console.log(out.error ?? `${out.activities.length} activiteiten en ${out.nights.length} nachten opgehaald. ${Object.keys(out.rest).length} dagen rusthartslag, ${out.weights.length} dagen gewicht, ${Object.keys(out.details).length} bestanden.`);
+console.log(out.error ?? `${out.activities.length} activiteiten en ${out.nights.length} nachten opgehaald. ${Object.keys(out.rest).length} dagen rusthartslag, ${Object.values(out.days).filter((d) => d.stress != null).length} dagen stress, ${Object.values(out.days).filter((d) => d.battery).length} dagen Body Battery, ${out.weights.length} dagen gewicht, ${Object.keys(out.details).length} bestanden.`);

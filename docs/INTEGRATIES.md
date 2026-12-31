@@ -101,6 +101,7 @@ Content-Type: application/json
 - Dezelfde `id` van dezelfde bron wordt bijgewerkt, niet opnieuw toegevoegd.
 - Overlapt een import met een bestaande activiteit in dezelfde sport, dan telt er één. Garmin en COMMIT worden dan samengevoegd. Bij andere bronnen kies je bij Activiteiten welke je houdt.
 - Een activiteit die je zelf hebt aangepast of verwijderd, wordt door een volgende synchronisatie niet teruggezet.
+- **Herstel** (`days` in `garmin.json`, tabel `watch_days`): stress uit `dailysummaries`, slaapfasen en ademhaling uit de slaap, en Body Battery uit `/wellness-service/wellness/bodyBattery/reports/daily` (hooguit 28 dagen per keer, zes punten per dag). `src/lib/domain/recovery-day.ts` rekent daaruit het opladen per uur slaap, het verbruik per uur en een eigen slaapscore, en vergelijkt met de zes weken ervoor. De slaapscore en HRV van Garmin zelf ontbreken bij oudere horloges, zoals de Forerunner 245.
 - Zelf ingevuld gewicht en slaap gaan voor op geïmporteerde waarden van dezelfde dag.
 
 ## Bronnen

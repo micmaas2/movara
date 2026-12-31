@@ -1,3 +1,4 @@
+import type { WatchDay } from "./recovery-day";
 import { inMonth, inWeek, totals } from "./activity-stats";
 import { movingAverage, weeklySlope, weightVerdict, type DayValue } from "./body";
 import { cardioMinutes } from "./fitness";
@@ -19,6 +20,8 @@ export type CoachData = {
   weights: (DayValue & { fat?: number | null })[];
   sleep: { date: string; minutes: number; quality: number | null }[];
   recovery: { date: string; fatigue: number | null; soreness: number | null; recovery: number | null; restingHr: number | null; hrvMs: number | null }[];
+  /** Slaapfasen, stress en Body Battery van het horloge. */
+  watch?: WatchDay[];
 };
 
 export type Confidence = "low" | "medium" | "high";
