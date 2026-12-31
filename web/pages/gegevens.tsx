@@ -11,6 +11,7 @@ import { dateRelative } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { ApiDownload, saveFile } from "../api";
 import { refresh } from "../router";
+import { fetchWithToast } from "../updated";
 import { connect, disconnect, fullBackup, restore, syncNow, useSync } from "../sync";
 
 export const metadata = { title: "Gegevens" };
@@ -26,6 +27,7 @@ function Save({ today, tz }: { today: string; tz: string }) {
       <KeyValues rows={[{ label: "Laatst bewaard", value: at ? `${dateRelative(dayInZone(at, tz), today)}, ${timeInZone(at, tz)}` : "Nog niet" }]} />
       {problem && <p role="alert" className="text-sm text-bad">{problem}</p>}
       <p className="text-sm text-fg-2">Bewaren gaat vanzelf bij het openen en na wijzigingen.</p>
+      <Button className="mb-2 w-full" disabled={s.asking} onClick={fetchWithToast}><RefreshCw className={s.asking ? "animate-spin" : ""} />{s.asking ? "Bezig met ophalen" : "Nu ophalen bij Garmin en COMMIT"}</Button>
       <div className="flex gap-2"><Button variant="primary" className="flex-1" disabled={busy || s.busy} onClick={() => run(syncNow, "Bewaard")}><RefreshCw className={s.busy ? "animate-spin" : ""} />Nu bewaren</Button><Button onClick={() => { disconnect(); toast.success("Ontkoppeld. Je gegevens blijven staan."); }}>Ontkoppelen</Button></div>
     </Card>
   );
