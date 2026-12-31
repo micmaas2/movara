@@ -83,7 +83,7 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   stamp("l2", new Date()); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, vandaag$/);
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
   await page.goto("/#/instellingen/integraties"); await expect(page.getByText(/1 nieuw, 0 bijgewerkt/)).toBeVisible();
-  await page.goto("/#/analyse"); await page.getByRole("link", { name: /^Herstel/ }).click(); await expect(page.getByTestId("herstel")).toBeVisible(); await expect(page.locator("main")).toContainText("normaal 6"); await expect(page.locator("main")).toContainText("normaal 3");
+  await page.goto("/#/analyse"); await page.getByRole("link", { name: /^Herstel/ }).click(); await expect(page.getByTestId("herstel")).toBeVisible(); await expect(page.locator("main")).toContainText("meestal 6"); await expect(page.locator("main")).toContainText("meestal 3");
   // VO2 max en kilometers die later binnenkomen, komen bij de activiteit die er al staat.
   const more = { ...raw, activities: [{ ...raw.activities[0], vO2MaxValue: 46, averageHR: 144, hrTimeInZone_2: 300, hrTimeInZone_3: 1140, hrTimeInZone_4: 360 }], zones: [{ sport: "DEFAULT", zone3Floor: 135 }], details: { 77: { vo2: 45.8, beats: { from: 130, seconds: Array(30).fill(60) }, splits: [360, 360, 362, 365, 366].map((seconds) => ({ km: 1, seconds })) } } };
   repo.set("inbox/garmin.json", { sha: "g2", content: Buffer.from(JSON.stringify(more)).toString("base64") }); await save(page);
