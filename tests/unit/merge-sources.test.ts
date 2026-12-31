@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sameCardio } from "@/lib/domain/activity-stats";
-import { commitWeights, estimateFat, garminWeights } from "@/lib/domain/weight-parse";
+import { commitComposition, commitWeights, estimateFat, garminWeights } from "@/lib/domain/weight-parse";
 import * as s from "@/db/schema";
 
 vi.mock("server-only", () => ({}));
@@ -60,6 +60,12 @@ describe("gewicht", () => {
   it("leest beide bronnen en laat onzin weg", () => {
     expect(garminWeights([{ date: "2026-06-01", kg: 70.123, fat: null }, { date: "x", kg: 70 }, { date: "2026-06-02", kg: 0 }])).toEqual([{ date: "2026-06-01", kg: 70.12, fatPct: null }]);
     expect(commitWeights([{ type: "WEIGHT_KG", history: [{ date: "2026-06-01", value: 71 }, { date: "2026-06-05", value: 70 }] }, { type: "BODY_FAT_PERCENTS", history: [{ date: "2026-06-01", value: 20.04 }] }, { type: "WATER", history: null }])).toEqual([{ date: "2026-06-01", kg: 71, fatPct: 20 }, { date: "2026-06-05", kg: 70, fatPct: null }]);
+  });
+  it("leest de uitgebreide meting, en neemt geen vetpercentage van een andere weegschaal over", () => {
+    const m = (type: string, value: number, date = "2026-02-01") => ({ type, history: [{ date, value }] });
+    expect(commitComposition([m("VISCERAL_FAT_LEVEL_CM2", 8), m("SKELETAL_MUSCLE_MASS_KG", 35.456), m("BODY_FAT_MASS_KG", 20), m("BODY_WATER_LITER", 0), { type: "BMI" }])).toEqual([{ date: "2026-02-01", fatKg: 20, leanKg: null, muscleKg: 35.46, waterL: null, visceral: 8 }]);
+    expect(commitComposition([m("VISCERAL_FAT_LEVEL_CM2", 85)])[0].visceral).toBe(8.5);
+    expect(garminWeights([{ date: "2026-02-01", kg: 80, fat: 17 }])).toEqual([{ date: "2026-02-01", kg: 80, fatPct: null }]);
   });
   it("schat het vet tussen twee metingen uit het gewicht, en niet te ver erna", () => {
     const p = (date: string, value: number, fat?: number) => ({ date, value, fat }), est = estimateFat([p("2026-01-01", 80), p("2026-02-01", 80, 20), p("2026-03-01", 82), p("2026-03-29", 80, 20), p("2026-04-20", 78), p("2026-08-01", 78)]);

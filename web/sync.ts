@@ -7,10 +7,10 @@ import { importActivities, mergeSources, type IncomingActivity } from "@/server/
 import { loadContext, sourceId } from "@/server/context";
 import { rebuildRecords } from "@/server/records";
 import { importSessions, importTests } from "@/server/strength-import";
-import { importWeights } from "@/server/weight-import";
+import { importCompositions, importWeights } from "@/server/weight-import";
 import { toWatch } from "@/lib/domain/watch-parse";
 import { importWatch } from "@/server/watch-import";
-import { commitWeights, garminWeights } from "@/lib/domain/weight-parse";
+import { commitComposition, commitWeights, garminWeights } from "@/lib/domain/weight-parse";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { schema as s } from "@/db";
 import { changes, db, getMeta, setMeta, SCHEMA } from "./db";
@@ -104,11 +104,12 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
     const all = rows(d.workouts).map(parseCommit), a = await importSessions(tx, ctx, "commit", all.flatMap((x) => (x.session ? [x.session] : []))), b = await importActivities(tx, ctx, "commit", all.flatMap((x) => x.cardio));
     const tests = await importTests(tx, ctx, rows(d.strength).map(parseTest).filter((x) => x !== null));
     const kilos = await importWeights(tx, ctx.profileId, commitWeights(rows(d.body)));
+    await importCompositions(tx, ctx.profileId, commitComposition(rows(d.body)));
     return `${a.added + b.added} nieuw, ${a.updated + b.updated} bijgewerkt, ${a.duplicates + b.duplicates} dubbel${tests ? `, ${tests} krachtmetingen` : ""}${kilos ? `, ${kilos} keer gewicht` : ""}`;
   },
 };
 /** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen, de VO2 max en het samenvoegen van COMMIT en Garmin. */
-const READ = { garmin: "sync:garmin:6", commit: "sync:commit:5" } as const;
+const READ = { garmin: "sync:garmin:6", commit: "sync:commit:6" } as const;
 const ASK = "ophalen/verzoek.json", ASK_MS = 30 * 60_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
 /** Vraagt de repo om nieuwe gegevens, hooguit één keer per half uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
 async function askFetch(gh: ReturnType<typeof github>): Promise<void> {

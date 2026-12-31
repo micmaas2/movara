@@ -34,7 +34,8 @@ COMMIT draait op het platform van EGYM (Netpulse). `data-repo/commit.mjs` logt e
 - Hield je dezelfde training zelf bij in Movara, dan telt die. Van een horloge neemt de training de hartslag over, in welke volgorde ze ook binnenkomen (`mergeSources`).
 - Losse cardio die het horloge ook mat, telt zoals het horloge hem mat. COMMIT geeft soms het begin als eindtijd. Sluit de rit van het horloge daar precies op aan, dan vraagt Activiteiten of het dezelfde is.
 - **Lichaamsmetingen** (`body`) komen van `/measurements/api/v1.0/exercisers/{id}/body/`, volgens het tweede voorbeeld hierboven. Alles wat er is wordt bewaard. De app gebruikt gewicht en vetpercentage (`BODY_FAT_PERCENTS`; `LOW` en `TOP` zijn de grenzen van normaal). `WEIGHT_KG` bevat ook het gewicht dat COMMIT uit Garmin overnam.
-- **Vet tussen twee metingen** is een schatting uit je gewicht (`estimateFat`): de vetvrije massa loopt recht van meting naar meting. Alleen gemeten waarden tellen in de adviezen.
+- **Vet tussen twee metingen** is een schatting uit je gewicht (`estimateFat`): de vetvrije massa loopt recht van meting naar meting. Alleen gemeten waarden tellen in de adviezen. Een vetpercentage uit Garmin telt niet mee.
+- **Meting in de gym** (`body_compositions`): vetmassa, vetvrije massa, spiermassa, vocht en visceraal vet. `VISCERAL_FAT_LEVEL_CM2` is ondanks de naam een niveau; onder de 10 geldt als gezond (https://au.inbody.com/result-sheet-interpretation/). Je doel staat in `user_settings.visceral_goal`.
 
 ## Weegschaal met de app Fitdays
 

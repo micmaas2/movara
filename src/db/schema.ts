@@ -64,6 +64,8 @@ export const userSettings = pgTable("user_settings", {
   quickFoods: jsonb("quick_foods").$type<QuickFood[]>(),
   /** Spieren waar je zelf de nadruk op legt. Leeg betekent: de beginstand uit `strength.ts`. */
   focusMuscles: jsonb("focus_muscles").$type<MuscleId[]>(),
+  /** Waar je met je visceraal vet naartoe wilt, op de schaal van de meting. */
+  visceralGoal: num("visceral_goal", 4, 1),
   updatedAt: updatedAt(),
 }, (t) => [
   check("user_settings_protein_ck", sql`${t.proteinMode} in ('auto','manual')`),
@@ -460,6 +462,18 @@ export const bodyMeasurements = pgTable("body_measurements", {
   uniqueIndex("body_measurements_day_uq").on(t.profileId, t.kind, t.localDate),
   check("body_measurements_ck", sql`${t.valueCm} between 5 and 300`),
 ]).enableRLS();
+
+/** Uitgebreide lichaamsmeting in de gym. Gewicht en vetpercentage van die dag staan bij `body_weights`. */
+export const bodyCompositions = pgTable("body_compositions", {
+  profileId: uuid("profile_id").notNull().references(() => userProfiles.id, { onDelete: "cascade" }),
+  localDate: day("local_date").notNull(),
+  fatKg: num("fat_kg", 5, 2),
+  leanKg: num("lean_kg", 5, 2),
+  muscleKg: num("muscle_kg", 5, 2),
+  waterL: num("water_l", 5, 2),
+  /** Niveau, ongeveer een tiende van het aantal vierkante centimeters. */
+  visceral: num("visceral", 4, 1),
+}, (t) => [primaryKey({ columns: [t.profileId, t.localDate] })]).enableRLS();
 
 export const progressPhotos = pgTable("progress_photos", {
   id: id(),

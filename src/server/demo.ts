@@ -131,6 +131,7 @@ export async function fillDemo() {
     await tx.insert(s.strengthTests).values(tested.flatMap(([slug, a, b]) => Array.from({ length: 9 }, (_, k) => ({ profileId, exerciseId: exs.get(slug)!.id, localDate: addDays(today, -(8 - k) * 35 - 4), kg: slug === "leg-extension" && k > 4 ? 129 - k : Math.round(a + ((b - a) * k) / 8 + between(-1.5, 1.5)) }))));
     for (let m = 12; m >= 0; m--) {
       const t = 1 - m / 12, localDate = addDays(today, -m * 30 - 2);
+      await tx.insert(s.bodyCompositions).values({ profileId, localDate, fatKg: round(14.6 - 0.8 * t, 1), leanKg: round(63 + 3.4 * t, 1), muscleKg: round(35.4 + 2.1 * t, 1), waterL: round(46 + 2.4 * t, 1), visceral: Math.round(8 - 2 * t) }).onConflictDoNothing();
       await tx.insert(s.bodyMeasurements).values(([["waist", 84.5, 0.4], ["chest", 99, 3.8], ["arm", 34.2, 1.9], ["thigh", 56.5, 2.4]] as const).map(([kind, a, d]) => ({ profileId, localDate, kind, valueCm: round(a + d * t + between(-0.3, 0.3), 1) })));
     }
     for (const slug of ["magere-kwark", "whey-eiwitpoeder", "havermout", "kipfilet"]) await tx.insert(s.foodFavorites).values({ profileId, foodId: foods.get(slug)!.id });
