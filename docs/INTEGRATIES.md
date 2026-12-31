@@ -31,7 +31,9 @@ COMMIT draait op het platform van EGYM (Netpulse). `data-repo/commit.mjs` logt e
 - De krachtmetingen (`strength`) komen met dezelfde sessie van `mobile-api.int.api.egym.com` en staan in `strength_tests`. Ze zijn de maat voor vooruitgang per apparaat (`src/lib/domain/strength-tests.ts`). De gewichten van de sets zijn dat niet: EGYM wisselt elke paar weken van methode, met andere herhalingen en een ander gewicht bij dezelfde kracht. Lukt het ophalen van de metingen niet, dan blijven de trainingen gewoon binnenkomen.
 - EGYM geeft geen begintijd. De duur is daarom een schatting op basis van de tijden per apparaat en het aantal sets.
 - Een onbekend apparaat wordt een eigen oefening zonder spiergroepen.
-- Hield je dezelfde training zelf bij in Movara, dan telt die. Van een horloge neemt de training de hartslag over.
+- Hield je dezelfde training zelf bij in Movara, dan telt die. Van een horloge neemt de training de hartslag over, in welke volgorde ze ook binnenkomen (`mergeSources`).
+- Losse cardio die het horloge ook mat, telt zoals het horloge hem mat. COMMIT geeft soms het begin als eindtijd. Sluit de rit van het horloge daar precies op aan, dan vraagt Activiteiten of het dezelfde is.
+- **Lichaamsmetingen** (`body`) komen van `/measurements/api/v1.0/exercisers/{id}/body/`, volgens het tweede voorbeeld hierboven. Alles wat er is wordt bewaard. De app gebruikt gewicht en vetpercentage.
 
 ## Weegschaal met de app Fitdays
 
@@ -66,6 +68,7 @@ De sleutel verloopt, uiterlijk na een jaar. Movara haalt activiteiten, slaap, ru
 - **VO2 max** staat als heel getal in de activiteitenlijst. Het bestand (`data-repo/fit.mjs`) geeft hem met een decimaal, maar herhaalt soms een oude waarde, zoals bij fietsen. Daarom telt hij alleen als de lijst er bij die activiteit ook een noemt.
 - **Tempo per kilometer** komt uit hetzelfde bestand, alleen voor hardlopen. Pauzes tellen niet mee.
 - **Zones** zijn de seconden per hartslagzone. De rustige grens is de bovenkant van zone 2 uit de instellingen van het account.
+- **Gewicht** komt van `/weight-service/weight/range/{van}/{tot}`, in grammen, met per dag de laatste meting. Een dag die er al staat verandert niet, alleen een ontbrekend vetpercentage komt erbij. Een dag die je verwijdert, komt bij een volgende keer ophalen terug.
 - **Rusthartslag** telt pas als er op minstens vijf van de zeven dagen een meting is. Wie het horloge alleen bij het sporten draagt, krijgt een te hoge waarde.
 
 ## Apple Health en Health Connect
@@ -95,7 +98,7 @@ Content-Type: application/json
 ## Dubbelen en correcties
 
 - Dezelfde `id` van dezelfde bron wordt bijgewerkt, niet opnieuw toegevoegd.
-- Overlapt een import met een bestaande activiteit in dezelfde sport, dan telt er één. Bij Activiteiten kies je welke je houdt.
+- Overlapt een import met een bestaande activiteit in dezelfde sport, dan telt er één. Garmin en COMMIT worden dan samengevoegd. Bij andere bronnen kies je bij Activiteiten welke je houdt.
 - Een activiteit die je zelf hebt aangepast of verwijderd, wordt door een volgende synchronisatie niet teruggezet.
 - Zelf ingevuld gewicht en slaap gaan voor op geïmporteerde waarden van dezelfde dag.
 

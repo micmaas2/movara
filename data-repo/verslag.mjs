@@ -243,6 +243,7 @@ function isDuplicate(a, b) {
   if (a.distanceM && b.distanceM) return Math.abs(a.distanceM - b.distanceM) / Math.max(a.distanceM, b.distanceM) <= 0.15;
   return true;
 }
+var NEAR_MS = 3 * 6e4;
 function walkCounts(w, min) {
   return w.durationS >= min.minutes * 60 || (w.distanceM ?? 0) >= min.km * 1e3;
 }

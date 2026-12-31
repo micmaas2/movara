@@ -48,13 +48,13 @@ export const sportActivities = cache(async (profileId: string): Promise<Activity
 
 /** Alles wat zichtbaar is in de lijst, dus ook dagelijkse beweging. */
 export async function listedActivities(profileId: string) {
-  return (await db.select({ ...activityColumns, countsAsSport: s.activities.countsAsSport, duplicateOf: s.activities.duplicateOf }).from(s.activities)
+  return (await db.select({ ...activityColumns, countsAsSport: s.activities.countsAsSport, duplicateOf: s.activities.duplicateOf, duplicateReviewed: s.activities.duplicateReviewed }).from(s.activities)
     .innerJoin(s.activityTypes, eq(s.activityTypes.id, s.activities.typeId))
     .innerJoin(s.activitySources, eq(s.activitySources.id, s.activities.sourceId))
     .leftJoin(s.activityMetrics, eq(s.activityMetrics.activityId, s.activities.id))
     .leftJoin(setTotals, eq(setTotals.activityId, s.activities.id))
     .where(and(eq(s.activities.profileId, profileId), isNull(s.activities.deletedAt)))
-    .orderBy(desc(s.activities.startedAt))).map((r) => ({ ...toRow(r), countsAsSport: r.countsAsSport && !r.loose, duplicateOf: r.duplicateOf }));
+    .orderBy(desc(s.activities.startedAt))).map((r) => ({ ...toRow(r), countsAsSport: r.countsAsSport && !r.loose, duplicateOf: r.duplicateOf, duplicateReviewed: r.duplicateReviewed }));
 }
 
 export async function liftSessions(profileId: string, ex: Exec = db): Promise<LiftSession[]> {

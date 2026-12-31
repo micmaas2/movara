@@ -14,7 +14,7 @@ async function request(path, init, bytes = false) {
 }
 const list = (x) => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x).find(Array.isArray) ?? [] : []);
 
-const out = { at: new Date().toISOString(), activities: [], nights: [], rest: {}, details: {}, zones: [] };
+const out = { at: new Date().toISOString(), activities: [], nights: [], rest: {}, details: {}, zones: [], weights: [] };
 /** Je naam en profielfoto heeft Movara niet nodig. */
 const anonymous = (a) => Object.fromEntries(Object.entries(a).filter(([k]) => !/^owner/.test(k)));
 try {
@@ -35,6 +35,15 @@ try {
     for (let end = 0; end < known; end += 14) for (const d of await get(`/usersummary-service/v2/dailysummaries?startDate=${day(Math.min(DAYS, end + 13))}&endDate=${day(end)}`)) if (d.calendarDate && d.heartRate?.restingValue) out.rest[d.calendarDate] = d.heartRate.restingValue;
   } catch (e) { console.log(`Rusthartslag niet opgehaald. ${e.message}`); }
   try { out.zones = await get("/biometric-service/heartRateZones/v2"); } catch (e) { out.zones = old.zones ?? []; console.log(`Hartslagzones niet opgehaald. ${e.message}`); }
+  // Gewicht, per dag de laatste meting. Garmin rekent in grammen.
+  const kilos = new Map((old.weights ?? []).map((w) => [w.date, w])), since = kilos.size ? Math.min(DAYS, 28) : DAYS;
+  try {
+    for (let end = 0; end < since; end += 28) for (const d of await get(`/weight-service/weight/range/${day(Math.min(DAYS, end + 27))}/${day(end)}?includeAll=true`)) {
+      const w = d.latestWeight;
+      if (w?.calendarDate && w.weight > 0) kilos.set(w.calendarDate, { date: w.calendarDate, kg: Math.round(w.weight / 10) / 100, fat: w.bodyFat ?? null });
+    }
+  } catch (e) { console.log(`Gewicht niet opgehaald. ${e.message}`); }
+  out.weights = [...kilos.values()].sort((a, b) => a.date.localeCompare(b.date));
   // Per activiteit één keer het bestand van het horloge. Gaat het mis, dan proberen we het de volgende keer weer.
   let left = 60;
   for (const a of out.activities) {
@@ -49,4 +58,4 @@ try {
   out.error = /^Garmin /.test(e.message) ? e.message : "Garmin is niet bereikbaar. De repo probeert het later opnieuw.";
 }
 await bewaar("garmin", out);
-console.log(out.error ?? `${out.activities.length} activiteiten en ${out.nights.length} nachten opgehaald. ${Object.keys(out.rest).length} dagen rusthartslag, ${Object.keys(out.details).length} bestanden.`);
+console.log(out.error ?? `${out.activities.length} activiteiten en ${out.nights.length} nachten opgehaald. ${Object.keys(out.rest).length} dagen rusthartslag, ${out.weights.length} dagen gewicht, ${Object.keys(out.details).length} bestanden.`);

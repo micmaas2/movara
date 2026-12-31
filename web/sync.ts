@@ -3,10 +3,12 @@ import { canon, merge, type Doc, type Docs } from "@/lib/domain/merge";
 import { easyHr, toActivity, toRest, toSleep, type Obj } from "@/lib/domain/garmin-parse";
 import { lastSeen, parseCommit, parseTest, REST_MS } from "@/lib/domain/commit-parse";
 import { dayInZone, lastFetched } from "@/lib/domain/dates";
-import { importActivities, type IncomingActivity } from "@/server/activities";
+import { importActivities, mergeSources, type IncomingActivity } from "@/server/activities";
 import { loadContext, sourceId } from "@/server/context";
 import { rebuildRecords } from "@/server/records";
 import { importSessions, importTests } from "@/server/strength-import";
+import { importWeights } from "@/server/weight-import";
+import { commitWeights, garminWeights } from "@/lib/domain/weight-parse";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { schema as s } from "@/db";
 import { changes, db, getMeta, setMeta, SCHEMA } from "./db";
@@ -83,7 +85,7 @@ async function syncPhotos(gh: ReturnType<typeof github>, mine: Docs, base: Docs)
   for (const id of had) if (!want.includes(id) && there.has(id)) await gh.remove(`fotos/${id}`, there.get(id)!, "Foto verwijderd");
 }
 
-type Inbox = { activities?: Obj[]; nights?: Obj[]; workouts?: Obj[]; strength?: Obj[]; zones?: Obj[]; rest?: Obj; details?: Record<string, Parameters<typeof toActivity>[1]>; error?: string; at?: string };
+type Inbox = { activities?: Obj[]; nights?: Obj[]; workouts?: Obj[]; strength?: Obj[]; weights?: Obj[]; body?: Obj[]; zones?: Obj[]; rest?: Obj; details?: Record<string, Parameters<typeof toActivity>[1]>; error?: string; at?: string };
 const rows = (v: unknown) => (Array.isArray(v) ? (v as Obj[]).filter((x) => x && typeof x === "object") : []);
 /** Per bron: wat er in de database komt, en de regel die bij Koppelingen staat. */
 const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<typeof loadContext>>, d: Inbox) => Promise<string>> = {
@@ -92,16 +94,18 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
     if (nights.length) await (tx as typeof db).insert(s.sleepRecords).values(nights.map((x) => ({ profileId: ctx.profileId, localDate: x.date, minutes: x.minutes }))).onConflictDoNothing();
     // Wat je zelf invulde wint.
     for (const x of toRest(d.rest ?? {})) await (tx as typeof db).insert(s.recoveryLogs).values({ profileId: ctx.profileId, localDate: x.date, restingHr: x.restingHr }).onConflictDoUpdate({ target: [s.recoveryLogs.profileId, s.recoveryLogs.localDate], set: { restingHr: sql`coalesce(${s.recoveryLogs.restingHr}, excluded.resting_hr)` } });
-    return `${r.added} nieuw, ${r.updated} bijgewerkt, ${r.duplicates} mogelijk dubbel, ${nights.length} nachten slaap`;
+    const kilos = await importWeights(tx, ctx.profileId, garminWeights(rows(d.weights)));
+    return `${r.added} nieuw, ${r.updated} bijgewerkt, ${r.duplicates} dubbel, ${nights.length} nachten slaap${kilos ? `, ${kilos} dagen gewicht` : ""}`;
   },
   async commit(tx, ctx, d) {
     const all = rows(d.workouts).map(parseCommit), a = await importSessions(tx, ctx, "commit", all.flatMap((x) => (x.session ? [x.session] : []))), b = await importActivities(tx, ctx, "commit", all.flatMap((x) => x.cardio));
     const tests = await importTests(tx, ctx, rows(d.strength).map(parseTest).filter((x) => x !== null));
-    return `${a.added + b.added} nieuw, ${a.updated + b.updated} bijgewerkt, ${a.duplicates + b.duplicates} mogelijk dubbel${tests ? `, ${tests} krachtmetingen` : ""}`;
+    const kilos = await importWeights(tx, ctx.profileId, commitWeights(rows(d.body)));
+    return `${a.added + b.added} nieuw, ${a.updated + b.updated} bijgewerkt, ${a.duplicates + b.duplicates} dubbel${tests ? `, ${tests} krachtmetingen` : ""}${kilos ? `, ${kilos} keer gewicht` : ""}`;
   },
 };
-/** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen en de VO2 max. */
-const READ = { garmin: "sync:garmin:4", commit: "sync:commit:3" } as const;
+/** Onthoudt per bron welk bestand al gelezen is. Een nieuwe naam laat iedereen het bestand één keer opnieuw lezen, zoals voor de krachtmetingen, de VO2 max en het samenvoegen van COMMIT en Garmin. */
+const READ = { garmin: "sync:garmin:5", commit: "sync:commit:4" } as const;
 const ASK = "ophalen/verzoek.json", ASK_MS = 30 * 60_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
 /** Vraagt de repo om nieuwe gegevens, hooguit één keer per half uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
 async function askFetch(gh: ReturnType<typeof github>) {
@@ -130,6 +134,7 @@ async function readInbox(gh: ReturnType<typeof github>) {
     const ctx = await loadContext(false), source = await sourceId(db as never, ctx.profileId, kind);
     await db.transaction(async (tx) => {
       const lastResult = await SOURCES[kind](tx as never, ctx, d);
+      await mergeSources(tx as never, ctx.profileId);
       await rebuildRecords(tx as never, ctx.profileId);
       await tx.update(s.activitySources).set(d.error ? { status: "error", lastError: d.error } : { status: "ok", lastError: null, lastSyncAt: new Date(d.at ?? Date.now()), lastResult }).where(eq(s.activitySources.id, source));
     });

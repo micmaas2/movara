@@ -176,6 +176,18 @@ export function isDuplicate(a: DuplicateCandidate, b: DuplicateCandidate): boole
   return true;
 }
 
+const NEAR_MS = 3 * 60_000, onFoot = (c: Category) => c === "run" || c === "walk";
+/**
+ * Dezelfde cardio op een apparaat van COMMIT en op je horloge. Een loopband met rustige stukken heet bij COMMIT wandelen,
+ * en soms geeft COMMIT het begin als eindtijd: dan begint het horloge pas waar COMMIT ophoudt (`shifted`).
+ */
+export function sameCardio(machine: DuplicateCandidate, watch: DuplicateCandidate): "same" | "shifted" | null {
+  if (machine.category !== watch.category && !(onFoot(machine.category) && onFoot(watch.category))) return null;
+  if (Math.abs(machine.durationS - watch.durationS) > Math.max(60, machine.durationS * 0.15)) return null;
+  const later = watch.startedAt.getTime() - machine.startedAt.getTime();
+  return Math.abs(later) <= NEAR_MS ? "same" : Math.abs(later - machine.durationS * 1000) <= NEAR_MS ? "shifted" : null;
+}
+
 /** Een korte wandeling is dagelijkse beweging, geen sportmoment. */
 export function walkCounts(w: { durationS: number; distanceM: number | null }, min: { minutes: number; km: number }) {
   return w.durationS >= min.minutes * 60 || (w.distanceM ?? 0) >= min.km * 1000;

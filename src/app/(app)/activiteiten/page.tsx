@@ -14,7 +14,7 @@ import { coachData, listedActivities } from "@/server/queries";
 export const metadata = { title: "Activiteiten" };
 export default async function Activities({ searchParams }: { searchParams: Promise<{ dag?: string }> }) {
   const ctx = await getContext(), { today } = ctx, q = await searchParams, day = isDay(q.dag) && q.dag <= today ? q.dag : today;
-  const all = await listedActivities(ctx.profileId), dups = all.filter((a) => a.duplicateOf), own = all.filter((a) => !a.duplicateOf), picked = own.filter((r) => r.date === day);
+  const all = await listedActivities(ctx.profileId), dups = all.filter((a) => a.duplicateOf && !a.duplicateReviewed), own = all.filter((a) => !a.duplicateOf), picked = own.filter((r) => r.date === day);
   const heat = heatmap(own, today, day), latest = heat.to === today, href = (d: string) => (d >= today ? "/activiteiten" : `/activiteiten?dag=${d}`);
   // Hoort er een verslag bij, dan opent elke regel dat. Aanpassen kan daar onderaan.
   const parts = (picked.length > 0 && trainingReport(await coachData(ctx), day)?.parts) || [], report = `/verslag?dag=${day}`;
