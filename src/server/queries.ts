@@ -143,7 +143,7 @@ export const strengthTests = cache(async (profileId: string): Promise<StrengthTe
 export const coachData = cache(async (ctx: Ctx): Promise<CoachData> => {
   const [activities, l, protein, weights, rec, tests] = await Promise.all([sportActivities(ctx.profileId), lifts(ctx.profileId), nutritionDays(ctx), weightPoints(ctx.profileId), recoveryData(ctx.profileId), strengthTests(ctx.profileId)]);
   return {
-    today: ctx.today, goal: ctx.goal, easyHr: ctx.settings.easyHr, activities: withEasy(trusted(activities), ctx.settings.easyHr), lifts: l, tests, protein: protein.map((p) => ({ date: p.date, grams: p.protein, goal: p.goal })), proteinGoal: ctx.protein.grams,
+    today: ctx.today, goal: ctx.goal, easyHr: ctx.settings.easyHr, emphasis: ctx.settings.focusMuscles, activities: withEasy(trusted(activities), ctx.settings.easyHr), lifts: l, tests, protein: protein.map((p) => ({ date: p.date, grams: p.protein, goal: p.goal })), proteinGoal: ctx.protein.grams,
     weights: weights.map(({ date, value, fat }) => ({ date, value, fat })), sleep: rec.sleep, recovery: rec.logs,
   };
 });

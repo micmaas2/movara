@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { ChoiceCard, Columns, FollowCard } from "@/components/coach";
 import { StartFocus, StopFocus } from "@/components/coach-client";
+import { PickMuscles } from "@/components/pick-muscles";
 import { SetsPerMuscle } from "@/components/muscle-attention";
 import { StrengthTrends } from "@/components/strength-trends";
 import { Card, Empty, LinkButton, PageHeader, Section } from "@/components/ui";
@@ -21,7 +22,7 @@ export const metadata = { title: "Coach" };
 function Answer({ id, a, d, work }: { id: AskId; a: Reply; d: CoachData; /** Spier om aan te beginnen, zolang je nog niets volgt. */ work: Choice | null }) {
   const verdict = <><p data-testid="oordeel" className="display text-2xl">{a.verdict}</p><p className="mt-1 text-fg-2">{a.text}</p></>;
   let image: ReactNode = null;
-  if (id === "genoeg") image = <SetsPerMuscle data={muscleAttention(d.activities, d.lifts, d.today).strength} from={muscleSources(d.activities, d.lifts, d.today).strength} />;
+  if (id === "genoeg") image = <SetsPerMuscle data={muscleAttention(d.activities, d.lifts, d.today, undefined, d.emphasis).strength} emphasis={d.emphasis} from={muscleSources(d.activities, d.lifts, d.today).strength} />;
   if (id === "herstel" && a.nights) image = <Columns items={a.nights} target={SLEEP_HOURS} label={`${SLEEP_HOURS} uur slaap`} />;
   return (
     <div className="mx-auto max-w-xl">
@@ -47,6 +48,7 @@ export default async function Coach({ searchParams }: { searchParams: Promise<{ 
       {pick ? <>{choices.length > 0 ? <div className="space-y-3">{choices.map((c, i) => <ChoiceCard key={c.metric} c={c} best={i === 0 && !focus} />)}</div> : <Empty title={focus ? "Er is nu niets anders" : "Nog niets om aan te werken"} text={focus ? "Movara ziet verder geen duidelijk punt." : "Na een paar trainingen met sets staat hier waar je winst kunt halen."} />}
         {focus && <div className="mt-3 text-center"><StopFocus>Stoppen met {focus.title.toLowerCase()}</StopFocus></div>}</>
         : <><FollowCard t={focus} /><div className="mt-2 text-center"><LinkButton href="/coach?kies=1" variant="ghost">Kies iets anders</LinkButton></div></>}
+      <div className="mt-4"><PickMuscles value={d.emphasis ?? null} /></div>
       {!kies && asks.length > 0 && <Section title="Vraag de coach"><div className="flex flex-wrap gap-2">{asks.map((x) => <LinkButton key={x.id} href={`/coach?vraag=${x.id}`}>{x.q}</LinkButton>)}{aiAvailable(ctx) && <LinkButton href="/coach/chat">Eigen vraag</LinkButton>}</div></Section>}
     </div>
   );

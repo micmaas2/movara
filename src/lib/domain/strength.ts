@@ -1,5 +1,5 @@
 import { addDays, weekStart } from "./dates";
-import { MUSCLE_IDS, type LiftSession, type MuscleId, type SetRow } from "./types";
+import { MUSCLE_IDS, MUSCLE_LABEL, type LiftSession, type MuscleId, type SetRow } from "./types";
 
 /** Boven 12 herhalingen wordt een 1RM-schatting onbetrouwbaar. */
 export const E1RM_MAX_REPS = 12;
@@ -223,13 +223,18 @@ export function weeklyMuscleSets(sessions: LiftSession[], today: string, weeks =
 export const ENOUGH_SETS = 4;
 /** Vanaf zoveel sets per week is een spier genoeg getraind om hem bij te houden. */
 export const KEEP_SETS = 2;
-/** Hier ligt de nadruk op. Je borst en bovenrug horen erbij, want daar werken je armen en schouders in mee. */
+/** Hier ligt de nadruk op zolang je zelf niets kiest. Je borst en bovenrug horen erbij, want daar werken je armen en schouders in mee. */
 export const ARMS: MuscleId[] = ["shoulders", "biceps", "triceps"], FOCUS: MuscleId[] = [...ARMS, "chest", "back"];
-export const enoughSets = (m: MuscleId) => (FOCUS.includes(m) ? ENOUGH_SETS : KEEP_SETS);
+/** Wat je zelf koos (`CoachData.emphasis`), of anders de beginstand. */
+export type Emphasis = MuscleId[] | null | undefined;
+export const focusOf = (e?: Emphasis): MuscleId[] => (e?.length ? e : FOCUS);
+export const enoughSets = (m: MuscleId, e?: Emphasis) => (focusOf(e).includes(m) ? ENOUGH_SETS : KEEP_SETS);
 /** Sets per training, met twee trainingen per week. Een oefening telt voor zijn eerste spier. */
-export const setsPerTraining = (primary: MuscleId[]): 1 | 2 => (primary.some((m, i) => !i && enoughSets(m) === ENOUGH_SETS) ? 2 : 1);
+export const setsPerTraining = (primary: MuscleId[], e?: Emphasis): 1 | 2 => (primary.some((m, i) => !i && enoughSets(m, e) === ENOUGH_SETS) ? 2 : 1);
 /** In woorden, voor onder een cijfer of in een antwoord. */
-export const ENOUGH_TEXT = `${ENOUGH_SETS} sets voor je armen, schouders, borst en bovenrug en ${KEEP_SETS} voor de rest`;
+const names = (e: MuscleId[]) => { const n = e.map((m) => MUSCLE_LABEL[m].toLowerCase()); return n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} en ${n.at(-1)}`; };
+export const enoughText = (e?: Emphasis) => `${ENOUGH_SETS} sets voor je ${e?.length ? names(e) : "armen, schouders, borst en bovenrug"} en ${KEEP_SETS} voor de rest`;
+export const emphasisText = (e?: Emphasis) => (e?.length ? names(e) : "armen en schouders");
 /** Richtlijn voor spiergroei: ongeveer 10 tot 20 sets per spiergroep per week. */
 export const SETS_LOW = 10;
 export const SETS_HIGH = 20;

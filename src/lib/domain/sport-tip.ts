@@ -122,7 +122,7 @@ function strengthTips(d: CoachData): Rule[] {
   const gap = new Set(recent.map((l) => l.date)).size >= 3 && MISSING.find(([m]) => !recent.some((l) => l.primary.includes(m)));
   if (gap) out.push({
     key: `add:${gap[0]}`, machines: gap[2] ? [gap[2]] : [], title: `Doe er een oefening voor je ${MUSCLE[gap[0]]} bij`, href: STRENGTH,
-    why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`, step: `Neem bijvoorbeeld ${gap[1]} mee, ${setsPerTraining([gap[0]]) > 1 ? "twee sets" : "één set"} van tien.`,
+    why: `In de laatste vier weken deed je geen oefening speciaal voor je ${MUSCLE[gap[0]]}.`, step: `Neem bijvoorbeeld ${gap[1]} mee, ${setsPerTraining([gap[0]], d.emphasis) > 1 ? "twee sets" : "één set"} van tien.`,
     done: (day) => (day.lifts.some((l) => l.primary.includes(gap[0]) && workSets(l).length) ? `je trainde je ${MUSCLE[gap[0]]}` : null),
   });
 

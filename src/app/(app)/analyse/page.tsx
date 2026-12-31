@@ -21,7 +21,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
   if (part) return (
     <div className="mx-auto max-w-xl">
       <PageHeader back={{ href: "/analyse", label: "Analyse" }} title={TITLE[part]} />
-      {part === "kracht" ? <StrengthPart data={muscleAttention(d.activities, d.lifts, ctx.today).strength} from={muscleSources(d.activities, d.lifts, ctx.today).strength} rows={strength} /> : part === "cardio" ? <CardioPart minutes={minutes} runs={runs} line={line} goal={aim} sources={cardioSources(d.activities, ctx.today)} /> : await weightSection(ctx)}
+      {part === "kracht" ? <StrengthPart data={muscleAttention(d.activities, d.lifts, ctx.today, undefined, d.emphasis).strength} emphasis={d.emphasis} from={muscleSources(d.activities, d.lifts, ctx.today).strength} rows={strength} /> : part === "cardio" ? <CardioPart minutes={minutes} runs={runs} line={line} goal={aim} sources={cardioSources(d.activities, ctx.today)} /> : await weightSection(ctx)}
     </div>
   );
   const rows = progressRows(d), last = d.weights.at(-1);

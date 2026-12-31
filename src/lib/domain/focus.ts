@@ -6,7 +6,7 @@ import { cleanName } from "./loose-sets";
 import { muscleAttention } from "./muscle-attention";
 import { EXTRAS, gymPlan } from "./plan";
 import { judge } from "./sport-tip";
-import { ARMS, enoughSets, FOCUS, muscleStats, performance, round, setsPerTraining, stagnation } from "./strength";
+import { ARMS, enoughSets, focusOf, muscleStats, performance, round, setsPerTraining, stagnation } from "./strength";
 import { strengthTrends } from "./strength-tests";
 import { MUSCLE_IDS, MUSCLE_LABEL, type MuscleId } from "./types";
 
@@ -27,16 +27,16 @@ const BACK = 182;
 /** Een oefening voor deze spier: de laatste die je deed, of anders het voorstel achter Gym. */
 function exerciseFor(d: CoachData, m: MuscleId): { name: string; times: number } | null {
   const l = d.lifts.filter((x) => x.primary[0] === m && x.date > addDays(d.today, -56)).sort((a, b) => b.date.localeCompare(a.date))[0], name = l ? cleanName(l.exerciseName) : EXTRAS.find((e) => e.muscle === m)?.name;
-  return name ? { name: name[0].toUpperCase() + name.slice(1), times: setsPerTraining([m]) } : null;
+  return name ? { name: name[0].toUpperCase() + name.slice(1), times: setsPerTraining([m], d.emphasis) } : null;
 }
-/** De spier die het verst achterblijft. Eerst waar de nadruk ligt, en bij ongeveer gelijk je schouders en armen. */
-function behind(d: CoachData): Choice | null {
-  const { counted, muscles } = muscleAttention(d.activities, d.lifts, d.today).strength;
-  if (counted < 2) return null;
-  const order = [...FOCUS, ...MUSCLE_IDS.filter((m) => !FOCUS.includes(m))], tenth = (x: number) => Math.round(x * 10);
+/** De spier die het verst achterblijft. Eerst waar de nadruk ligt. Koos je die zelf, dan staan al die spieren er, ook als ze al genoeg sets krijgen. */
+function behind(d: CoachData): Choice[] {
+  const { counted, muscles } = muscleAttention(d.activities, d.lifts, d.today, undefined, d.emphasis).strength;
+  if (counted < 2) return [];
+  const FOCUS = focusOf(d.emphasis), order = [...FOCUS, ...MUSCLE_IDS.filter((m) => !FOCUS.includes(m))], tenth = (x: number) => Math.round(x * 10);
   const low = muscles.filter((m) => m.level < 1 && exerciseFor(d, m.id)), pool = low.some((m) => FOCUS.includes(m.id)) ? low.filter((m) => FOCUS.includes(m.id)) : low;
-  const m = pool.sort((a, b) => tenth(a.level) - tenth(b.level) || order.indexOf(a.id) - order.indexOf(b.id))[0];
-  return m ? { metric: `sets:${m.id}`, title: MUSCLE_LABEL[m.id], value: round(m.value), sub: `van ${enoughSets(m.id)} sets per week`, level: m.level, target: enoughSets(m.id) } : null;
+  const own = d.emphasis?.length ? muscles.filter((m) => FOCUS.includes(m.id) && exerciseFor(d, m.id)) : [];
+  return (own.length ? own : pool).sort((a, b) => tenth(a.level) - tenth(b.level) || order.indexOf(a.id) - order.indexOf(b.id)).slice(0, own.length || 1).map((m) => ({ metric: `sets:${m.id}`, title: MUSCLE_LABEL[m.id], value: round(m.value), sub: `van ${enoughSets(m.id, d.emphasis)} sets per week`, level: m.level, target: enoughSets(m.id, d.emphasis) }));
 }
 /** Het verloop van één apparaat: de krachtmetingen, of zonder metingen je beste set per training. */
 function strengthLine(d: CoachData, key: string): { name: string; line: Point[]; best: number; unit: string } | null {
@@ -65,8 +65,8 @@ function fitness(d: CoachData, aim: number | null): Choice | null {
   const target = fitnessTarget(now, aim);
   return { metric: "vo2max", title: "Conditie", value: now, sub: `VO2 max, doel ${n1(target)}`, line, target };
 }
-/** Hooguit drie keuzes: een spier, een apparaat dat stilstaat en je conditie. De eerste raadt Movara aan. */
-export const focusChoices = (d: CoachData, aim: number | null): Choice[] => [behind(d), stalled(d), fitness(d, aim)].filter((x): x is Choice => x !== null);
+/** Een paar keuzes: een spier (of de spieren die je zelf koos), een apparaat dat stilstaat en je conditie. De eerste raadt Movara aan. */
+export const focusChoices = (d: CoachData, aim: number | null): Choice[] => [...behind(d), stalled(d), fitness(d, aim)].filter((x): x is Choice => x !== null);
 
 const weekSets = (d: CoachData, m: MuscleId, from: string, to: string) => round(muscleStats(d.lifts.filter((l) => l.date >= from && l.date <= to))[m].sets);
 /** Sets of minuten per week sinds je begon, een kolom per week. Een week die nog moet komen is null. */
@@ -81,7 +81,7 @@ const FITTER = "Elke week korte blokken en een rustige loop";
 export function track(d: CoachData, c: Chosen, aim: number | null): Track | null {
   const [kind, arg] = (c.metric ?? "").split(":"), base = { metric: c.metric ?? "", title: c.title, left: Math.max(0, diffDays(c.evaluateOn, d.today)) };
   if (kind === "sets" && MUSCLE_IDS.includes(arg as MuscleId)) {
-    const m = arg as MuscleId, e = exerciseFor(d, m), target = enoughSets(m), cols = weeks(d, c, (from, to) => weekSets(d, m, from, to)), now = cols.filter((x) => x.value !== null).at(-1)!;
+    const m = arg as MuscleId, e = exerciseFor(d, m), target = enoughSets(m, d.emphasis), cols = weeks(d, c, (from, to) => weekSets(d, m, from, to)), now = cols.filter((x) => x.value !== null).at(-1)!;
     return { ...base, target, targetLabel: `Doel ${target} sets per week`, columns: [{ label: "Start", value: c.baseline ?? 0 }, ...cols], step: e ? `${e.name}, ${e.times}x per training` : `${target} sets per week`, href: "/sportschool", hint: ARMS.includes(m) ? "Staat klaar achter Gym, na het rondje" : "Staat klaar achter Gym", status: `Deze week ${n1(now.value!)} van ${target} sets` };
   }
   if (kind === "test" || kind === "e1rm") {
@@ -124,7 +124,7 @@ export const SLEEP_HOURS = 7;
 /** Eén woord en één zin. Het beeld eronder doet de rest. Null als er te weinig gegevens zijn: dan staat de vraag er niet. */
 export function reply(id: AskId, d: CoachData): Reply | null {
   if (id === "genoeg") {
-    const { counted, muscles } = muscleAttention(d.activities, d.lifts, d.today).strength, all = muscles.filter((m) => m.value || FOCUS.includes(m.id)), fine = all.filter((m) => m.level >= 1), less = all.filter((m) => m.level < 1).sort((a, b) => a.level - b.level);
+    const { counted, muscles } = muscleAttention(d.activities, d.lifts, d.today, undefined, d.emphasis).strength, all = muscles.filter((m) => m.value || focusOf(d.emphasis).includes(m.id)), fine = all.filter((m) => m.level >= 1), less = all.filter((m) => m.level < 1).sort((a, b) => a.level - b.level);
     if (counted < 2) return null;
     const mean = all.reduce((n, m) => n + m.level, 0) / all.length;
     return { verdict: !less.length ? "Ja" : mean >= 0.6 ? "Bijna" : "Nog niet", text: !less.length ? "Alle spieren die je traint krijgen genoeg sets." : `${fine.length ? `${up(and(fine.slice(0, 3).map((m) => low(m.id))))} wel. ` : ""}Het minst: ${and(less.slice(0, 2).map((m) => low(m.id)))}.` };

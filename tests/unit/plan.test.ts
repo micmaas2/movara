@@ -37,6 +37,8 @@ describe("overzicht voor de gym", () => {
   it("zegt per apparaat hoe vaak, met de nadruk op armen en schouders", () => {
     const times = (o: Partial<CoachData>) => gymPlan(data(o)).machines.map((m) => m.times).join(""), one = [...round(4), ...round(9)], split = "21211211";
     expect(times({ lifts: one })).toBe(split); expect(times({ lifts: [...round(0), ...one] })).toBe(split); expect(gymPlan(data({ lifts: [...round(0), ...one] }))).toMatchObject({ phase: "after", roundDone: true });
+    // Een eigen nadruk verschuift de tweede set, en dan staat er geen voorstel voor je schouders en armen.
+    const legs = gymPlan(data({ lifts: one, emphasis: ["quads", "hamstrings"] })); expect(legs.machines.map((m) => m.times).join("")).toBe("12121121"); expect(legs.how).toContain("nadruk op je quadriceps en hamstrings"); expect([...legs.extras, ...legs.home]).toEqual([]);
     // Ook na weken met overal twee sets komt er in het rondje geen derde bij.
     expect(times({ lifts: [3, 7, 12, 18].flatMap((n) => round(n, 2)) })).toBe(split);
     for (const o of [{ lifts: [...round(1), ...one] }, { lifts: round(25) }, { lifts: one, sleep: [{ date: today, minutes: 300, quality: null }] }]) expect(times(o)).toBe("11111111");

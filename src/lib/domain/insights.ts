@@ -2,7 +2,7 @@ import { inMonth, inWeek, totals } from "./activity-stats";
 import { movingAverage, weeklySlope, weightVerdict, type DayValue } from "./body";
 import { cardioMinutes } from "./fitness";
 import { addDays, addMonths, daysInMonth, monthStart, weekStart } from "./dates";
-import { ENOUGH_TEXT, enoughSets, FOCUS, performance, progress, round, setsPerTraining, stagnation, weeklyMuscleSets } from "./strength";
+import { enoughText, enoughSets, focusOf, performance, progress, round, setsPerTraining, stagnation, weeklyMuscleSets } from "./strength";
 import { effort, SAME, strengthTrends, type StrengthTest, type StrengthTrend } from "./strength-tests";
 import { GOAL_LABEL, MUSCLE_IDS, MUSCLE_LABEL, type ActivityRow, type Goal, type LiftSession, type MuscleId } from "./types";
 
@@ -10,6 +10,8 @@ export type CoachData = {
   today: string; goal: Goal;
   /** Je eigen grens voor rustig lopen: onder deze hartslag. */
   easyHr?: number | null;
+  /** Spieren waar je zelf de nadruk op legt. */
+  emphasis?: MuscleId[] | null;
   activities: ActivityRow[]; lifts: LiftSession[]; tests: StrengthTest[];
   protein: { date: string; grams: number; goal: number }[];
   proteinGoal: number;
@@ -143,17 +145,17 @@ function muscles(d: CoachData): Insight | null {
   const sessions = new Set(recent.filter((l) => !l.loose).map((l) => l.workoutId)).size;
   if (sessions < 4) return null;
   const w = weeklyMuscleSets(d.lifts, d.today, 4);
-  const behind = MUSCLE_IDS.filter((m) => w[m].sets < enoughSets(m)).sort((a, b) => +FOCUS.includes(b) - +FOCUS.includes(a) || w[a].sets - w[b].sets).slice(0, 3);
+  const behind = MUSCLE_IDS.filter((m) => w[m].sets < enoughSets(m, d.emphasis)).sort((a, b) => +focusOf(d.emphasis).includes(b) - +focusOf(d.emphasis).includes(a) || w[a].sets - w[b].sets).slice(0, 3);
   if (!behind.length) return null;
   const names = behind.map((m) => MUSCLE_LABEL[m].toLowerCase());
   return {
     key: `muscles:${behind[0]}`, tone: "attention", priority: 62, topic: "spieren",
     title: `${names.length === 1 ? `${MUSCLE_LABEL[behind[0]]} krijgt` : `${list(names).replace(/^./, (c) => c.toUpperCase())} krijgen`} weinig sets`,
-    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list(names)} onder wat genoeg is: ${ENOUGH_TEXT} per week.`,
-    evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} van ${enoughSets(m)} sets per week` })),
+    observation: `In de laatste vier volledige weken bleef het aantal sets voor ${list(names)} onder wat genoeg is: ${enoughText(d.emphasis)} per week.`,
+    evidence: behind.map((m) => ({ label: MUSCLE_LABEL[m], value: `${n1(w[m].sets)} van ${enoughSets(m, d.emphasis)} sets per week` })),
     cause: "Je trainingen bevatten er weinig directe oefeningen voor, of die oefeningen vallen vaker af.",
     confidence: sessions >= 8 ? "high" : "medium", confidenceReason: `Gebaseerd op ${sessions} trainingen in vier weken. Secundaire spiergroepen tellen voor een halve set.`,
-    nextStep: `Doe twee keer per week ${enoughSets(behind[0]) > 2 ? "2 sets" : "1 set"} speciaal voor ${names[0]}.`, metric: `sets:${behind[0]}`,
+    nextStep: `Doe twee keer per week ${enoughSets(behind[0], d.emphasis) > 2 ? "2 sets" : "1 set"} speciaal voor ${names[0]}.`, metric: `sets:${behind[0]}`,
   };
 }
 

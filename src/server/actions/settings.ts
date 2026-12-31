@@ -8,7 +8,7 @@ import { authConfig, createSession, secretEquals, SESSION_COOKIE, SESSION_DAYS }
 import { isDay } from "@/lib/domain/dates";
 import { fitnessLine, trusted } from "@/lib/domain/fitness";
 import { performance, round } from "@/lib/domain/strength";
-import { CATEGORIES, GOALS } from "@/lib/domain/types";
+import { CATEGORIES, GOALS, MUSCLE_IDS } from "@/lib/domain/types";
 import { action, UserError } from "../action";
 import { recountWalks } from "../activities";
 import { MODE_COOKIE, loadContext } from "../context";
@@ -60,6 +60,11 @@ const EASY = "Kies een hartslag tussen 90 en 200.";
 /** Leeg: weer de zones van Garmin. */
 export const saveEasyHr = action(z.object({ easyHr: z.number().int(EASY).min(90, EASY).max(200, EASY).nullable() }), async (i, ctx) => {
   await db.update(s.userSettings).set(i).where(eq(s.userSettings.profileId, ctx.profileId));
+});
+
+/** De spieren waar je de nadruk op legt. Leeg: weer de beginstand. */
+export const saveEmphasis = action(z.object({ muscles: z.array(z.enum(MUSCLE_IDS)).max(5, "Kies er hooguit vijf.") }), async (i, ctx) => {
+  await db.update(s.userSettings).set({ focusMuscles: i.muscles.length ? MUSCLE_IDS.filter((m) => i.muscles.includes(m)) : null }).where(eq(s.userSettings.profileId, ctx.profileId));
 });
 
 export const addRecurringGoal = action(z.object({ category: z.enum(CATEGORIES).nullable(), metric: z.enum(["count", "distance_km", "hours"]), period: z.enum(["week", "month", "year"]), target: z.number("Vul een doel in.").gt(0, "Vul een doel in.").max(100_000) }), async (i, ctx) => {
