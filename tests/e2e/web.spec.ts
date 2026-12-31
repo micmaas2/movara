@@ -205,7 +205,7 @@ test("melding met verslag: aanzetten, versturen vanuit de repo, tonen en openen"
 
   const dir = mkdtempSync(path.join(tmpdir(), "movara-")), text = (f: string) => Buffer.from(repo.get(f)!.content, "base64").toString(); for (const d of ["inbox", "meldingen"]) mkdirSync(path.join(dir, d));
   writeFileSync(path.join(dir, "meldingen/toestel.json"), text("meldingen/toestel.json"));
-  const send = async () => (await promisify(execFile)("node", [path.resolve("data-repo/melden.mjs")], { cwd: dir, env: { ...process.env, MELD_TEST: "1" } })).stdout;
+  const send = async () => (await promisify(execFile)("node", [path.resolve("data-repo/melden.mjs")], { cwd: dir, env: { ...process.env, GITHUB_OUTPUT: "", MELD_TEST: "1" } })).stdout;
   expect(await send()).toContain("1 melding verstuurd"); expect(JSON.parse(read(got[0])).title).toBe("Meldingen staan aan"); expect(await send()).toContain("0 meldingen");
   const inbox = JSON.stringify({ at: new Date().toISOString(), activities: [{ activityId: 91, activityName: "Meldloop", startTimeGMT: `${iso(1)} 08:00:00`, duration: 2400, distance: 6000, averageHR: 150, activityType: { typeKey: "running" } }] });
   writeFileSync(path.join(dir, "inbox/garmin.json"), inbox); repo.set("inbox/garmin.json", { sha: "g9", content: Buffer.from(inbox).toString("base64") });

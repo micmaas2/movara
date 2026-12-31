@@ -1,19 +1,19 @@
-# Publiceert de versie zonder server op GitHub Pages bij elke push naar main, na typecheck en tests.
+# Controleert elke pull request en elke push naar main: typecheck, lint, tests en browsertests. Alleen main wordt daarna
+# gepubliceerd op GitHub Pages, en alleen als alles goed is.
 # Bevat geen geheimen en geen persoonlijke gegevens.
 name: Publiceren
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,15 +27,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build:web
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: dist
 
-  deploy:
-    needs: build
+  browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npm run build:web
+      - run: npm run test:web
+
+  deploy:
+    needs: [build, browser]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
