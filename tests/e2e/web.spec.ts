@@ -102,6 +102,11 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   // Bij het openen vraagt de app de repo om nieuwe gegevens, maar niet elke keer opnieuw.
   await expect.poll(() => repo.has("ophalen/verzoek.json")).toBe(true); const asked = repo.get("ophalen/verzoek.json")!.sha;
   await page.reload(); await save(page); expect(repo.get("ophalen/verzoek.json")!.sha).toBe(asked);
+  // Zelf ophalen wacht het half uur niet af. Is er net gevraagd, dan wacht hij op die ronde.
+  const ask = (ago: number) => repo.set("ophalen/verzoek.json", { sha: `a${ago}`, content: Buffer.from(JSON.stringify({ at: new Date(Date.now() - ago).toISOString() })).toString("base64") }), button = page.getByTestId("ververst");
+  ask(5 * 60_000); stamp("l3", new Date(Date.now() - 4 * 60_000)); await page.goto("/#/"); await button.click(); await expect(button).toBeDisabled(); await expect.poll(() => repo.get("ophalen/verzoek.json")!.sha).not.toBe("a300000");
+  repo.set("inbox/laatst.json", { sha: "l4", content: Buffer.from(JSON.stringify({ garmin: new Date(Date.now() + 1000).toISOString(), commit: new Date(Date.now() + 1000).toISOString() })).toString("base64") }); await expect(page.getByText("Je gegevens zijn bijgewerkt")).toBeVisible({ timeout: 20_000 }); await expect(button).toBeEnabled();
+  ask(30_000); stamp("l5", new Date(Date.now() - 3_600_000)); await button.click(); await expect(page.getByText(/^Garmin gaf nu geen antwoord/)).toBeVisible({ timeout: 20_000 }); expect(repo.get("ophalen/verzoek.json")!.sha).toBe("a30000");
 });
 
 test("tweede toestel krijgt alles, en wijzigingen aan twee kanten blijven behouden", async ({ browser }) => {

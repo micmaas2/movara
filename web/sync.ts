@@ -24,10 +24,10 @@ import { apply, dump, parseDump, photoData, photoIds, toHex, type Dump } from ".
  * als "alles verwijderd" gelezen kan worden.
  */
 const FILE = "data/movara.json", K = { repo: "movara:repo", token: "movara:sleutel", at: "movara:bewaard", error: "movara:bewaarfout", fetched: "movara:opgehaald" };
-export type Status = { repo: string | null; at: string | null; error: string | null; busy: boolean; /** Laatste keer dat de repo zelf bij Garmin en COMMIT keek, ook als er niets nieuws was. */ fetched: string | null };
-let status: Status;
+export type Status = { repo: string | null; at: string | null; error: string | null; busy: boolean; /** Laatste keer dat de repo zelf bij Garmin en COMMIT keek, ook als er niets nieuws was. */ fetched: string | null; /** Je vroeg zelf om nieuwe gegevens en die zijn er nog niet. */ asking: boolean };
+let status: Status, asking = false;
 const subs = new Set<() => void>();
-const load = (busy = false): Status => ({ repo: localStorage.getItem(K.token) ? localStorage.getItem(K.repo) : null, at: localStorage.getItem(K.at), error: localStorage.getItem(K.error), busy, fetched: localStorage.getItem(K.token) ? localStorage.getItem(K.fetched) : null });
+const load = (busy = false): Status => ({ repo: localStorage.getItem(K.token) ? localStorage.getItem(K.repo) : null, at: localStorage.getItem(K.at), error: localStorage.getItem(K.error), busy, fetched: localStorage.getItem(K.token) ? localStorage.getItem(K.fetched) : null, asking });
 const update = (busy = false) => { status = load(busy); subs.forEach((f) => f()); };
 export const useSync = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => (status ??= load()));
 const put = (k: string, v: string | null) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
@@ -111,7 +111,7 @@ const SOURCES: Record<"garmin" | "commit", (tx: never, ctx: Awaited<ReturnType<t
 const READ = { garmin: "sync:garmin:6", commit: "sync:commit:5" } as const;
 const ASK = "ophalen/verzoek.json", ASK_MS = 30 * 60_000, ASK_BUSY_MS = 10 * 60_000, BUSY = "sync:bezig";
 /** Vraagt de repo om nieuwe gegevens, hooguit één keer per half uur over alle toestellen samen, en vaker als je bij de vorige keer nog aan het trainen kon zijn. Het schema van GitHub loopt vaak uren achter. */
-async function askFetch(gh: ReturnType<typeof github>) {
+async function askFetch(gh: ReturnType<typeof github>): Promise<void> {
   const busy = Number(await getMeta(BUSY)), fresh = (t: string | null | undefined) => !!t && Date.now() - Date.parse(t) < (Date.parse(t) < busy ? ASK_BUSY_MS : ASK_MS);
   if (fresh(await getMeta("sync:gevraagd")) || !(await gh.list("inbox")).length) return;
   const old = await gh.read(ASK), at = old && String((JSON.parse(new TextDecoder().decode(old.bytes)) as { at?: string }).at);
@@ -121,6 +121,34 @@ async function askFetch(gh: ReturnType<typeof github>) {
   await setMeta("sync:gevraagd", now);
   // Het ophalen duurt meestal minder dan een minuut.
   for (const s of [40, 80, 150]) setTimeout(() => { if (document.visibilityState === "visible" && navigator.onLine) void syncNow().catch(() => {}); }, s * 1000);
+}
+const NOW_MS = 2 * 60_000, WAIT_MS = 4 * 60_000, LOOK_MS = 8_000;
+/** Zelf om nieuwe gegevens vragen, zonder het half uur af te wachten. Kijkt daarna tot de repo klaar is en leest het resultaat. Geeft de tekst voor de melding. */
+export async function fetchNow(): Promise<string> {
+  const cfg = config();
+  if (!cfg) throw new SyncError("Koppel eerst je repo bij Instellingen, Gegevens.");
+  if (!navigator.onLine) throw new SyncError("Je bent offline.");
+  if (asking) return "Movara is al aan het ophalen";
+  asking = true; update();
+  try {
+    const gh = github(cfg), read = async (path: string) => { const f = await gh.read(path); try { return f && { sha: f.sha, data: JSON.parse(new TextDecoder().decode(f.bytes)) as Record<string, string> }; } catch { return f && { sha: f.sha, data: {} as Record<string, string> }; } };
+    if (!(await gh.list("inbox")).length) throw new SyncError("Er is nog nooit iets opgehaald. Stel Garmin of COMMIT eerst in bij Koppelingen.");
+    // Net gevraagd, ook op een ander toestel: dan wachten we daarop in plaats van nog eens te vragen.
+    const old = await read(ASK); let at = old?.data.at ?? "";
+    if (!(Date.now() - Date.parse(at) < NOW_MS)) {
+      at = new Date().toISOString();
+      if (!(await gh.write(ASK, new TextEncoder().encode(JSON.stringify({ at })), old?.sha, "Ophalen gevraagd"))) at = (await read(ASK))?.data.at ?? at;
+      await setMeta("sync:gevraagd", at);
+    }
+    for (const end = Date.now() + WAIT_MS; Date.now() < end; await new Promise((ok) => setTimeout(ok, LOOK_MS))) {
+      const seen = (await read("inbox/laatst.json"))?.data ?? {}, late = Object.keys(seen).filter((k) => !(Date.parse(seen[k]) >= Date.parse(at)));
+      if (late.length === Object.keys(seen).length) continue;
+      await syncNow();
+      if (!late.length) return "Je gegevens zijn bijgewerkt";
+      throw new SyncError(`${late.map((k) => (k === "garmin" ? "Garmin" : "COMMIT")).join(" en ")} gaf nu geen antwoord. De rest is bijgewerkt. Probeer het later opnieuw.`);
+    }
+    throw new SyncError("Het ophalen duurt langer dan normaal. Movara leest het zodra het klaar is.");
+  } finally { asking = false; update(); }
 }
 /** Wat de repo ophaalde bij Garmin en COMMIT. */
 async function readInbox(gh: ReturnType<typeof github>) {
