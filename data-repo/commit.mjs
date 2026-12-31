@@ -1,6 +1,6 @@
 // Haalt je eigen trainingen op uit COMMIT (gemaakt door EGYM) en zet ze klaar voor Movara. Draait via GitHub Actions.
 // Geen officiële koppeling: dit gebruikt dezelfde adressen als de app, met je eigen login. Het wachtwoord gaat alleen naar die server.
-import { bewaar } from "./bewaar.mjs";
+import { bewaar, vorige } from "./bewaar.mjs";
 
 const user = process.env.COMMIT_EMAIL?.trim(), password = process.env.COMMIT_PASSWORD, brand = (process.env.COMMIT_MERK || "commit").trim().toLowerCase();
 const DAYS = Math.min(3650, Math.max(1, Number(process.env.DAGEN) || 365)), DAY = 86_400_000;
@@ -45,6 +45,18 @@ try {
     if (Array.isArray(d?.strengthMeasurements)) out.strength = d.strengthMeasurements.map(({ exercise, ...m }) => ({ ...m, exercise: { code: exercise?.code, label: exercise?.label } }));
     else console.log(`Krachtmetingen niet opgehaald (${r.status}).`);
   } catch { console.log("Krachtmetingen niet opgehaald."); }
+  // Lichaamsmetingen (gewicht, vet, water en wat er verder is): eerst welke soorten er zijn, dan per soort het verloop.
+  const old = (await vorige("commit"))?.body;
+  try {
+    const day = (t) => stamp(t).slice(0, 10), get = async (path) => { const r = await fetch(`${EGYM}/measurements/api/v1.0/exercisers/${encodeURIComponent(uuid)}/body/${path}`, { redirect: "error", headers: { ...HEADERS, Cookie }, signal: AbortSignal.timeout(60_000) }); if (!r.ok) throw new Known(`foutcode ${r.status}`); return r.json(); };
+    const latest = await get("latest"), types = [...new Set((Array.isArray(latest) ? latest : []).map((m) => m?.type).filter((t) => /^[A-Z0-9_]+$/.test(t ?? "")))], body = [];
+    for (const type of types) {
+      try { for (const m of await get(`history?${new URLSearchParams({ types: type, granularity: "ONE_ITEM_PER_DAY", startDate: day(now - DAYS * DAY), endDate: day(now + DAY), timezone: "Europe/Amsterdam" })}`)) if (m?.type === type && Array.isArray(m.history)) body.push({ type, history: m.history.map(({ date, value }) => ({ date, value })) }); }
+      catch (e) { const kept = old?.find((m) => m.type === type); if (kept) body.push(kept); console.log(`Lichaamsmeting ${type} niet opgehaald (${e instanceof Known ? e.message : "geen antwoord"}).`); }
+    }
+    out.body = body;
+    console.log(`Lichaamsmetingen: ${body.map((m) => `${m.type} ${m.history.length}x`).join(", ") || "geen"}.`);
+  } catch (e) { if (old) out.body = old; console.log(`Lichaamsmetingen niet opgehaald (${e instanceof Known ? e.message : "geen antwoord"}).`); }
 } catch (e) {
   out.error = e instanceof Known ? e.message : "COMMIT is niet bereikbaar. De repo probeert het later opnieuw.";
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gte, inArray, isNull, lte, ne, notExists, sql } from "drizzle-orm";
 import { schema as s, type Tx } from "@/db";
-import { isDuplicate, walkCounts } from "@/lib/domain/activity-stats";
+import { isDuplicate, sameCardio, walkCounts } from "@/lib/domain/activity-stats";
 import { dayInZone } from "@/lib/domain/dates";
 import type { Category } from "@/lib/domain/types";
 import type { HrZones, Split } from "@/db/schema";
@@ -34,6 +34,35 @@ export async function preferOver(tx: Tx, id: string, twin: string) {
   const [m] = await tx.select().from(s.activityMetrics).where(eq(s.activityMetrics.activityId, twin));
   if (m) await tx.update(s.activityMetrics).set({ avgHr: m.avgHr, maxHr: m.maxHr, calories: m.calories }).where(eq(s.activityMetrics.activityId, id));
   await tx.update(s.activities).set({ duplicateOf: id }).where(eq(s.activities.id, twin));
+}
+
+/**
+ * Voegt samen wat COMMIT en Garmin allebei van dezelfde training hebben, in welke volgorde ze ook binnenkwamen. De training
+ * van COMMIT houdt haar sets en krijgt van het horloge wat ze mist, ook als je die kopie al weggooide. Losse cardio telt
+ * zoals het horloge hem mat. Daarna valt er niets meer te kiezen. Alleen als de tijden verschoven zijn, blijft het een vraag.
+ */
+export async function mergeSources(tx: Tx, profileId: string) {
+  const all = await tx.select({
+    id: s.activities.id, kind: s.activitySources.kind, category: s.activityTypes.category, startedAt: s.activities.startedAt, durationS: s.activities.durationS, distanceM: s.activities.distanceM,
+    duplicateOf: s.activities.duplicateOf, reviewed: s.activities.duplicateReviewed, editedAt: s.activities.editedAt, deletedAt: s.activities.deletedAt, workout: s.workouts.id,
+    avgHr: s.activityMetrics.avgHr, maxHr: s.activityMetrics.maxHr, calories: s.activityMetrics.calories, hrZones: s.activityMetrics.hrZones,
+  }).from(s.activities).innerJoin(s.activitySources, eq(s.activitySources.id, s.activities.sourceId)).innerJoin(s.activityTypes, eq(s.activityTypes.id, s.activities.typeId))
+    .leftJoin(s.activityMetrics, eq(s.activityMetrics.activityId, s.activities.id)).leftJoin(s.workouts, eq(s.workouts.activityId, s.activities.id))
+    .where(and(eq(s.activities.profileId, profileId), inArray(s.activitySources.kind, ["garmin", "commit"])));
+  const watch = all.filter((a) => a.kind === "garmin"), taken = new Set<string>();
+  for (const c of all) {
+    if (c.kind !== "commit" || c.deletedAt || c.duplicateOf) continue;
+    const twins = watch.filter((g) => g.duplicateOf === c.id), best = twins.filter((g) => g.avgHr !== null).sort((a, b) => b.durationS - a.durationS)[0];
+    if (best && c.avgHr === null) await tx.update(s.activityMetrics).set({ avgHr: best.avgHr, maxHr: best.maxHr, calories: c.editedAt ? c.calories : (best.calories ?? c.calories), ...(!c.workout && !c.hrZones && { hrZones: best.hrZones }) }).where(eq(s.activityMetrics.activityId, c.id));
+    const open = twins.filter((g) => !g.deletedAt && !g.reviewed).map((g) => g.id);
+    if (open.length) await tx.update(s.activities).set({ duplicateReviewed: true }).where(inArray(s.activities.id, open));
+    if (twins.length || c.workout || c.reviewed || c.editedAt) continue;
+    const free = watch.filter((g) => !g.deletedAt && !g.duplicateOf && !taken.has(g.id)), how = (g: (typeof watch)[number]) => sameCardio({ ...c, category: c.category as Category }, { ...g, category: g.category as Category });
+    const twin = free.find((g) => how(g) === "same") ?? free.find((g) => how(g) === "shifted");
+    if (!twin) continue;
+    taken.add(twin.id);
+    await tx.update(s.activities).set({ duplicateOf: twin.id, duplicateReviewed: how(twin) === "same" }).where(eq(s.activities.id, c.id));
+  }
 }
 
 export function countsAsSport(type: { category: string; isDailyMovement: boolean }, a: { durationS: number; distanceM: number | null }, ctx: Ctx) {
