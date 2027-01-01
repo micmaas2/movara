@@ -2,7 +2,7 @@ import { DINNER } from "@/lib/domain/food-plan";
 import "server-only";
 import { eq, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { demoMeals } from "@/lib/domain/demo-food";
+import { demoMeals, rng } from "@/lib/domain/demo-food";
 import { addDays, dayInZone, isoWeekday, zonedToUtc } from "@/lib/domain/dates";
 import { round } from "@/lib/domain/strength";
 import { uuidv7 } from "@/lib/uuid";
@@ -10,11 +10,6 @@ import { rebuildRecords } from "./records";
 import { deleteProfile } from "./wipe";
 
 const TZ = "Europe/Amsterdam", DAYS = 400;
-
-/** Vaste willekeur, zodat de demo reproduceerbaar is. */
-function rng(seed: number) {
-  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 
 type PlanEx = [slug: string, sets: number, repMin: number, repMax: number, start: number, chance: number];
 const PLANS: { name: string; weekday: number; exercises: PlanEx[] }[] = [
