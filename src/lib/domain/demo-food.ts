@@ -1,0 +1,11 @@
+/** Wat iemand in de voorbeeldgegevens op één dag eet, buiten het avondeten. `dinner` is de eiwit van het avondeten. */
+export function demoMeals(rand: () => number, weekend: boolean, today: boolean): { foods: [slug: string, grams: number][]; dinner: number | null } {
+  const pick = <T,>(x: T[]) => x[Math.floor(rand() * x.length)];
+  const foods: [string, number][] = [["havermout", 60], ["halfvolle-melk", 200], ["volkorenbrood", 140], [pick(["kaas-48", "achterham", "pindakaas"]), 40]];
+  // Vandaag is nog niet compleet: het avondeten volgt nog.
+  const dinner = today ? null : pick([30, 30, 45]);
+  // In het weekend blijven kwark en whey weg, zodat er op elke datum een patroon te zien is en niet alleen bij gunstig toeval.
+  const some = (chance: number, slug: string, grams: number) => { if (rand() < chance) foods.push([slug, grams]); };
+  some(weekend ? 0 : 0.9, "magere-kwark", 250); some(weekend ? 0 : 0.5, "whey-eiwitpoeder", 30); some(0.35, "ei", 110); some(0.5, "ongezouten-gemengde-noten", 25);
+  return { foods, dinner };
+}

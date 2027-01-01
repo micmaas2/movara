@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { flows, iso } from "./flows";
+import { flows, iso, now, sameClock } from "./flows";
 
 test.describe.configure({ mode: "serial" });
 let ctx: BrowserContext, page: Page;
@@ -17,6 +17,7 @@ const watch = (p: Page) => { p.on("pageerror", (e) => errors.push(e.message)); p
 const repo = new Map<string, { sha: string; content: string }>();
 let commits = 0, secret = true;
 async function services(c: BrowserContext) {
+  await sameClock(c);
   await c.route("https://api.github.com/**", async (r) => {
     const q = r.request(), path = new URL(q.url()).pathname.replace("/repos/ik/movara-data", ""), cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     const json = (status: number, body: unknown) => r.fulfill({ status, headers: cors, json: body });
@@ -75,12 +76,12 @@ test("bewaren in een privé-repo, en een openbare wordt geweigerd", async () => 
 });
 
 test("Garmin uit de repo komt binnen, één keer", async () => {
-  const raw = { at: new Date().toISOString(), activities: [{ activityId: 77, activityName: "Garminloop", startTimeGMT: `${iso(9)} 07:00:00`, duration: 1800, distance: 5000, activityType: { typeKey: "running" } }], nights: [{ calendarDate: iso(1), values: { sleepTimeSeconds: 27000 } }, ...Array.from({ length: 20 }, (_, i) => ({ calendarDate: iso(i + 2), sleepTimeSeconds: 27000, deepSleepSeconds: 5400, lightSleepSeconds: 15600, remSleepSeconds: 6000, awakeSleepSeconds: 600, averageRespirationValue: 14, sleepStartTimestampGMT: Date.parse(`${iso(i + 3)}T22:00:00Z`), sleepEndTimestampGMT: Date.parse(`${iso(i + 2)}T06:00:00Z`) }))], days: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [iso(i + 2), { stress: 30, stressHigh: 20, battery: [[Date.parse(`${iso(i + 2)}T06:00:00Z`), 80], [Date.parse(`${iso(i + 2)}T22:00:00Z`), 32]] }])) };
+  const raw = { at: now().toISOString(), activities: [{ activityId: 77, activityName: "Garminloop", startTimeGMT: `${iso(9)} 07:00:00`, duration: 1800, distance: 5000, activityType: { typeKey: "running" } }], nights: [{ calendarDate: iso(1), values: { sleepTimeSeconds: 27000 } }, ...Array.from({ length: 20 }, (_, i) => ({ calendarDate: iso(i + 2), sleepTimeSeconds: 27000, deepSleepSeconds: 5400, lightSleepSeconds: 15600, remSleepSeconds: 6000, awakeSleepSeconds: 600, averageRespirationValue: 14, sleepStartTimestampGMT: Date.parse(`${iso(i + 3)}T22:00:00Z`), sleepEndTimestampGMT: Date.parse(`${iso(i + 2)}T06:00:00Z`) }))], days: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [iso(i + 2), { stress: 30, stressHigh: 20, battery: [[Date.parse(`${iso(i + 2)}T06:00:00Z`), 80], [Date.parse(`${iso(i + 2)}T22:00:00Z`), 32]] }])) };
   repo.set("inbox/garmin.json", { sha: "g1", content: Buffer.from(JSON.stringify(raw)).toString("base64") });
   // Wanneer er voor het laatst gekeken is, met de oudste van de twee bronnen.
-  const stamp = (sha: string, garmin: Date) => repo.set("inbox/laatst.json", { sha, content: Buffer.from(JSON.stringify({ garmin: garmin.toISOString(), commit: new Date().toISOString() })).toString("base64") });
-  stamp("l1", new Date(Date.now() - 3 * 86_400_000)); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, niet vandaag$/);
-  stamp("l2", new Date()); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, vandaag$/);
+  const stamp = (sha: string, garmin: Date) => repo.set("inbox/laatst.json", { sha, content: Buffer.from(JSON.stringify({ garmin: garmin.toISOString(), commit: now().toISOString() })).toString("base64") });
+  stamp("l1", now(-3 * 86_400_000)); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, niet vandaag$/);
+  stamp("l2", now()); await save(page); await page.goto("/#/"); await expect(page.getByTestId("ververst")).toHaveAccessibleName(/, vandaag$/);
   await page.goto(`/#/activiteiten?dag=${iso(9)}`); await expect(page.getByText("Garminloop")).toHaveCount(1);
   await page.goto("/#/instellingen/integraties"); await expect(page.getByText(/1 nieuw, 0 bijgewerkt/)).toBeVisible();
   await page.goto("/#/analyse"); await page.getByRole("link", { name: /^Herstel/ }).click(); await expect(page.getByTestId("herstel")).toBeVisible(); await expect(page.locator("main")).toContainText("meestal 6"); await expect(page.locator("main")).toContainText("meestal 3");
@@ -103,10 +104,10 @@ test("Garmin uit de repo komt binnen, één keer", async () => {
   await expect.poll(() => repo.has("ophalen/verzoek.json")).toBe(true); const asked = repo.get("ophalen/verzoek.json")!.sha;
   await page.reload(); await save(page); expect(repo.get("ophalen/verzoek.json")!.sha).toBe(asked);
   // Zelf ophalen wacht het half uur niet af. Is er net gevraagd, dan wacht hij op die ronde.
-  const ask = (ago: number) => repo.set("ophalen/verzoek.json", { sha: `a${ago}`, content: Buffer.from(JSON.stringify({ at: new Date(Date.now() - ago).toISOString() })).toString("base64") }), button = page.getByTestId("ververst");
-  ask(5 * 60_000); stamp("l3", new Date(Date.now() - 4 * 60_000)); await page.goto("/#/"); await button.click(); await expect(button).toBeDisabled(); await expect.poll(() => repo.get("ophalen/verzoek.json")!.sha).not.toBe("a300000");
-  repo.set("inbox/laatst.json", { sha: "l4", content: Buffer.from(JSON.stringify({ garmin: new Date(Date.now() + 1000).toISOString(), commit: new Date(Date.now() + 1000).toISOString() })).toString("base64") }); await expect(page.getByText("Je gegevens zijn bijgewerkt")).toBeVisible({ timeout: 20_000 }); await expect(button).toBeEnabled();
-  ask(30_000); stamp("l5", new Date(Date.now() - 3_600_000)); await button.click(); await expect(page.getByText(/^Garmin gaf nu geen antwoord/)).toBeVisible({ timeout: 20_000 }); expect(repo.get("ophalen/verzoek.json")!.sha).toBe("a30000");
+  const ask = (ago: number) => repo.set("ophalen/verzoek.json", { sha: `a${ago}`, content: Buffer.from(JSON.stringify({ at: now(-ago).toISOString() })).toString("base64") }), button = page.getByTestId("ververst");
+  ask(5 * 60_000); stamp("l3", now(-4 * 60_000)); await page.goto("/#/"); await button.click(); await expect(button).toBeDisabled(); await expect.poll(() => repo.get("ophalen/verzoek.json")!.sha).not.toBe("a300000");
+  repo.set("inbox/laatst.json", { sha: "l4", content: Buffer.from(JSON.stringify({ garmin: now(1000).toISOString(), commit: now(1000).toISOString() })).toString("base64") }); await expect(page.getByText("Je gegevens zijn bijgewerkt")).toBeVisible({ timeout: 20_000 }); await expect(button).toBeEnabled();
+  ask(30_000); stamp("l5", now(-3_600_000)); await button.click(); await expect(page.getByText(/^Garmin gaf nu geen antwoord/)).toBeVisible({ timeout: 20_000 }); expect(repo.get("ophalen/verzoek.json")!.sha).toBe("a30000");
 });
 
 test("tweede toestel krijgt alles, en wijzigingen aan twee kanten blijven behouden", async ({ browser }) => {
@@ -137,7 +138,7 @@ test("één venster tegelijk", async () => {
 test("COMMIT uit de repo wordt een training met sets, en alleen een vollediger versie vervangt hem", async () => {
   const at = `${iso(12)}T17:40:00Z`, set = (reps: number, kg: number) => ({ reps: { value: reps }, weight: { value: kg, unit: "kg" } });
   const tested = (days: number, kg: number) => ({ createdAt: `${iso(days)}T17:50:00Z`, timezone: "Europe/Amsterdam", source: "fitness_machine", strength: { value: kg }, exercise: { label: "EGYM Chest Press" } });
-  const put = (sha: string, chest: unknown[]) => repo.set("inbox/commit.json", { sha, content: Buffer.from(JSON.stringify({ at: new Date().toISOString(), strength: [tested(100, 70), tested(50, 74), tested(12, 77)], workouts: [{ code: "w1", completedAt: at, timezone: "Europe/Amsterdam", exercises: [["EGYM Chest Press", chest], ["EGYM Abdominal Crunch", [set(15, 35)]]].map(([name, sets]) => ({ name, completedAt: at, source: { code: "fitness_machine" }, attributes: { sets_of_reps_and_weight_or_duration_and_weight: sets } })) }] })).toString("base64") });
+  const put = (sha: string, chest: unknown[]) => repo.set("inbox/commit.json", { sha, content: Buffer.from(JSON.stringify({ at: now().toISOString(), strength: [tested(100, 70), tested(50, 74), tested(12, 77)], workouts: [{ code: "w1", completedAt: at, timezone: "Europe/Amsterdam", exercises: [["EGYM Chest Press", chest], ["EGYM Abdominal Crunch", [set(15, 35)]]].map(([name, sets]) => ({ name, completedAt: at, source: { code: "fitness_machine" }, attributes: { sets_of_reps_and_weight_or_duration_and_weight: sets } })) }] })).toString("base64") });
   const open = async () => { await page.goto(`/#/activiteiten?dag=${iso(12)}`); await expect(page.getByTestId("rij")).toHaveCount(1); await expect(page.getByTestId("rij")).toContainText("Gym"); await page.getByTestId("rij").click(); await page.getByText("Details en aanpassen").click(); await page.getByText("COMMIT-training").click(); await expect(page.getByText("Bron: COMMIT")).toBeVisible(); };
   put("c1", [set(10, 42.5)]); await save(page); await open(); await expect(page.getByText("Chest press (machine)").first()).toBeVisible(); await expect(page.getByText("Abdominal crunch (machine)").first()).toBeVisible(); await expect(page.locator("main")).toContainText("42,5");
   put("c2", [set(10, 42.5), set(9, 47.5)]); await save(page); await open(); await expect(page.locator("main")).toContainText("47,5");
@@ -160,7 +161,7 @@ test("COMMIT uit de repo wordt een training met sets, en alleen een vollediger v
 test("COMMIT geeft een training die doorloopt een nieuwe code, en die vervangt de kortere versie", async () => {
   const time = (t: string) => `${iso(13)}T${t}:00Z`, set = { reps: { value: 10 }, weight: { value: 47, unit: "kg" } }, source = { code: "fitness_machine" };
   const lift = (code: string, name: string, t: string, n: number, reps = 10) => ({ code, name, completedAt: time(t), source, attributes: { sets_of_reps_and_weight_or_duration_and_weight: Array(n).fill({ ...set, reps: { value: reps } }) } }), bike = { code: "e3", name: "Bike Ergometer", completedAt: time("12:00"), source, attributes: { duration: { value: 1200, unit: "sec" } } };
-  const put = (sha: string, code: string, t: string, exercises: unknown[]) => repo.set("inbox/commit.json", { sha, content: Buffer.from(JSON.stringify({ at: new Date().toISOString(), workouts: [{ code, completedAt: time(t), timezone: "Europe/Amsterdam", exercises }] })).toString("base64") }), before = count("workouts");
+  const put = (sha: string, code: string, t: string, exercises: unknown[]) => repo.set("inbox/commit.json", { sha, content: Buffer.from(JSON.stringify({ at: now().toISOString(), workouts: [{ code, completedAt: time(t), timezone: "Europe/Amsterdam", exercises }] })).toString("base64") }), before = count("workouts");
   put("n1", "e2", "11:39", [lift("e1", "EGYM Chest Press", "11:26", 1), lift("e2", "EGYM Leg Press", "11:39", 1)]); await save(page); expect(count("workouts")).toBe(before + 1);
   put("n2", "e3", "12:00", [lift("e1", "EGYM Chest Press", "11:26", 2), lift("e2", "EGYM Leg Press", "11:39", 1), lift("e4", "EGYM Leg Extension", "11:42", 1), lift("e5", "EGYM Leg Curl", "11:45", 1, 5), bike]); await save(page); expect(count("workouts")).toBe(before + 1);
   await page.goto(`/#/verslag?dag=${iso(13)}`); await expect(page.getByText("5 sets op 4 apparaten")).toBeVisible(); await expect(page.getByText("20 min", { exact: true }).first()).toBeVisible();
@@ -179,7 +180,7 @@ test("back-upbestand, en eerder gemaakte foto's blijven bewaard", async ({ brows
   dump.docs[`progress_photos/${id}`] = { row: { id, profile_id: own, local_date: "2026-01-05", pose: "front", mime: "image/jpeg", created_at: "2026-01-05T08:00:00Z" } }; dump.photos = { [id]: "\\xffd8ffd9" };
   const buffer = Buffer.from(JSON.stringify(dump)), put = (p: Page) => p.getByLabel("Back-upbestand").setInputFiles({ name: "b.json", mimeType: "application/json", buffer });
   await put(page); await expect(page.getByText(/1 onderdelen teruggezet/)).toBeVisible({ timeout: 20_000 }); await save(page); expect([...repo.keys()].filter((k) => k.startsWith("fotos/"))).toHaveLength(1);
-  const c = await browser.newContext(), p = watch(await c.newPage()); await p.goto("/#/instellingen/gegevens"); await put(p); await expect(p.getByText(/onderdelen teruggezet/)).toBeVisible({ timeout: 20_000 }); await c.close();
+  const c = await browser.newContext(); await sameClock(c); const p = watch(await c.newPage()); await p.goto("/#/instellingen/gegevens"); await put(p); await expect(p.getByText(/onderdelen teruggezet/)).toBeVisible({ timeout: 20_000 }); await c.close();
 });
 
 test("AI-sleutel blijft op het toestel", async () => {
