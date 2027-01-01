@@ -1,6 +1,18 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 export const iso = (daysAgo = 0) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(Date.now() - daysAgo * 86_400_000);
+
+// De tests voeren trainingen van vandaag om 08:00 in, en de app weigert een start in de toekomst. Voor half tien loopt de klok daarom voor, op dezelfde dag.
+const [h, m] = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" }).format().split(":").map(Number);
+const ahead = Math.max(0, 9 * 60 + 30 - h * 60 - m) * 60_000;
+export const now = (shift = 0) => new Date(Date.now() + ahead + shift);
+/** Geeft de pagina's van deze browser dezelfde klok als `now`. */
+export const sameClock = async (c: BrowserContext) => {
+  if (ahead) await c.addInitScript((ms) => {
+    const Real = Date;
+    window.Date = new Proxy(Real, { construct: (t, a) => (a.length ? Reflect.construct(t, a) : new t(Real.now() + ms)), apply: () => new Real(Real.now() + ms).toString(), get: (t, k) => (k === "now" ? () => Real.now() + ms : Reflect.get(t, k)) });
+  }, ahead);
+};
 
 /** Wat een gebruiker doet, gelijk voor de versie met en zonder server. De tests bouwen op elkaar voort. */
 export function flows(o: { page: () => Page; prefix: string; inDemo?: () => Promise<void> }) {
